@@ -140,16 +140,16 @@
   "explorer.fileNesting.enabled": true,
   "explorer.fileNesting.expand": false,
   "explorer.fileNesting.patterns": {
-    // Workspace, toolchain, lint, format and spelling configs under the root manifest.
-    "package.json": "pnpm-workspace.yaml, pnpm-lock.yaml, turbo.jsonc, knip.jsonc, mise.toml, .node-version, .oxlintrc.jsonc, .oxfmtrc.jsonc, .markdownlint.yaml, cspell.config.yaml, .editorconfig, renovate.json5",
-    // Git hooks with the commit and secret rules they run.
-    "lefthook.yml": ".commitlintrc.yaml, .gitleaks.toml",
-    ".gitignore": ".gitattributes",
+    // Workspace, package manager, task runner and toolchain files under the root manifest.
+    "package.json": "pnpm-workspace.yaml, pnpm-lock.yaml, .pnpmfile.mjs, turbo.jsonc, knip.jsonc, .npmrc, mise.toml, .node-version, runway.yaml, stackra.lock.yaml, renovate.json5",
+    // Lint, format, editor, git attribute and scanner rules.
+    ".oxlintrc.jsonc": ".oxfmtrc.jsonc, .editorconfig, .markdownlint.yaml, .gitattributes, .gitignore, .gitmodules, .gitleaks.toml, .gitleaksignore, osv-scanner.toml",
+    // Git hooks with the commit and spelling rules they run.
+    "lefthook.yml": ".commitlintrc.yaml, cspell.config.yaml",
+    // Agent entry points and their tool config.
+    "AGENTS.md": "CLAUDE.md, .mcp.yaml, .mcp.json, opencode.jsonc, llms.txt",
     // The policies a reader opens from the README.
-    "README.md": "CONTRIBUTING.md, SECURITY.md, LICENSE, NOTICE",
-    // Claude Code's entry imports AGENTS.md; .mcp.yaml stays top-level, where agents look for it.
-    "AGENTS.md": "CLAUDE.md",
-    "runway.yaml": "stackra.lock.yaml"
+    "README.md": "CONTRIBUTING.md, SECURITY.md, LICENSE, NOTICE, TRADEMARKS.md"
   },
 
   // ── Search and watching: skip generated output, build output and caches ─────────────────────────

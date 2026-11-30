@@ -166,8 +166,10 @@ to customise the boundary, `<name>.fallback.tsx`, `<name>.server.ts`, `use-<name
 `components/<name>/` (`<name>.tsx`, `<name>.props.ts`, `index.ts` re-exporting the component and its
 Props only); `hooks/` (a `use-<name>.ts` with two or more importers); `overrides/<owner>/…`
 ([Overrides](#overrides)); `providers/<name>/` (only for the `Module({ wrap })` hatch); `enums/`,
-`types/` (hook result types included), `styles/`; and `schemas/` (`.schema.ts`, the config
-`<stem>-options` shapes included) and `errors/` (`.error.ts`) for the app's own shapes and refusals.
+`functions/` (`.function.ts`, plain functions) and `constants/` (`.constant.ts`, fixed values), the
+same groups as in a module; `types/` (hook result types included), `styles/`; and `schemas/`
+(`.schema.ts`, the config `<stem>-options` shapes included) and `errors/` (`.error.ts`) for the
+app's own shapes and refusals.
 There is no `app.error.tsx` and no `components/error-boundary/`.
 
 A service's `src/` holds `config/` (`.config.ts`), `schemas/` (the config `<stem>-options` shapes),

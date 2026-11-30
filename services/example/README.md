@@ -34,14 +34,29 @@ The routes are in the service's API area (`ApiArea.App`, `stackra.config.ts`), s
 ## Call it locally
 
 `pnpm dev` serves this service's routes behind `http://localhost:4000` (`/app/notes` and the rest of the table
-above). Every `notes` operation needs a signed-in caller with the permission, and the pinned Stackra CLI has no local
-sign-in: it cannot issue a token for a dev user and seeds no role, so a call from `curl` or the browser is refused.
-Until a CLI release adds a local sign-in, run the module through its tests instead: `pnpm test` runs each operation
-with a stand-in service, and `pnpm test:int` runs all five through the real actions pipeline on Postgres (see
-[Tests](#tests)).
+above). Every `notes` operation needs a signed-in caller with the permission. `pnpm dev` signs you in on this
+machine: the service accepts a dev token for the workspace's seeded dev user, and when it boots it gives that user the
+owner role at the scope root, so the `notes` operations answer instead of 401 or 403. `pnpm exec stackra dev token`
+prints the token; the dev key that signs it is made on the first run and kept in `.stackra/`, which git never tracks.
+Run `pnpm dev`, then, in another terminal:
 
-A create needs a `title` (1 to 120 characters; `body` is optional) and an `Idempotency-Key` header: without the
-header the call is refused, and a retry with the same key answers the first note instead of adding another.
+```sh
+TOKEN=$(pnpm exec stackra dev token)
+curl -X POST http://localhost:4000/app/notes \
+  -H "authorization: Bearer $TOKEN" -H "content-type: application/json" \
+  -H "Idempotency-Key: first-note" \
+  -d '{ "title": "First note", "body": "Written from curl." }'
+curl http://localhost:4000/app/notes -H "authorization: Bearer $TOKEN"
+```
+
+A create needs a `title` (1 to 120 characters; `body` is optional, up to 2000) and an `Idempotency-Key` header:
+without the header the call is refused, and a retry with the same key answers the first note instead of adding another,
+so running the `POST` above twice still leaves one note.
+
+This works on your machine only. A deployed service refuses dev tokens and never seeds the role. A token for another
+user (`pnpm exec stackra dev token --user usr_…`) holds no role, so you can see a 403 too. To run the module without a
+server, use its tests: `pnpm test` runs each operation with a stand-in service, and `pnpm test:int` runs all five
+through the real actions pipeline on Postgres (see [Tests](#tests)).
 
 ## What it shows
 

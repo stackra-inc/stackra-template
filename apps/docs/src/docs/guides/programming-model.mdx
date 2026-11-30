@@ -133,11 +133,11 @@ An app's `src/` holds an optional root module, then `config/` (including `deskto
 `chrome.config.ts`), `panels/`, `menus/`, `shortcuts/`, `documents/`, `stores/`, `flags/`,
 `analytics/` and `bridges/`, the folder kinds `routes/<name>/`, `blocks/<name>/` and
 `components/<name>/` (each component with its `<name>.props.ts`), `hooks/` for a hook with two or
-more importers, `overrides/<owner>/…`, `enums/`, `types/`, `styles/`, and `schemas/` and `errors/`
-for its own shapes and refusals. A package's `src/` holds `contracts/` (the leaf: `ports/`,
-`enums/`, `types/`), `config/`, `core/`, `node/` (its module), `react/<name>/`, `native/<name>/` and
-`testing/` (`<name>.fake.ts`, `<name>.matcher.ts`, `<name>.fixture.ts`); its entry barrels are
-generated.
+more importers, `overrides/<owner>/…`, `enums/`, `functions/` and `constants/` (plain functions and
+fixed values, as in a module), `types/`, `styles/`, and `schemas/` and `errors/` for its own shapes
+and refusals. A package's `src/` holds `contracts/` (the leaf: `ports/`, `enums/`, `types/`),
+`config/`, `core/`, `node/` (its module), `react/<name>/`, `native/<name>/` and `testing/`
+(`<name>.fake.ts`, `<name>.matcher.ts`, `<name>.fixture.ts`); its entry barrels are generated.
 
 ## The kind table
 

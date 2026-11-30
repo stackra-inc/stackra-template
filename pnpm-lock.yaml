@@ -306,6 +306,9 @@ catalogs:
     '@stackra/scheduler':
       specifier: 0.15.0
       version: 0.15.0
+    '@stackra/scope':
+      specifier: 0.15.0
+      version: 0.15.0
     '@stackra/testing':
       specifier: 0.15.0
       version: 0.15.0
@@ -599,6 +602,9 @@ importers:
       '@stackra/scheduler':
         specifier: catalog:stackra
         version: 0.15.0(@stackra/events@0.15.0(@stackra/testing@0.15.0(react-native@0.86.3(@babel/core@8.0.7)(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(vitest@5.0.5))(react@19.3.0))(@stackra/testing@0.15.0(react-native@0.86.3(@babel/core@8.0.7)(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(vitest@5.0.5))(@types/react@19.3.0)(cac@7.1.0)(commander@15.0.0)(react-devtools-core@6.1.5)(react@19.3.0)(supports-color@8.1.1)
+      '@stackra/scope':
+        specifier: catalog:stackra
+        version: 0.15.0(@stackra/testing@0.15.0(react-native@0.86.3(@babel/core@8.0.7)(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(vitest@5.0.5))(@types/react@19.3.0)(cac@7.1.0)(commander@15.0.0)(react-devtools-core@6.1.5)(react@19.3.0)(supports-color@8.1.1)
       '@stackra/validation':
         specifier: catalog:stackra
         version: 0.15.0(react@19.3.0)

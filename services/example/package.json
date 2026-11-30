@@ -67,6 +67,7 @@
     "@stackra/model": "catalog:stackra",
     "@stackra/queue": "catalog:stackra",
     "@stackra/scheduler": "catalog:stackra",
+    "@stackra/scope": "catalog:stackra",
     "@stackra/validation": "catalog:stackra",
     "zod": "catalog:"
   },

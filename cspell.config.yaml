@@ -60,6 +60,8 @@ ignoreRegExpList:
   # Full commit SHAs and image digests.
   - "/\\b[0-9a-f]{40}\\b/g"
   - "/sha256:[0-9a-f]{64}/g"
+  # GitHub advisory ids (GHSA-xxxx-xxxx-xxxx), named beside the overrides that fix them.
+  - "/GHSA(-[0-9a-z]{4}){3}/g"
 words:
   # the shell keyword, in workflow scripts (as the products have it)
   - elif
@@ -75,6 +77,7 @@ words:
   - axllent
   - betterstack
   - blockmaps
+  - cacache
   - changeset
   - changesets
   - clamav
@@ -127,6 +130,7 @@ words:
   - infolist
   - isbot
   - jsdom
+  - katex
   - keygen
   - keystyle
   - keytar
@@ -151,10 +155,12 @@ words:
   - meilisearch
   - menuitemradio
   - metatags
+  - micromark
   - mikro
   - mikroorm
   - milvus
   - minidumps
+  - minimatch
   - minio
   - mintlify
   - mise
@@ -208,6 +214,7 @@ words:
   - redrive
   - redriven
   - refetches
+  - rehype
   - retryable
   - revalidator
   - riyals

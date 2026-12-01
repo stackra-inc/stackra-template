@@ -147,7 +147,7 @@ catalogs:
     "@figentra-oss/flow": 0.6.4
     react: 19.2.3
     react-dom: 19.2.3
-    react-router: 7.18.4
+    react-router: 7.18.5
     isbot: 5.1.31
     "@react-email/components": 0.5.2
     # Node 24 is the runtime (mise.toml, .node-version); the types follow its major.
@@ -223,7 +223,7 @@ catalogs:
     vite: 8.3.3
     tsdown: 0.23.1
     electron: 38.2.0
-    "@react-router/dev": 7.18.4
+    "@react-router/dev": 7.18.5
   # Format, lint, spelling and test tools every member's scripts run.
   quality:
     vitest: 5.0.5
@@ -252,7 +252,7 @@ catalogs:
   deploy:
     eas-cli: 25.3.0
 
-# @react-router/dev 7.18.4 declares `typescript: ^5.1.0 || ^6.0.0` as a peer, while the workspace
+# @react-router/dev 7.18.5 declares `typescript: ^5.1.0 || ^6.0.0` as a peer, while the workspace
 # compiles with TypeScript 7 (catalog `build`). The plugin only reads tsconfig paths and runs typegen,
 # which TypeScript 7 serves; check a web app's typegen whenever either version moves, and drop this
 # entry once the peer range includes 7.
@@ -261,7 +261,8 @@ peerDependencyRules:
     "@react-router/dev>typescript": "7"
 
 # Security fixes for transitive dependencies (OSV-Scanner, Stackra ADR 0174), each within the major
-# its parent asks for. Drop an entry once the parent's own range resolves the fixed version.
+# its parent asks for unless no release of that major is fixed (marked below). Drop an entry once the
+# parent's own range resolves the fixed version.
 overrides:
   # One @types/node across members and auto-installed peers, so vitest resolves to one instance.
   "@types/node": 26.6.4
@@ -273,11 +274,26 @@ overrides:
   fflate@>=0.7 <0.7.5: 0.7.5
   fflate@>=0.8 <0.8.3: 0.8.3
   adm-zip@<0.6.1: 0.6.1
+  # zod 3.24.0 (mint's @mintlify/validation and @mintlify/scraping) stays: no zod 3 release fixes
+  # GHSA-mrhx-c7xc-m3w5, and mint's schemas fail under zod 4. osv-scanner.toml carries that one ignore.
   zod@>=4 <4.6.6: 4.6.7
   smol-toml@<1.9.0: 1.9.1
   # OSV: undici below 7.30.1 and sharp below 0.35.5 carry advisories (leader, 2026-11-09); every product starts clean.
   undici@>=7 <7.30.1: 7.30.1
   sharp@<0.35.5: 0.35.5
+  # GHSA-474x-hrwr-fgx4: fast-xml-parser 5.x below 5.12.0 (@google-cloud/storage, @mintlify/scraping).
+  fast-xml-parser@>=5 <5.12.0: 5.12.0
+  # GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249 and GHSA-qxr8-q827-836c have no fixed glob 10 to 13 release;
+  # glob 10 comes from cacache 19 (its glob calls are unchanged in 14, which cacache 21 asks for) and brings
+  # minimatch 9; glob 14 asks for minimatch ^11.0.5, past the minimatch fix (11.0.1). Majors cross, marked.
+  glob@>=10 <14.0.6: 14.0.6
+  # GHSA-ghv9-86vm-4v8m: cross-spawn 7 below 7.1.0 (@posthog/core, @react-native/debugger-shell).
+  cross-spawn@>=7 <7.1.0: 7.1.0
+  # GHSA-v775-f652-7rv6: engine.io 6 below 6.6.12 (socket.io).
+  engine.io@>=6 <6.6.12: 6.6.12
+  # GHSA-238p-pmpm-9mq7 has no fixed katex 0.16 release; rehype-katex and micromark-extension-math (mint,
+  # docs build tooling only) ask for ^0.16. Marked: 0.18 is a breaking line on 0.x.
+  katex@<0.18.2: 0.18.2
 
 # Dependency lifecycle scripts are blocked by default (pnpm supply-chain security). Every entry here was
 # reviewed; a new one must be, too. Install fails (ERR_PNPM_IGNORED_BUILDS) until it is.

@@ -1,48 +1,14 @@
 # Stackra file contract:
 # Purpose: the OSV-Scanner advisories CI's dependency scan ignores, each by advisory id, with an expiry
-#          and the package that pulls it in: docs and build tooling that never ships in an app, plus
-#          three runtime advisories the owner accepted for 14 days while core fixes them (STA-1736).
+#          and the package that pulls it in. Every other advisory the scan reports is fixed by a catalog
+#          bump or an override in pnpm-workspace.yaml (STA-2960); the one left is docs build tooling.
 # Boundary: ignores only; a runtime advisory is otherwise fixed (a catalog bump or an override in
-#           pnpm-workspace.yaml). Renew an entry only after rechecking its parent.
+#           pnpm-workspace.yaml). An ignore is the last resort: it names the parent, carries an
+#           `ignoreUntil` and is renewed only after rechecking that parent.
 # Runtime: node
 # Governing contract: Stackra ADR 0174 (OSV-Scanner), Stackra ADR 0019 (supply-chain hardening)
 
 [[IgnoredVulns]]
-id = "GHSA-f88m-g3jw-g9cj"
-ignoreUntil = 2026-11-30
-reason = "sharp 0.33.5 (fixed in 0.35.x); pulled in by mint (@mintlify/prebuild, favicons), docs build tooling only."
-
-[[IgnoredVulns]]
-id = "GHSA-rgj7-g3m4-5g8c"
-ignoreUntil = 2026-11-30
-reason = "sharp 0.33.5 (fixed in 0.35.x); pulled in by mint (@mintlify/prebuild, favicons), docs build tooling only."
-
-[[IgnoredVulns]]
-id = "GHSA-wq5f-xc86-pv6w"
-ignoreUntil = 2026-11-30
-reason = "sharp 0.33.5 (fixed in 0.35.x); pulled in by mint (@mintlify/prebuild, favicons), docs build tooling only."
-
-[[IgnoredVulns]]
-id = "GHSA-238p-pmpm-9mq7"
-ignoreUntil = 2026-11-30
-reason = "katex 0.16.x (fixed in 0.18.x); pulled in by mint (@mintlify/mdx, rehype-katex), docs build tooling only."
-
-[[IgnoredVulns]]
 id = "GHSA-mrhx-c7xc-m3w5"
-ignoreUntil = 2026-11-30
-reason = "zod 3.24.0 (fixed in 4.6.6, another major); pulled in by mint (@mintlify/cli, @mintlify/validation), docs build tooling only. zod 4.x is fixed by the pnpm-workspace.yaml override."
-
-[[IgnoredVulns]]
-id = "GHSA-w5hq-g745-h8pq"
-ignoreUntil = 2026-11-14
-reason = "uuid 8: runtime via @stackra/data-transfer → exceljs; core fix STA-1736, due 2026-11-14."
-
-[[IgnoredVulns]]
-id = "GHSA-3g3m-2fjr-6pw4"
-ignoreUntil = 2026-11-14
-reason = "glob 10: runtime via @stackra/data-transfer → exceljs; core fix STA-1736, due 2026-11-14."
-
-[[IgnoredVulns]]
-id = "GHSA-g3hv-75wg-m249"
-ignoreUntil = 2026-11-14
-reason = "minimatch: runtime via @stackra/data-transfer → exceljs; core fix STA-1736, due 2026-11-14."
+ignoreUntil = 2026-12-15
+reason = "zod 3.24.0 (fixed only in 4.6.6, another major); pinned by mint (@mintlify/validation, @mintlify/scraping), docs build tooling only, never in an app. Rechecked 2026-12-01: mint 4.3.114 (latest) still pins zod 3.24.0, and overriding it to zod 4 fails `mint validate` on the docs site. zod 4.x is fixed by the pnpm-workspace.yaml override."

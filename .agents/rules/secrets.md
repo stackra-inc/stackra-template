@@ -196,8 +196,9 @@ secret credentials in the agent's session.
 `.agents/hooks/guard.mjs` runs before every Bash, PowerShell, Write, Edit, MultiEdit and NotebookEdit call (the
 `PreToolUse` hooks in `.claude/settings.json`; it refuses PowerShell, which it cannot read), and the OpenCode plugin
 `.opencode/plugins/guard/` puts every shell and edit call to the same rules, an ask counting as a deny there. The
-plugin runs the guard in a child process and denies when it gives no answer within 3 seconds. The rule set is frozen:
-changes are fixes only.
+plugin runs the guard in a child process and denies when it gives no answer within 3 seconds. The rule set was
+reviewed in six independent passes; a change must keep the template's everyday corpus and the differential check (every
+decision compared with the previous guard's) clean.
 
 It reads a command through its wrappers (`pnpm exec`, `pnpm <bin>`, `npx`, `mise exec --`, `sh -c`, `eval`, `trap`,
 `env`, `xargs`, `parallel`, `find -exec`, `$(…)`, a root package script) and refuses what it cannot read: an open

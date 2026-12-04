@@ -31,8 +31,10 @@
  * Governing contract: Stackra ADR 0293 (the agent permission tiers); ADR 0173 and ADR 0257 (secret values); the
  *                     owner's decisions of 2026-10-31 (deploys, production data, the agent settings).
  */
-// Frozen (2026-12-04): this rule set is frozen and changes are fixes only. Anything stronger belongs in managed
-// settings and in a session without deploy or secret credentials, not in more rules here.
+// Reviewed (2026-12-04) in six independent passes. A change must keep the template's everyday corpus
+// (.github/scripts/__tests__/agent-guard-corpus.mjs) and the differential check (every decision compared with the
+// previous guard's over the same commands) clean. Anything stronger belongs in managed settings and in a session
+// without deploy or secret credentials, not in more rules here.
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { homedir } from "node:os";

@@ -33,32 +33,24 @@ maestro-report/
 .lighthouseci/
 # Logs from any tool.
 *.log
-# stackra gen output: runtime entries, gen modules, tool configs, compiled migration SQL, the Encore
-# app. Every member's, at any depth: the pattern has no leading or middle slash, so it is unanchored.
+# stackra gen output: runtime entries, gen modules, tool configs, compiled migration SQL, the
+# generated service files. Every member's, at any depth: the pattern has no leading or middle slash,
+# so it is unanchored.
 .stackra/
 # The root shims gen writes for the tools that read only the member root; each re-exports or copies
 # its `.stackra/` file, and tsconfig.build.json is a package's declaration build.
-/apps/*/vitest.config.ts
-/apps/*/vite.config.ts
-# Until gen writes an app's Vite and Vitest configs, the console authors both (`stackra new app:console`).
-!/apps/console/vitest.config.ts
-!/apps/console/vite.config.ts
-/apps/*/react-router.config.ts
-/apps/*/playwright.config.ts
-/apps/*/wrangler.jsonc
-/apps/*/lighthouserc.yaml
-/apps/*/app.config.ts
-/apps/*/eas.json
-/apps/*/metro.config.js
-/apps/*/babel.config.js
 /services/*/vitest.config.ts
-# The Encore app file gen writes at a service's root, so the member is the Encore app root (ADR 0091).
+# The service runtime's app file gen writes at a service's root, which makes the member the
+# runtime's app root (ADR 0091). The pinned CLI needs this name; a later Stackra version drops it.
 /services/*/encore.app
-# The Encore services gen writes beside it, outside .stackra since Encore skips dot folders (ADR 0091).
+# The generated service files gen writes beside it, outside .stackra since the runtime skips dot
+# folders (ADR 0091). The pinned CLI names this folder. A later Stackra version drops the line.
 **/stackra-encore/*
-# What `encore run` generates in a service, the Encore app root: its build cache and generated client code, at any
-# depth. Each service also commits a .gitignore holding these lines, since Encore appends any of them its app root's
-# .gitignore lacks (and writes one when there is none), which would leave git status dirty after `pnpm run dev`.
+# What the service runtime generates in a service under `stackra dev`: its build cache and generated
+# client code, at any depth. Each service also commits a .gitignore holding these lines, since the
+# runtime appends any of them its app root's .gitignore lacks (and writes one when there is none),
+# which would leave git status dirty after `pnpm run dev`. The pinned CLI names these files. A later
+# Stackra version drops the lines.
 .encore/
 encore.gen/
 encore.gen.go

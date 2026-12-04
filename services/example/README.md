@@ -6,7 +6,7 @@ copies: one complete resource, **notes**, from the model to the routes, written 
 A plain-TypeScript service member (`tier:service`) in the programming model v3 shape (ADR 0294, 0295). Feature
 modules go in `src/modules/<key>/` (imported as `#modules/<key>/...`, the rest of `src/` as `#src/...`), files
 under `assets/` are `#assets/...` and the `./assets/*` export. `stackra gen` writes the wiring, the server entry
-and the Encore app into `.stackra/`. Nobody writes `main.ts`.
+and the generated service files into `.stackra/`. Nobody writes `main.ts`.
 
 A note is a title and a text a tenant's user wrote. It is **tenant-owned**: every row carries its tenant, taken from the
 call and never from the input, and the database's forced row-level policy refuses to show or change it for anyone else.
@@ -115,7 +115,7 @@ records the permission asked and refuses, so what they prove is the service's be
 
 | Command                                        | Does                                                                                    |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `pnpm gen` (from the root)                     | Writes the wiring, entries, migrations and Encore app into `.stackra/` and the manifest |
+| `pnpm gen` (from the root)                     | Writes wiring, entries, migrations and service files into `.stackra/` and the manifest  |
 | `pnpm gen:check` (from the root)               | Fails when the committed `stackra.manifest.json` and `openapi.json` are stale           |
 | `pnpm test` / `pnpm test:int`                  | The unit tests / the integration tests (Docker)                                         |
 | `pnpm typecheck` / `pnpm lint` / `pnpm format` | The usual checks                                                                        |

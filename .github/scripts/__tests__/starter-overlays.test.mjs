@@ -7,19 +7,30 @@
  *          every ask and deny guard of the root except the named Figentra ones and allow exactly the named rules, its launch files are what gen renders
  *          from its own runways (as `internal`'s are), its runway holds what the pinned CLI needs and no deploy
  *          setting, the `internal` runway (its own copy) equals the root runway but for named lines, with the same
- *          driver choices in every environment, and its derived overlays match their root files; the docs app is gone, the `full` profile
- *          writes no `apps/` folder (and every other tracked path a profile may write) and no minimal file names
- *          the docs app; the opt-in
- *          `internal` profile keeps that setup but no licence, brand images, changesets or package release
+ *          driver choices in every environment, and its derived overlays match their root files; the docs app and
+ *          the console are gone, no profile writes an `apps/` folder, `full` writes every other tracked path a
+ *          profile may write, and no minimal file names the docs app; the opt-in
+ *          `internal` profile keeps that setup but no licence, template brand images (only the Stackra mark and its
+ *          notice, for the README's Built with Stackra block, owner 2026-12-04), changesets or package release
  *          (INTERNAL_LEFT_OUT), every root and tooling path is a deliberate choice, each
  *          transform removes what it names even from a reshaped file or refuses it, every profile's spelling
- *          words hold the created app's name and key once renamed, and no file under `starter/` has a name core's
- *          `json-configs` check would flag. No profile writes this repository's own tooling (TEMPLATE_TOOLING) or a
+ *          words hold the created app's name and key once renamed, each profile's spelling list is what the script
+ *          writes, every spelling list (the root's and each app's) holds, besides the Stackra vocabulary and the
+ *          app's name, only words a file its check reads uses, sorted within each group and none twice, the
+ *          spell script, the pre-commit hook and the pre-release gate check the same file types, and no
+ *          file under `starter/` has a name core's
+ *          `json-configs` check would flag, and no line of the minimal app names the engine (the service runtime)
+ *          but the literals the pinned CLI, the engine or the permission rules need (ENGINE_NAME_ALLOWED). No
+ *          profile writes this repository's own tooling (TEMPLATE_TOOLING) or a
  *          file that names it or the starter, each profile's root scripts start a tool it has on files it ships,
  *          its launch files name only its dev servers, `full`'s release workflow has no job that publishes this
  *          template, no Markdown table a profile writes holds a name the rename list changes, every transform
  *          throws when an anchor it edits is gone, and every hand-written minimal overlay has a test (the runway
- *          names no deploy setting, the dependency scan ignores nothing).
+ *          names no deploy setting, the dependency scan ignores nothing). Each created app's README
+ *          opens with its title and a small Built with Stackra block whose images and links exist in that app, and
+ *          its folder READMEs (services, packages, assets) come from short starter sources about the app. No
+ *          profile writes `apps/` (owner, 2026-12-04): a minimal or internal app is services only, and its front
+ *          pages say there is no web console yet without naming the engine.
  * Boundary: reads this checkout (git ls-files, stackra.starter.yaml, the root files and starter/); writes
  *           nothing. `stackra create` itself is covered by the CLI's own tests; the glob semantics here are the ones
  *           its `starterFiles` applies (Node `path.matchesGlob` on dot-stripped paths).
@@ -34,6 +45,7 @@ import { test } from "node:test";
 import { STARTER_OVERLAYS } from "../starter-overlays.mjs";
 
 const {
+  BRAND_MARKS,
   FURNITURE,
   INTERNAL_LEFT_OUT,
   LATER_AGENT_PATHS,
@@ -42,15 +54,19 @@ const {
   OVERLAY_DIR,
   OVERLAY_SUFFIX,
   DERIVED,
+  SPELLING_GROUPS,
+  TEMPLATE_BRAND_IMAGES,
   TEMPLATE_TOOLING,
   UNUSED_ALLOWS,
   deriveOverlays,
   edit,
+  htmlTargets,
   matchesAny,
   overlaySource,
   profileFiles,
   readYamlSubset,
   sameOverlay,
+  spelling,
   transforms,
 } = STARTER_OVERLAYS;
 
@@ -79,6 +95,8 @@ const TEMPLATE_ONLY = new Set([
   ".github/workflows/starter-create-smoke.yml",
   ".gitleaksignore",
   ".github/scripts/__tests__/agent-guard-corpus.mjs",
+  // The check that every version a README badge states equals its source; it reads `starter/`.
+  ".github/scripts/__tests__/readme-badges.test.mjs",
 ]);
 
 /**
@@ -387,7 +405,9 @@ test("the minimal app's agent entry is its own AGENTS.md, pointing at the docs a
   assert.match(agents, /Stackra MCP server/);
   assert.doesNotMatch(agents, /^## Grammar$|^## How work flows$|owner decision|\.agents\//m);
   assert.ok(agents.split("\n").length < 120, "AGENTS.md stays short");
-  assert.equal(text("CLAUDE.md"), "@AGENTS.md\n");
+  // The root's file header, then the import line; no spelling or formatter guard.
+  assert.match(text("CLAUDE.md"), /^<!--\nStackra file contract:\n[\s\S]*\n-->\n\n@AGENTS\.md\n$/);
+  assert.doesNotMatch(text("CLAUDE.md"), /cspell|prettier-ignore/);
 });
 
 test("the app's front pages pass its own checks and name only paths the app has", () => {
@@ -397,6 +417,17 @@ test("the app's front pages pass its own checks and name only paths the app has"
     for (const path of namedPaths(text(page)))
       assert.ok(inApp(path), `${page} names ${path}, which a minimal app does not have`);
   }
+  // The engine stays hidden from a created app (owner's ruling, 2026-12-04): its README names the API's address
+  // only, never the engine or its dev dashboard (the runway's `dashboard` port is the engine's setting, not a page).
+  // The template's own front page follows the same rule, and the full app's copies its sections. The member READMEs
+  // are `stackra new`'s own text (core's), so only the root page is held here.
+  for (const [name, path] of [
+    ["template", "README.md"],
+    ["minimal", minimal.get("README.md")],
+    ["internal", internal.get("README.md")],
+    ["full", full.get("README.md")],
+  ])
+    assert.doesNotMatch(read(path), /encore|dashboard|:9400/i, `${name} README.md`);
   assert.deepEqual(
     namedPaths("`a/b.ts` `--no-verify` `pnpm x` [l](docs/x.md#y) [e](https://x.y/z)"),
     ["a/b.ts", "docs/x.md"],
@@ -522,6 +553,7 @@ const LEFT_OUT_EXCEPTIONS = new Map([
     "oxlint skips a skill `stackra add` installs under .agents/skills/ later, as it is not the app's code",
   ],
   [".claude/settings.json .agents/", "the hook runs the agent guard, which the profile writes"],
+  ["cspell.config.yaml .agents/", "the agent guard's words are known in the guard only"],
   [".agents/hooks/guard.mjs .agents/", "the guard names its own path among the files it protects"],
   [".github/scripts/__tests__/agent-guard.test.mjs .agents/", "the guard's test imports the guard"],
   [
@@ -573,47 +605,34 @@ const devTasks = (source) =>
     .filter((label) => label.startsWith("dev: "));
 
 test("the minimal app's launch files are the dev servers of the members it has, as gen renders them", () => {
-  // gen renders one configuration per root-runway surface and per app member with a dev port.
+  // gen renders one configuration per root-runway surface and per app member with a dev port, and leaves services
+  // out. A minimal app has no surface and no app member (no profile has `apps/`; owner, 2026-12-04), so it lists
+  // none: the launch file is gen's empty one and the tasks file has no `dev: ` task.
   assert.doesNotMatch(read(minimal.get("runway.yaml")), /^surfaces:/m);
-  const appMembers = [...minimal.keys()]
-    .map((path) => /^apps\/([^/]+)\/package\.json$/.exec(path)?.[1])
-    .filter((name) => name !== undefined);
-  const known = new Set(launchNames(read(".claude/launch.json")));
-  const names = launchNames(text(".claude/launch.json"));
-  assert.deepEqual(names, appMembers.filter((name) => known.has(name)).toSorted());
-  assert.ok(names.length > 0);
   assert.deepEqual(
-    names.filter((name) => name.startsWith("surface-")),
+    [...minimal.keys()].filter((path) => path.startsWith("apps/")),
     [],
+    "no app member",
   );
-  // The `dev: ` tasks mirror the launch configurations one to one.
-  assert.deepEqual(
-    devTasks(text(".vscode/tasks.json")),
-    names.map((name) => `dev: ${name}`),
-  );
-  // Every filter names a package the app has.
-  const packages = new Set(
-    [...minimal]
-      .filter(([target]) => /(^|\/)package\.json$/.test(target))
-      .map(([, source]) => JSON.parse(read(source)).name),
-  );
-  for (const path of [".claude/launch.json", ".vscode/tasks.json"]) {
-    const filters = [...text(path).matchAll(/--filter[= ](@?[\w./-]+)/g)].map((match) =>
-      match[1].replace(/\^?\.\.\.$/, ""),
-    );
-    assert.ok(filters.length > 0, `${path} filters a member`);
-    for (const name of filters) assert.ok(packages.has(name), `${path} filters ${name}`);
-  }
+  assert.deepEqual(JSON.parse(text(".claude/launch.json")), {
+    version: "0.0.1",
+    configurations: [],
+  });
+  assert.deepEqual(devTasks(text(".vscode/tasks.json")), []);
+  // Nothing in either file filters a member: no build or dev command for a package the app lacks.
+  for (const path of [".claude/launch.json", ".vscode/tasks.json"])
+    assert.doesNotMatch(text(path), /--filter[= ]/, `${path} filters no member`);
   // The same two files for `internal`, which has the same members.
   for (const path of [".claude/launch.json", ".vscode/tasks.json"])
     assert.equal(internal.get(path), overlaySource("starter/minimal", path), `internal: ${path}`);
+  // A profile's dev server the root file lacks is refused, not dropped.
   assert.throws(
-    () => transforms.launchJson(JSON.stringify({ version: "0.0.1", configurations: [] })),
-    /launch\.json: no configuration for console/,
+    () => transforms.launchJson(JSON.stringify({ version: "0.0.1", configurations: [] }), ["api"]),
+    /launch\.json: no configuration for api/,
   );
   assert.throws(
-    () => transforms.vscodeTasks('// header\n{ "version": "2.0.0", "tasks": [] }\n'),
-    /tasks\.json: no task dev: console/,
+    () => transforms.vscodeTasks('// header\n{ "version": "2.0.0", "tasks": [] }\n', ["api"]),
+    /tasks\.json: no task dev: api/,
   );
 });
 
@@ -655,12 +674,109 @@ const HAND_WRITTEN = {
   ".npmrc": "the Stackra scopes only",
   "osv-scanner.toml": "a new app ignores no advisory",
   "runway.yaml": "the keys the pinned CLI needs and no deploy setting",
+  "services/README.md": "the folder READMEs are short, about the app, and name only what it has",
+  "assets/README.md": "the folder READMEs are short, about the app, and name only what it has",
 };
 
+test("a minimal or internal app's front pages say it is services only, with no web console yet", () => {
+  // No profile has `apps/` (owner, 2026-12-04). The pages say so plainly and point at the API on 4000; the engine stays
+  // hidden from a created app (owner's ruling), so the new sentences name no engine and send the reader to no engine
+  // dashboard, and they name no CLI command the pinned version lacks (`stackra dev token` is not in 0.33.0).
+  for (const [name, files] of [
+    ["minimal", minimal],
+    ["internal", internal],
+  ]) {
+    const readme = read(files.get("README.md"));
+    assert.match(
+      readme,
+      /no web console yet: Stackra will serve the console from a published shell/,
+      name,
+    );
+    assert.match(readme, /<http:\/\/localhost:4000>/, `${name}: the API's address`);
+    assert.doesNotMatch(
+      readme,
+      /3710|9400|apps\/console|dashboard|Encore|dev token/,
+      `${name} README`,
+    );
+    const agents = read(files.get("AGENTS.md"));
+    assert.match(agents, /no web console\s+yet/, `${name} AGENTS.md`);
+    // Not the backticked path: the override examples' sample paths may keep it.
+    assert.doesNotMatch(agents, /`apps\/console`|the console and the API/, `${name} AGENTS.md`);
+  }
+});
+
+/**
+ * The folder READMEs each profile writes from its own hand-written source: the pages a person lands on in a created
+ * app, which say what the folder holds today, how the pinned CLI adds to it and where the docs are, instead of the
+ * template's own text on the programming model (ADR numbers, build tools, folders the app does not have).
+ */
+const FOLDER_READMES = {
+  minimal: ["services/README.md", "assets/README.md"],
+  internal: ["services/README.md", "assets/README.md"],
+  full: ["services/README.md", "packages/README.md", "assets/README.md"],
+};
+
+test("the folder READMEs are short, about the app, and name only what it has", () => {
+  for (const [name, files] of PROFILES) {
+    // Every folder README the profile writes comes from a starter source, so none is the template's own text.
+    const written = [...files.keys()].filter((target) =>
+      /^(apps|services|packages|assets)\/README\.md$/.test(target),
+    );
+    for (const target of written)
+      assert.ok(FOLDER_READMES[name].includes(target), `${name} ${target} has a starter source`);
+    for (const path of FOLDER_READMES[name]) {
+      const source = files.get(path);
+      assert.equal(
+        source,
+        `starter/${name === "internal" ? "minimal" : name}/${path}`,
+        `${name} ${path}`,
+      );
+      const page = read(source);
+      assert.match(page, /^<!--\nStackra file contract:\nPurpose: /, `${name} ${path}: the header`);
+      assert.ok(page.split("\n").length < 45, `${name} ${path} stays short`);
+      assert.match(
+        page,
+        /\(https:\/\/docs\.stackra\.figentra\.com\)/,
+        `${name} ${path}: the docs link`,
+      );
+      // The template's own vocabulary stays in the template: no ADR number in the body, no build tool.
+      const body = page.replace(/^<!--[\s\S]*?-->\n/, "");
+      assert.doesNotMatch(
+        body,
+        /\bADR\b|Expo|Metro|Wrangler|electron-builder|#stackra\//,
+        `${name} ${path}`,
+      );
+      // Every path it names (backticked or linked) is in the app: a file, a folder of one, or a file name one of
+      // its members has (a new member gets the same files), as `inApp` reads it for the minimal front pages.
+      for (const named of namedPaths(page)) {
+        const want = named.replace(/\/$/, "");
+        assert.ok(
+          [...files.keys()].some(
+            (file) =>
+              file === want ||
+              file.startsWith(`${want}/`) ||
+              file.endsWith(`/${want}`) ||
+              file.includes(`/${want}/`),
+          ),
+          `${name} ${path} names ${named}, which the app does not have`,
+        );
+      }
+      // A command it gives is one the app's package.json has.
+      for (const [, script] of page.matchAll(/^pnpm (\w[\w:-]*) /gm))
+        assert.ok(
+          script in JSON.parse(read(files.get("package.json"))).scripts,
+          `${name} ${path}: pnpm ${script}`,
+        );
+    }
+  }
+});
+
 test("every hand-written overlay of the minimal profile has a test", () => {
-  const derived = new Set(
-    DERIVED.filter(({ profile = "minimal" }) => profile === "minimal").map(({ path }) => path),
-  );
+  // The spelling list is derived too, by spellingOverlays rather than DERIVED.
+  const derived = new Set([
+    ...DERIVED.filter(({ profile = "minimal" }) => profile === "minimal").map(({ path }) => path),
+    "cspell.config.yaml",
+  ]);
   const handWritten = Object.keys(manifest.profiles.minimal.overlay).filter(
     (target) => !derived.has(target),
   );
@@ -698,27 +814,15 @@ const linesOnlyIn = (a, b) => {
 // The internal runway is the hand-kept copy of the root runway: its deploy workflow reads the deploy settings, so the
 // drift guard sits on it. The minimal runway holds only the app's own facts (the next tests).
 test("the internal runway equals the root runway, comments aside, but for the named differences", () => {
-  // The root's surfaces and mobile app are the full product shape; this app has its console member instead.
+  // The root's surfaces and mobile app are the full product shape; this app has neither, and no app member.
   assert.equal(internal.get("runway.yaml"), "starter/internal/root-runway.yaml", "its own copy");
   const root = runwayLines(read("runway.yaml"), ["surfaces", "mobile"]);
   const app = runwayLines(read(internal.get("runway.yaml")));
   assert.deepEqual(linesOnlyIn(root, app), [
     "    app: acme-platform",
     '  records: [github-deployments, linear-release, "slack:#deploys"]',
-    "  buildOrder: [npm, encore-cloud]",
   ]);
-  assert.deepEqual(linesOnlyIn(app, root), [
-    '    app: ""',
-    "      web: cloudflare-workers",
-    "      web: cloudflare-workers",
-    "      web: cloudflare-workers",
-    "  cloudflare-workers:",
-    "    members:",
-    "      console:",
-    "        path: apps/console",
-    "  records: [github-deployments]",
-    "  buildOrder: [npm, encore-cloud, cloudflare-workers]",
-  ]);
+  assert.deepEqual(linesOnlyIn(app, root), ['    app: ""', "  records: [github-deployments]"]);
 });
 
 test("the internal runway's driver choices equal the root runway's in every environment", () => {
@@ -756,6 +860,17 @@ test("the minimal runway holds what the pinned CLI needs and no deploy setting",
     [...minimal.keys()].filter((path) => path.startsWith(".github/workflows/")),
     [".github/workflows/ci.yml"],
   );
+});
+
+test("a minimal app pins no Pulumi, and its runway names nothing that makes the doctor ask for it", () => {
+  // At the pinned CLI the doctor (and the quick one `stackra dev` runs) needs the pulumi CLI only when the root runway
+  // names `providers.aws`, and fails on any mise pin that is not installed: so the pin goes while the runway has none.
+  assert.equal(minimal.get("mise.toml"), "starter/minimal/mise.toml");
+  assert.doesNotMatch(text("mise.toml"), /pulumi\/pulumi/);
+  assert.equal(readYamlSubset(text("runway.yaml")).providers?.aws, undefined);
+  // The opt-in profiles keep the root's pins: their runways name AWS.
+  for (const files of [internal, full]) assert.equal(files.get("mise.toml"), "mise.toml");
+  assert.match(read("mise.toml"), /^"aqua:pulumi\/pulumi" = /m);
 });
 
 test("the minimal app keeps every ask and deny guard of the root, whatever tool it names", () => {
@@ -893,17 +1008,177 @@ test("a created app's spelling words hold its name and its key, so a hyphenated 
   }
 });
 
-test("the docs app is gone, the full profile has no apps/ folder and no minimal file names the docs app", () => {
-  assert.deepEqual(
-    tracked.filter((path) => path.startsWith("apps/docs/")),
-    [],
-    "no tracked path sits under apps/docs",
+/** The file types of a spelling glob (`**\/*.{md,ts}` gives `md,ts`). */
+const globTypes = (glob) => /\*\.\{([^}]+)\}/.exec(glob)?.[1];
+
+test("the spell script, the pre-commit hook and the pre-release gate check the same file types", () => {
+  const script = globTypes(JSON.parse(read("package.json")).scripts.spell);
+  assert.ok(script?.includes("mjs"), "the spell script names its file types");
+  assert.equal(
+    // Comment lines may sit between the job name and its glob.
+    globTypes(/name: cspell\n(?: {6}#.*\n)* {6}glob: (.*)/.exec(read("lefthook.yml"))?.[1] ?? ""),
+    script,
   );
-  assert.deepEqual(
-    [...full.keys()].filter((path) => path.startsWith("apps/")),
-    [],
-    "full writes nothing under apps/",
+  assert.equal(
+    globTypes(
+      /function spelling\(\)[\s\S]*?"(\*\*[^"]*)"/.exec(
+        read(".github/scripts/preview-gate.mjs"),
+      )?.[1] ?? "",
+    ),
+    script,
   );
+});
+
+test("each profile's spelling list is what the script writes (run node .github/scripts/starter-overlays.mjs)", () => {
+  const lists = spelling.spellingOverlays(read, tracked, manifest);
+  assert.deepEqual(
+    lists.map((list) => list.profile),
+    Object.keys(manifest.profiles),
+  );
+  for (const list of lists)
+    assert.ok(
+      sameOverlay(existsSync(list.source) ? read(list.source) : undefined, list),
+      `${list.source} is stale`,
+    );
+});
+
+/**
+ * The trees whose spelling lists are held to their use: the template itself, and each profile's app as `stackra
+ * create` writes it (renamed with a hyphenated name, the case cspell splits), each with the texts of its files
+ * (binary files left out) and its own spelling config.
+ */
+const SPELLING_TREES = [
+  ["the template", new Map(tracked.map((path) => [path, path]))],
+  ["minimal", minimal],
+  ["internal", internal],
+  ["full", full],
+].map(([name, files]) => {
+  const texts = new Map();
+  for (const [target, source] of files) {
+    const body = read(source);
+    if (!body.includes("\0"))
+      texts.set(target, name === "the template" ? body : renamed(body, "northwind-field-ops"));
+  }
+  return [name, texts];
+});
+
+test("every spelling list holds only words its tree's checked files use, each group sorted, no word twice", () => {
+  const { byWord, spellingChecked, spellingParts, wordsUsed } = spelling;
+  const rootVocabulary = spellingParts(read("cspell.config.yaml")).groups.find(
+    (group) => group.name === SPELLING_GROUPS.vocabulary,
+  );
+  assert.ok(rootVocabulary?.words.length > 0, "the root list has a Stackra vocabulary group");
+  for (const [name, texts] of SPELLING_TREES) {
+    // In an app the list's own name group holds the renamed name, so the template's text is read for its shape.
+    const config = texts.get("cspell.config.yaml");
+    const parts = spellingParts(config);
+    const checked = spellingChecked(
+      texts,
+      JSON.parse(texts.get("package.json")).scripts.spell,
+      parts.settings,
+    );
+    // No word twice; in an app the name and the key are one word when the name has no hyphen.
+    const all = parts.groups
+      .filter((group) => name === "the template" || !/\bname\b/.test(group.name))
+      .flatMap((group) => group.words.map((word) => word.toLowerCase()));
+    assert.deepEqual(
+      all.filter((word, at) => all.indexOf(word) !== at),
+      [],
+      `${name}: no word twice`,
+    );
+    for (const group of parts.groups) {
+      // The name group is the one `stackra create` renames, so it is held only before the rename.
+      const named = /\bname\b/.test(group.name);
+      if (!named || name === "the template")
+        assert.deepEqual(
+          group.words,
+          group.words.toSorted(byWord),
+          `${name}: ${group.name} sorted`,
+        );
+      // The Stackra vocabulary is kept whether used or not, and the name whatever the app's files say.
+      if (group.name === SPELLING_GROUPS.vocabulary || named) continue;
+      const unused = group.words.filter(
+        (word) => !wordsUsed([word], checked.values()).includes(word),
+      );
+      assert.deepEqual(unused, [], `${name}: every word of ${group.name} is used`);
+    }
+    for (const override of parts.overrides) {
+      assert.deepEqual(override.words, override.words.toSorted(byWord), `${name}: override sorted`);
+      assert.equal(new Set(override.words).size, override.words.length, `${name}: override once`);
+      const files = [...checked].filter(([target]) => matchesAny(target, override.filenames));
+      assert.ok(files.length > 0, `${name}: ${override.filenames.join(", ")} are checked files`);
+      assert.deepEqual(
+        override.words.filter(
+          (word) =>
+            !wordsUsed(
+              [word],
+              files.map(([, body]) => body),
+            ).includes(word),
+        ),
+        [],
+        `${name}: every word of the override for ${override.filenames.join(", ")} is used there`,
+      );
+    }
+    // An app keeps the root's Stackra vocabulary whole.
+    if (name !== "the template")
+      assert.deepEqual(
+        parts.groups.find((group) => group.name === SPELLING_GROUPS.vocabulary)?.words,
+        rootVocabulary.words.toSorted(byWord),
+        `${name}: the Stackra vocabulary is the root's`,
+      );
+  }
+});
+
+/**
+ * The files that may still name the removed console's folder: core's skills (copied as core ships them; a stale
+ * mention there is a core change), the agent guard's test fixtures (commands the guard must refuse whatever folder
+ * they name), and the overlay script and its test, which name it only to refuse it in a derived page.
+ */
+const CONSOLE_FOLDER_ALLOWED = [
+  ".agents/skills/**",
+  ".github/scripts/__tests__/agent-guard.test.mjs",
+  ".github/scripts/__tests__/agent-guard-corpus.mjs",
+  ".github/scripts/starter-overlays.mjs",
+  ".github/scripts/__tests__/starter-overlays.test.mjs",
+];
+
+test("no file the template tracks or a profile ships names the removed console's folder", () => {
+  const folder = ["apps", "console"].join("/");
+  for (const [name, files] of [
+    ["the template", new Map(tracked.map((path) => [path, path]))],
+    ...PROFILES,
+  ])
+    assert.deepEqual(
+      [...files]
+        .filter(([target]) => !matchesAny(target, CONSOLE_FOLDER_ALLOWED))
+        .filter(([, source]) => existsSync(source) && read(source).includes(folder))
+        .map(([target]) => target),
+      [],
+      `${name}: no file names ${folder}`,
+    );
+});
+
+test("no app member is left: no profile has an apps/ folder and no minimal file names the docs app", () => {
+  // The docs app went first; the console followed (owner, 2026-12-04): Stackra will serve it from a published
+  // shell, so the template tracks nothing under apps/ and its workspace has no apps/* glob.
+  assert.deepEqual(
+    tracked.filter((path) => path.startsWith("apps/")),
+    [],
+    "no tracked path sits under apps/",
+  );
+  assert.doesNotMatch(read("pnpm-workspace.yaml"), /^ {2}- "?apps\//m, "no apps/ workspace glob");
+  for (const [name, files] of PROFILES) {
+    assert.deepEqual(
+      [...files.keys()].filter((path) => path.startsWith("apps/")),
+      [],
+      `${name} writes nothing under apps/`,
+    );
+    assert.equal(
+      JSON.parse(read(files.get("package.json"))).stackra?.layout?.allow?.apps,
+      undefined,
+      `${name} allows no apps/ folder`,
+    );
+  }
   // full names its folders one by one, so a tracked path it misses is a folder the manifest forgot.
   assert.deepEqual(
     tracked.filter(
@@ -1067,6 +1342,145 @@ test("no file a profile writes names this repository's own tooling or the starte
   for (const key of MENTION_EXCEPTIONS.keys()) assert.ok(hits.has(key), `${key} is still a hit`);
 });
 
+/**
+ * The only lines of the minimal app that may name the service runtime (Stackra's engine, which a created app never
+ * names: matched by /encore/i), as `[path, literal, reason]`. A line passes when it holds a literal listed for its
+ * path; any other line that names the engine fails the test below. Two kinds are here: a literal the pinned CLI or
+ * the engine needs as written (a file name, a key, a pin, an import, a generated name), and a permission rule of the
+ * agent guard and the settings it sits beside, which this repository does not reword. An entry may be removed only
+ * when its literal is gone from every shipped file: a later Stackra version drops each "required" one (its CLI stops
+ * reading the name), and the permission rules go when core's guard and settings stop naming the CLI. Each entry is
+ * checked to be still needed.
+ */
+const ENGINE_NAME_ALLOWED = [
+  ...[
+    "/services/*/encore.app",
+    "**/stackra-encore/*",
+    ".encore/",
+    "encore.gen/",
+    "encore.gen.go",
+    "encore.gen.cue",
+  ].map((literal) => [
+    ".gitignore",
+    literal,
+    "required: the pinned CLI and the engine write these names",
+  ]),
+  ...[".oxfmtrc.jsonc", ".oxlintrc.jsonc"].map((path) => [
+    path,
+    "**/stackra-encore/**",
+    "required: the pinned CLI names the generated service files' folder",
+  ]),
+  ...["**/.encore", "**/encore.gen"].map((literal) => [
+    ".vscode/settings.json",
+    literal,
+    "required: the engine writes these folders",
+  ]),
+  [
+    "AGENTS.md",
+    "`encore.dev`",
+    "required: the service dependency `stackra validate` holds to the root pin",
+  ],
+  ["AGENTS.md", "`stackra.encore`", "required: the root package.json key the pinned CLI reads"],
+  ["cspell.config.yaml", "- encore", "required: the spelling word the lines allowed here use"],
+  [
+    "mise.toml",
+    '"aqua:encoredev/encore"',
+    "required: the pinned CLI needs the engine's CLI under this name",
+  ],
+  ["package.json", '"encore": ', "required: the root `stackra.encore` pin the pinned CLI reads"],
+  [
+    "runway.yaml",
+    "encore:",
+    "required: the `providers.encore` key `stackra gen` refuses a service without",
+  ],
+  ...["encore.gen.go", "encore.gen.cue", "/.encore", "/encore.gen"].map((literal) => [
+    "services/example/.gitignore",
+    literal,
+    "required: the engine writes these names in the service",
+  ]),
+  ["services/example/package.json", '"encore.dev"', "required: the engine's runtime dependency"],
+  [
+    "services/example/src/modules/compliance/__tests__/compliance-wiring.test.ts",
+    "encoreCronJobs",
+    "required: the name @stackra/scheduler exports",
+  ],
+  ...["encore_bucket", "EncoreBucket"].map((literal) => [
+    "services/example/stackra.manifest.json",
+    literal,
+    "required: generated by `stackra gen` from the pinned packages",
+  ]),
+  [
+    "services/example/tsconfig.json",
+    "`stackra encore:prepare`",
+    "required: the pinned CLI's command name",
+  ],
+  ["turbo.jsonc", "ENCORE_*", "required: the engine's own environment settings"],
+  // Permission rules: the agent guard, its test and the settings rules name the engine's CLI to allow or refuse it.
+  ...[
+    "wrangler, encore, infisical",
+    "encoreSecret",
+    "`encore secret set|get`",
+    "encoreDestroy",
+    "`encore db reset`",
+    "Application Support\\/(?:encore|sops)",
+    "encore\\.gen|\\.encore",
+    "`encore.gen/` and `.encore/`",
+    "wrangler encore infisical",
+    'case "encore"',
+    '"encore deploy"',
+  ].map((literal) => [".agents/hooks/guard.mjs", literal, "permission rule: the agent guard"]),
+  ...[
+    '"encore deploy"',
+    '"encore secret set --type prod X"',
+    '"encore db reset"',
+    '"encore env delete staging"',
+    '"encore secret $X K"',
+    '"encore secret --type prod set X"',
+    '"encore run"',
+  ].map((literal) => [
+    ".github/scripts/__tests__/agent-guard.test.mjs",
+    literal,
+    "permission rule: the agent guard's test",
+  ]),
+  ...[
+    "domain:encore.dev",
+    "Bash(encore *)",
+    "Bash(encore env delete*)",
+    "Bash(encore db reset*)",
+    "mcp__encore-cloud__",
+    "Application Support/encore/",
+    "Bash(encore secret set*)",
+    "Bash(encore deploy*)",
+  ].map((literal) => [
+    ".claude/settings.json",
+    literal,
+    "permission rule: the settings beside the guard",
+  ]),
+];
+
+test("no line of the minimal app names the engine but the allowed literals", () => {
+  const found = [];
+  const used = new Set();
+  for (const [target, source] of minimal) {
+    const bytes = readFileSync(source);
+    if (bytes.includes(0)) continue;
+    const allowed = ENGINE_NAME_ALLOWED.filter(([path]) => path === target);
+    for (const [index, line] of bytes.toString("utf8").split("\n").entries()) {
+      if (!/encore/i.test(line)) continue;
+      const hits = allowed.filter(([, literal]) => line.includes(literal));
+      for (const allow of hits) used.add(allow);
+      if (hits.length === 0) found.push(`${target}:${index + 1}: ${line.trim()}`);
+    }
+  }
+  assert.deepEqual(
+    found,
+    [],
+    "these lines name the engine; reword them or allow the literal with its reason",
+  );
+  for (const allow of ENGINE_NAME_ALLOWED)
+    assert.ok(used.has(allow), `${allow[0]} ${allow[1]} is still needed`);
+});
+
 test("no Markdown table a profile writes holds a name `stackra create` renames", () => {
   // A rename changes a cell's width but not its padding, so the app's format check would fail on the table.
   const names = manifest.rename.map((rule) => rule.from);
@@ -1128,6 +1542,114 @@ test("every root package.json script of each profile starts a tool it has, on fi
   }
 });
 
+/**
+ * The scripts whose name pnpm 12 (12.16.1, `pnpm help --all`) keeps for its own command, so `pnpm <name>` never
+ * runs the script: `doctor` is run as `pnpm run doctor`, and `sbom` as `npm run sbom`, because the release workflow
+ * runs it through npm (cyclonedx-npm refuses pnpm as its runner). `clean` and `test` are built-ins too, but a script
+ * of that name overrides them, so `pnpm clean` and `pnpm test` run the scripts.
+ */
+const PNPM_OWN = { doctor: "pnpm run", sbom: "npm run" };
+
+/**
+ * The rows of a README's command tables (each table whose header is `| Command | What it does |`), by the script
+ * each row runs: the word after `pnpm run`, `npm run` or `pnpm` in the row's first backticked command, or the bare
+ * name of a lifecycle script (`prepare`, which `pnpm install` runs).
+ * @param markdown - the README.
+ * @returns each row's script name and how its command starts.
+ */
+function commandRows(markdown) {
+  const rows = [];
+  let inTable = false;
+  for (const line of markdown.split("\n")) {
+    if (/^\|\s*Command\s*\|\s*What it does\s*\|$/.test(line)) inTable = true;
+    else if (!line.startsWith("|")) inTable = false;
+    else if (inTable && !/^\|\s*-+\s*\|/.test(line)) {
+      const command = /^\|\s*`([^`]+)`/.exec(line)?.[1] ?? "";
+      const [, runner = "", script = command] =
+        /^(pnpm run|npm run|pnpm) (\S+)/.exec(command) ?? [];
+      rows.push({ script, runner, line });
+    }
+  }
+  return rows;
+}
+
+test("every root script has one row in its README's command tables, and every row runs a script", () => {
+  for (const [name, files] of [
+    [
+      "template",
+      new Map([
+        ["package.json", "package.json"],
+        ["README.md", "README.md"],
+      ]),
+    ],
+    ...PROFILES,
+  ]) {
+    const scripts = Object.keys(JSON.parse(read(files.get("package.json"))).scripts);
+    const rows = commandRows(read(files.get("README.md")));
+    const named = rows.map((row) => row.script);
+    assert.deepEqual(
+      [...named].sort(),
+      [...new Set(named)].sort(),
+      `${name}: no script has two rows`,
+    );
+    assert.deepEqual(
+      scripts.filter((script) => !named.includes(script)),
+      [],
+      `${name}: every package.json script has a row`,
+    );
+    assert.deepEqual(
+      rows.filter((row) => !scripts.includes(row.script)).map((row) => row.line),
+      [],
+      `${name}: every row names a script package.json has`,
+    );
+    for (const row of rows) {
+      // A lifecycle script is named bare; every other row starts with the runner that really runs the script.
+      if (row.runner === "") assert.equal(row.script, "prepare", `${name}: ${row.line}`);
+      else assert.equal(row.runner, PNPM_OWN[row.script] ?? "pnpm", `${name}: ${row.line}`);
+    }
+  }
+});
+
+/**
+ * A value a created app's root package.json must not keep: a marker left to fill in, an angle-bracket slot, a
+ * sample domain or a "your-" stand-in. The `name` is not checked here: `acme-platform` is the token `stackra create`
+ * renames to the app's name, held below.
+ */
+const PLACEHOLDER =
+  /\b(?:TODO|TBD|FIXME|XXX|CHANGEME|lorem)\b|<[^>]*>|example\.(?:com|org)|\byour[-_ ]/i;
+
+/**
+ * Each leaf of a JSON value with its dotted path; an empty object or array is a leaf of its own.
+ * @param value - the JSON value.
+ * @param path - the path so far.
+ * @returns the `[path, value]` pairs.
+ */
+const leaves = (value, path = "") =>
+  value !== null && typeof value === "object" && Object.keys(value).length > 0
+    ? Object.entries(value).flatMap(([key, child]) => leaves(child, path ? `${path}.${key}` : key))
+    : [[path, value]];
+
+test("no root package.json field of the template or a profile is empty or a placeholder", () => {
+  for (const [name, path] of [
+    ["template", "package.json"],
+    ...PROFILES.map(([profile, files]) => [profile, files.get("package.json")]),
+  ]) {
+    const pkg = JSON.parse(read(path));
+    assert.equal(pkg.name, "acme-platform", `${name}: the name is the token create renames`);
+    for (const [key, value] of leaves(pkg)) {
+      if (key === "name") continue;
+      assert.ok(
+        typeof value === "boolean" ||
+          typeof value === "number" ||
+          (typeof value === "string" && value.trim() !== ""),
+        `${name} ${key}: has a value`,
+      );
+      if (typeof value === "string")
+        assert.doesNotMatch(value, PLACEHOLDER, `${name} ${key}: is not a placeholder`);
+    }
+  }
+});
+
 /** The surfaces of a root runway (`surfaces:` entries), which gen renders as `surface-<name>` dev servers. */
 const surfaces = (yaml) =>
   [...(/^surfaces:\n((?:(?: .*)?\n)*)/m.exec(yaml)?.[1] ?? "").matchAll(/^ {2}([\w-]+):/gm)].map(
@@ -1145,8 +1667,13 @@ test("each profile's launch files name only the dev servers it has: its app memb
       ...surfaces(read(files.get("runway.yaml"))).map((surface) => `surface-${surface}`),
     ]);
     const names = launchNames(read(files.get(".claude/launch.json")));
-    assert.ok(names.length > 0, `${name} has a dev server`);
-    for (const server of names) assert.ok(devServers.has(server), `${name} launches ${server}`);
+    // Exactly its dev servers: none for a minimal or internal app (no surface, no app member), the two surfaces for
+    // a full one.
+    assert.deepEqual(
+      names.toSorted(),
+      [...devServers].toSorted(),
+      `${name} launches its dev servers`,
+    );
     assert.deepEqual(
       devTasks(read(files.get(".vscode/tasks.json"))),
       names.map((server) => `dev: ${server}`),
@@ -1207,9 +1734,10 @@ test("the internal profile keeps Figentra's setup for an app Figentra runs", () 
   assert.doesNotMatch(front, /deploy\.yml`\s+deploys/);
   const pkg = JSON.parse(read(internal.get("package.json")));
   assert.equal(pkg.scripts.validate, "stackra validate");
-  assert.deepEqual(Object.keys(pkg.stackra.layout.allow), ["apps"]);
-  // The same app otherwise: the console and the service.
-  for (const path of tracked.filter((file) => /^(apps\/console|services)\//.test(file)))
+  // No layout allowance: the app has no `apps/` folder (no profile has one), nor the template's starter files.
+  assert.equal(pkg.stackra?.layout, undefined);
+  // The same app otherwise: the service.
+  for (const path of tracked.filter((file) => file.startsWith("services/")))
     assert.ok(minimal.has(path) && internal.has(path), `${path} in both`);
 });
 
@@ -1236,13 +1764,95 @@ test("the internal and full front pages describe the app they ship, not the temp
   // A full app is made from the lean starter; it is not the starter.
   const readme = read(full.get("README.md"));
   assert.doesNotMatch(readme, /the \*\*lean starter\*\*|: the lean starter;|D16/);
+  // Linear `STA-` keys are Figentra's process: the template's own page keeps the rule, a full app's page drops it.
+  assert.match(read("README.md"), /carries a Linear `STA-` key/);
+  assert.doesNotMatch(readme, /STA-/, "full README.md names no Linear key");
+  // Every created app's front page is the app's own: it points at nothing of the template's repository (its
+  // releases, security policy or CI) and credits no author, so a full app's security link is the SECURITY.md it ships.
+  for (const [name, files] of PROFILES) {
+    const page = read(files.get("README.md"));
+    assert.doesNotMatch(page, /stackra-template|is made by/, `${name} README.md`);
+  }
+  assert.match(readme, /\[security policy\]\(SECURITY\.md\)/);
+  assert.equal(full.get("SECURITY.md"), "SECURITY.md", "full ships the policy its README links");
 });
 
-test("the internal profile has no licence, brand images, changesets or package release", () => {
+/** The markers around a created app's Built with Stackra block (`builtWithStackra` in the overlay script). */
+const STRIP_START = "<!-- Built with Stackra: start";
+const STRIP_END = "<!-- Built with Stackra: end -->";
+
+/** A page's Built with Stackra block, from its start marker to its end marker. */
+const strip = (page) => page.slice(page.indexOf(STRIP_START), page.indexOf(STRIP_END));
+
+test("every relative image, source and link of each created app's README is a file that app has", () => {
+  // Backticked paths and Markdown links are `namedPaths`' job (minimal); an HTML `src`, `srcset` or `href` to a
+  // missing file would ship a broken image and fail nothing else, so each is held to the profile's own files.
+  for (const [name, files] of PROFILES) {
+    const missing = htmlTargets(read(files.get("README.md"))).filter((path) => !files.has(path));
+    assert.deepEqual(missing, [], `${name} README.md`);
+  }
+});
+
+test("a created app's README opens with its own title, then a small Built with Stackra block", () => {
+  for (const [name, files] of PROFILES) {
+    const page = read(files.get("README.md"));
+    const [title, start, end] = ["# acme-platform\n", STRIP_START, STRIP_END].map((piece) =>
+      page.indexOf(piece),
+    );
+    const firstSection = page.search(/^## /m);
+    assert.ok(title >= 0 && title < start, `${name}: the app's title comes first`);
+    assert.ok(
+      start < end && end < firstSection,
+      `${name}: the block sits before the first section`,
+    );
+    const block = page.slice(start, end);
+    // A strip, not a banner: the mark at a small height, no template banner or social preview.
+    assert.match(
+      block,
+      /<img src="\.github\/assets\/brand\/stackra-horizontal\.light\.en\.svg" [^>]*height="32"/,
+    );
+    assert.doesNotMatch(block, /readme-banner|social-preview|<h1/);
+    assert.match(block, /One backend, every surface\./, `${name}: the tagline`);
+    assert.match(block, /Delete it, or put your own brand here/, `${name}: the owner may drop it`);
+  }
+  // `full` shows the same block as `minimal`, with the licence it has.
+  const fullBlock = strip(read(full.get("README.md"))).replace(/^ *<a href="LICENSE">.*\n/m, "");
+  assert.equal(fullBlock.replaceAll(/\s+/g, " "), strip(text("README.md")).replaceAll(/\s+/g, " "));
+});
+
+test("a profile that shows the Stackra mark ships the mark and its notice, and no template banner", () => {
+  for (const path of BRAND_MARKS) assert.ok(tracked.includes(path), `${path} is in the template`);
+  for (const [name, files] of PROFILES) {
+    const shows = read(files.get("README.md")).includes(STRIP_START);
+    for (const path of BRAND_MARKS)
+      assert.equal(
+        files.has(path),
+        shows,
+        `${name} writes ${path} exactly when its README shows the mark`,
+      );
+  }
+  // The template's own banners, social preview and lockups stay Figentra's furniture.
+  for (const glob of TEMPLATE_BRAND_IMAGES) {
+    const matched = tracked.filter((path) => matchesAny(path, [glob]));
+    assert.ok(matched.length > 0, `${glob} matches a tracked file`);
+    for (const path of matched) assert.ok(!minimal.has(path), `minimal never writes ${path}`);
+  }
+  // The notice's wording is what allows the block: shown unmodified, to say a project is built with Stackra.
+  assert.match(
+    read(".github/assets/NOTICE"),
+    /may be shown unmodified to say that a project is built with Stackra/,
+  );
+  // Neither app without a licence gets the MIT licence or the root NOTICE with the marks.
+  for (const path of ["LICENSE", "NOTICE"])
+    assert.ok(!minimal.has(path), `minimal never writes ${path}`);
+});
+
+test("the internal profile has no licence, template brand images, changesets or package release", () => {
   for (const path of [
     "LICENSE",
     "NOTICE",
-    ".github/assets/NOTICE",
+    ".github/assets/social-preview.png",
+    ".github/assets/brand/readme-banner-light.png",
     ".changeset/config.json",
     ".github/workflows/release.yml",
     ".github/scripts/publish-service-contracts.sh",
@@ -1252,8 +1862,15 @@ test("the internal profile has no licence, brand images, changesets or package r
     assert.ok(!internal.has(path), `internal never writes ${path}`);
   }
   assert.deepEqual(
-    [...internal.keys()].filter((path) => /^(\.changeset|\.github\/assets|docs)\//.test(path)),
+    [...internal.keys()].filter((path) => /^(\.changeset|docs)\//.test(path)),
     [],
+  );
+  // The owner amended STA-2877 on 2026-12-04: of `.github/assets/`, an internal app ships exactly the unmodified
+  // Stackra mark and its notice (BRAND_MARKS), which its README's Built with Stackra block shows; never the MIT
+  // LICENSE or the root NOTICE.
+  assert.deepEqual(
+    [...internal.keys()].filter((path) => path.startsWith(".github/assets/")).toSorted(),
+    BRAND_MARKS.toSorted(),
   );
   const pkg = JSON.parse(read(internal.get("package.json")));
   assert.equal(pkg.license, "UNLICENSED");
@@ -1269,7 +1886,8 @@ test("the internal profile has no licence, brand images, changesets or package r
   );
   // The pages it writes name none of what it left out. The agent setup (`.agents/`), the guard lists that refuse
   // release commands (.claude/settings.json, opencode.jsonc), the code owners, the spelling words and the members'
-  // changelogs keep the root's text on purpose.
+  // changelogs keep the root's text on purpose. The marks' own notice, `.github/assets/NOTICE`, ships and may be
+  // named; the root NOTICE may not.
   const pages = [
     "README.md",
     "AGENTS.md",
@@ -1279,8 +1897,18 @@ test("the internal profile has no licence, brand images, changesets or package r
     ".github/workflows/README.md",
   ];
   for (const path of pages)
-    for (const piece of ["changeset", "Changesets", "NOTICE", "MIT licen", "release.yml"])
-      assert.ok(!read(internal.get(path)).includes(piece), `internal ${path} names ${piece}`);
+    for (const piece of [
+      "changeset",
+      "Changesets",
+      "NOTICE",
+      "MIT licence",
+      "MIT license",
+      "release.yml",
+    ])
+      assert.ok(
+        !read(internal.get(path)).replaceAll(".github/assets/NOTICE", "").includes(piece),
+        `internal ${path} names ${piece}`,
+      );
 });
 
 /** The job ids of a workflow, in order. */
@@ -1354,11 +1982,13 @@ const reshaped = ({ path, json }) =>
 
 test("every transform throws when its root file lacks an anchor it edits", async (t) => {
   for (const overlay of DERIVED) {
-    const { profile = "minimal", path, from = path, derive } = overlay;
+    const { profile = "minimal", path, from = path, derive, withReader = false } = overlay;
+    // A `withReader` transform reads other files too (deriveOverlays passes the reader the same way).
+    const run = (source) => (withReader ? derive(source, read) : derive(source));
     await t.test(`${profile} ${path}`, () => {
-      assert.doesNotThrow(() => derive(read(from)), "the root file as it is derives");
+      assert.doesNotThrow(() => run(read(from)), "the root file as it is derives");
       assert.throws(
-        () => derive(reshaped(overlay)),
+        () => run(reshaped(overlay)),
         /changed shape and has no|: no /,
         "a root file without the anchors fails",
       );
@@ -1377,25 +2007,28 @@ test("a transform drops what it names and refuses a Figentra token it cannot pla
           changeset: "changeset",
           "changeset:status": "changeset status",
           verify: "stackra verify",
+          sbom: "cyclonedx-npm --output-file sbom.cdx.json",
         },
         devDependencies: {
           "@changesets/changelog-git": "catalog:release",
           "@changesets/cli": "catalog:release",
+          "@cyclonedx/cyclonedx-npm": "catalog:release",
           oxfmt: "catalog:quality",
         },
-        stackra: { layout: { allow: { apps: "a", starter: "b", "stackra.starter.yaml": "c" } } },
+        stackra: {
+          encore: "1.58.10",
+          layout: { allow: { starter: "b", "stackra.starter.yaml": "c" } },
+        },
       }),
     ),
   );
   assert.deepEqual(pkg, {
-    description:
-      "A Stackra app: one pnpm and Turborepo workspace with a web console and one service.",
+    description: "A Stackra app: one pnpm and Turborepo workspace with one service.",
     license: "UNLICENSED",
     scripts: { validate: "stackra validate", verify: "stackra verify" },
     devDependencies: { oxfmt: "catalog:quality" },
-    stackra: {
-      layout: { allow: { apps: "apps/console, this app's web console (Stackra ADR 0515)" } },
-    },
+    // No layout allowance left: the template's two go, and the app has no `apps/` folder to allow.
+    stackra: { encore: "1.58.10" },
   });
   // A reshaped root file whose leftover the transform does not know fails loudly.
   const rootPackage = JSON.parse(read("package.json"));
@@ -1419,6 +2052,17 @@ test("a transform drops what it names and refuses a Figentra token it cannot pla
         }),
       ),
     /package\.json.*changeset/,
+  );
+  // A minimal app has no release workflow, so nothing runs an SBOM script left in it.
+  assert.throws(
+    () =>
+      transforms.packageJson(
+        withPackage((value) => {
+          value.scripts["sbom:check"] = "cyclonedx-npm --validate";
+          return value;
+        }),
+      ),
+    /package\.json.*(sbom|cyclonedx)/,
   );
   assert.throws(
     () =>
@@ -1517,6 +2161,7 @@ test("a tool config names of .agents/ only the folders a minimal app may add lat
     "exclude:\nrun: x\n",
   );
   // Of `.agents/`, a config names only a folder the app may add later; a rule or skill there is not app code.
+  // The spelling config also names the agent guard, the one `.agents/` file the app has, for its own words.
   assert.equal(
     transforms.withoutAgentPaths('// skills\n".agents/skills/**",\n".agents/models.yaml",\n'),
     '// skills\n".agents/skills/**",\n',
@@ -1524,7 +2169,8 @@ test("a tool config names of .agents/ only the folders a minimal app may add lat
   for (const path of [".oxfmtrc.jsonc", ".oxlintrc.jsonc", "cspell.config.yaml", "lefthook.yml"])
     for (const [, glob] of text(path).matchAll(/"?(\.agents\/[^"\s,]+)"?/g))
       assert.ok(
-        LATER_AGENT_PATHS.includes(glob),
+        LATER_AGENT_PATHS.includes(glob) ||
+          (path === "cspell.config.yaml" && glob === ".agents/hooks/guard.mjs"),
         `${path} names ${glob}, a folder the app may add`,
       );
   assert.doesNotMatch(text("lefthook.yml"), /^ {6}exclude:\n(?! {8}- )/m);

@@ -74,14 +74,6 @@
       "command": "pnpm exec stackra build --product --surfaces-only && exec pnpm exec stackra preview serve --surface landing --port 4174",
       "isBackground": true,
       "problemMatcher": []
-    },
-    {
-      "label": "dev: console",
-      "detail": "Start console on http://localhost:3710 (written by stackra gen from the runways)",
-      "type": "shell",
-      "command": "pnpm turbo run build --output-logs=errors-only --filter=@figentra/acme-console^... && exec pnpm --filter @figentra/acme-console run dev",
-      "isBackground": true,
-      "problemMatcher": []
     }
   ]
 }

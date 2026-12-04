@@ -63,18 +63,36 @@
   },
 
   // ── JSON schemas ────────────────────────────────────────────────────────────────────────────────
-  // Remote $schema URLs load only from trusted hosts (VS Code shows "Location ... is untrusted"
-  // otherwise). Local paths (./schemas) need no entry.
+  // Where a tool's package ships its schema, the config file names it by a relative path into
+  // node_modules (.oxfmtrc.jsonc, .oxlintrc.jsonc, knip.jsonc, turbo.jsonc), so it loads with no
+  // network and no trust entry once `pnpm install` has run. Remote $schema URLs load only from the
+  // hosts below (VS Code shows "Location ... is untrusted" otherwise). This list is a window
+  // setting: VS Code ignores it in a folder's settings when the folder is one of several in a
+  // multi-root workspace, so open this folder on its own or copy the list into the workspace file.
+  // Only JSON files use it; YAML and TOML extensions fetch their schemas without a trust list.
   "json.schemaDownload.enable": true,
   "json.schemaDownload.trustedDomains": {
+    // .claude/settings.json names Claude Code's settings schema here.
     "https://json.schemastore.org/": true,
+    // The .claude/launch.json mapping below.
     "https://www.schemastore.org/": true,
+    // .changeset/config.json: @changesets/config is not a root dependency, so it has no local path.
     "https://unpkg.com/": true,
+    // The eas.json mapping below (eas-cli is a mise tool, not an npm dependency).
     "https://raw.githubusercontent.com/": true,
+    // A member's turbo.jsonc keeps the remote schema `stackra new` writes.
     "https://turborepo.dev/": true,
-    "https://spec.openapis.org/": true,
-    "https://docs.renovatebot.com/": true,
-    "https://static.stackra.figentra.com/schemas/": true
+    // opencode.jsonc names OpenCode's config schema here.
+    "https://opencode.ai/": true,
+    // The openapi.json mapping below.
+    "https://spec.openapis.org/": true
+  },
+  // Generated files open read-only: `stackra gen` owns them, and a hand edit fails `gen --check`.
+  // Same patterns as the linguist-generated lines of .gitattributes; run `pnpm gen` to change them.
+  "files.readonlyInclude": {
+    "**/stackra.manifest.json": true,
+    "**/openapi.json": true,
+    "**/.stackra/**": true
   },
   // A file's own `$schema` wins over these mappings, so they cover only files that carry none.
   "json.schemas": [
@@ -106,7 +124,16 @@
     "https://unpkg.com/app-builder-lib@26.15.3/scheme.json": "**/electron-builder.yml",
     // Maestro flows and the GitHub workflows, from SchemaStore.
     "https://www.schemastore.org/maestro-flow.json": "**/*.flow.yaml",
-    "https://json.schemastore.org/github-workflow.json": ".github/workflows/*.yml"
+    "https://json.schemastore.org/github-workflow.json": ".github/workflows/*.yml",
+    // Member runways, including the ones `stackra new` adds later, from the installed
+    // @stackra/runway (no network). A relative key is read from the workspace root, and this
+    // setting, like the trust list, applies only when this folder is opened on its own; each
+    // shipped runway.yaml also names its schema in a modeline, which works either way.
+    "./node_modules/@stackra/runway/schema/service.json": "services/*/runway.yaml",
+    "./node_modules/@stackra/runway/schema/app.json": [
+      "apps/*/runway.yaml",
+      "workers/*/runway.yaml"
+    ]
   },
 
   // ── CSS: Tailwind v4 and Uniwind at-rules (@theme, @source, @custom-variant, @utility) ──────────
@@ -117,11 +144,7 @@
   "tailwindCSS.classAttributes": ["class", "className", "classNames"],
 
   // ── i18n: assets/lang/<locale>/<namespace>.json in every member (BCP 47 tags: `en`, `ar-SA`) ─────
-  "i18n-ally.localesPaths": [
-    "apps/*/assets/lang",
-    "services/*/assets/lang",
-    "packages/*/*/assets/lang"
-  ],
+  "i18n-ally.localesPaths": ["services/*/assets/lang", "packages/*/*/assets/lang"],
   "i18n-ally.pathMatcher": "{locale}/{namespaces}.json",
   "i18n-ally.namespace": true,
   "i18n-ally.keystyle": "nested",
@@ -162,6 +185,8 @@
   "files.exclude": {
     "**/.turbo": true,
     "**/.cache": true,
+    // the service runtime's build cache and generated client code; the pinned CLI names both,
+    // a later Stackra version drops the two lines
     "**/.encore": true,
     "**/encore.gen": true,
     "**/coverage": true

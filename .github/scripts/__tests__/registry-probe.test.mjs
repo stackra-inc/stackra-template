@@ -30,7 +30,7 @@ test('the pre-release flag is off unless it is exactly "true"; a typo is refused
   assert.equal(preRelease(""), false);
   assert.equal(preRelease("false"), false);
   assert.equal(preRelease("true"), true);
-  for (const value of ["1", "yes", "TRUE", "ture"])
+  for (const value of ["1", "yes", "TRUE", "tru"])
     assert.throws(() => preRelease(value), TypeError);
 });
 

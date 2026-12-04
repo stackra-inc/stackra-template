@@ -1,8 +1,36 @@
+# yaml-language-server: $schema=../../node_modules/@stackra/runway/schema/service.json
 # Stackra file contract:
-# Purpose: what @figentra/acme-service-example needs at runtime beyond what gen derives (runway v3, ADR 0296).
-# Boundary: names and sizes only; never a secret value (ADR 0173).
+# Purpose: what @figentra/acme-service-example needs at runtime beyond what gen derives and what
+#          the root runway's defaults give every service (runway v3, ADR 0296).
+# Boundary: only what this service needs beyond those defaults: a dedicated resource with its
+#           reason, secret NAMES and per-environment sizes. Never a secret value (ADR 0173).
+# Runtime: node (`stackra validate`, `stackra gen` and the runway commands read it)
 # Governing contract: ADR 0296 (decision 1).
+
+# The runway file format; the pinned CLI reads only format 3.
 version: 3
-requires: {}
-secrets: []
+# The one key the pinned CLI's schema requires, even when it is empty; a later Stackra version
+# drops it.
 environments: {}
+
+# Everything not written here comes from the root runway's defaults and from what `stackra gen`
+# derives: every service gets its Postgres database without an entry, for example. When this
+# service needs more, add only that. An example: a dedicated cache with its reason, one secret
+# (its name only, never its value) and bigger production sizes. `stackra validate` refuses a
+# `valkey` requirement unless some environment's `config.cache.driver` is `valkey`.
+#
+# requires:
+#   cache:
+#     engine: valkey
+#     dedicated: true
+#     reason: price snapshots need their own eviction policy
+# secrets:
+#   - PRICING_API_KEY
+# environments:
+#   production:
+#     database:
+#       poolBudget: 40
+#       extensions: [pg_trgm]
+#     cache:
+#       memoryMb: 2048
+#       eviction: allkeys-lru

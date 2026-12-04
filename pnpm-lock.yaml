@@ -173,9 +173,6 @@ catalogs:
     typescript:
       specifier: 7.0.2
       version: 7.0.2
-    vite:
-      specifier: 8.3.3
-      version: 8.3.3
   default:
     '@faker-js/faker':
       specifier: 10.6.0
@@ -186,13 +183,7 @@ catalogs:
     '@types/react':
       specifier: 19.3.0
       version: 19.3.0
-    '@types/react-dom':
-      specifier: 19.3.0
-      version: 19.3.0
     react:
-      specifier: 19.3.0
-      version: 19.3.0
-    react-dom:
       specifier: 19.3.0
       version: 19.3.0
     react-router:
@@ -204,10 +195,6 @@ catalogs:
     zod:
       specifier: 4.6.7
       version: 4.6.7
-  frontend:
-    tailwindcss:
-      specifier: 4.3.3
-      version: 4.3.3
   mobile:
     react-native:
       specifier: 0.86.3
@@ -216,9 +203,6 @@ catalogs:
     cspell:
       specifier: 10.4.0
       version: 10.4.0
-    jsdom:
-      specifier: 30.1.0
-      version: 30.1.0
     knip:
       specifier: 6.41.0
       version: 6.41.0
@@ -308,9 +292,6 @@ catalogs:
     '@stackra/model':
       specifier: 0.33.0
       version: 0.33.0
-    '@stackra/navigation':
-      specifier: 0.33.0
-      version: 0.33.0
     '@stackra/oxlint-config':
       specifier: 0.33.0
       version: 0.33.0
@@ -335,9 +316,6 @@ catalogs:
     '@stackra/testing':
       specifier: 0.33.0
       version: 0.33.0
-    '@stackra/tokens':
-      specifier: 0.33.0
-      version: 0.33.0
     '@stackra/tsdown-config':
       specifier: 0.33.0
       version: 0.33.0
@@ -353,10 +331,6 @@ catalogs:
     '@stackra/vitest-config':
       specifier: 0.33.0
       version: 0.33.0
-  ui:
-    '@heroui/styles':
-      specifier: 3.2.6
-      version: 3.2.6
 
 overrides:
   '@types/node': 26.6.4
@@ -432,73 +406,6 @@ importers:
       typescript:
         specifier: catalog:build
         version: 7.0.2
-
-  apps/console:
-    dependencies:
-      '@heroui/styles':
-        specifier: catalog:ui
-        version: 3.2.6(tailwindcss@4.3.3)
-      '@stackra/app':
-        specifier: catalog:stackra
-        version: 0.33.0(@internationalized/date@3.12.4)(@stackra/events@0.33.0(@stackra/testing@0.33.0(react-native@0.86.3(@babel/core@8.0.7)(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(vite@8.3.3(@types/node@26.6.4)(jiti@2.7.0)(terser@5.51.3)(yaml@2.9.1))(vitest@5.0.5))(react@19.3.0))(@stackra/testing@0.33.0(react-native@0.86.3(@babel/core@8.0.7)(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(vite@8.3.3(@types/node@26.6.4)(jiti@2.7.0)(terser@5.51.3)(yaml@2.9.1))(vitest@5.0.5))(@types/react@19.3.0)(cac@7.1.0)(commander@15.0.0)(react-devtools-core@6.1.5)(react-dom@19.3.0(react@19.3.0))(react-hook-form@7.91.0(@types/react@19.3.0)(react@19.3.0))(react-native@0.86.3(@babel/core@8.0.7)(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react-router@7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(supports-color@8.1.1)(vitest@5.0.5)
-      '@stackra/container':
-        specifier: catalog:stackra
-        version: 0.33.0(react@19.3.0)
-      '@stackra/navigation':
-        specifier: catalog:stackra
-        version: 0.33.0(@internationalized/date@3.12.4)(@stackra/events@0.33.0(@stackra/testing@0.33.0(react-native@0.86.3(@babel/core@8.0.7)(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(vite@8.3.3(@types/node@26.6.4)(jiti@2.7.0)(terser@5.51.3)(yaml@2.9.1))(vitest@5.0.5))(react@19.3.0))(@stackra/testing@0.33.0(react-native@0.86.3(@babel/core@8.0.7)(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(vite@8.3.3(@types/node@26.6.4)(jiti@2.7.0)(terser@5.51.3)(yaml@2.9.1))(vitest@5.0.5))(@types/react@19.3.0)(cac@7.1.0)(commander@15.0.0)(react-devtools-core@6.1.5)(react-dom@19.3.0(react@19.3.0))(react-hook-form@7.91.0(@types/react@19.3.0)(react@19.3.0))(react-native@0.86.3(@babel/core@8.0.7)(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react-router@7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(supports-color@8.1.1)
-      '@stackra/tokens':
-        specifier: catalog:stackra
-        version: 0.33.0(@stackra/testing@0.33.0(react-native@0.86.3(@babel/core@8.0.7)(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(vite@8.3.3(@types/node@26.6.4)(jiti@2.7.0)(terser@5.51.3)(yaml@2.9.1))(vitest@5.0.5))(react@19.3.0)
-      react:
-        specifier: 'catalog:'
-        version: 19.3.0
-      react-dom:
-        specifier: 'catalog:'
-        version: 19.3.0(react@19.3.0)
-      react-router:
-        specifier: 'catalog:'
-        version: 7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-    devDependencies:
-      '@stackra/testing':
-        specifier: catalog:stackra
-        version: 0.33.0(react-native@0.86.3(@babel/core@8.0.7)(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(vite@8.3.3(@types/node@26.6.4)(jiti@2.7.0)(terser@5.51.3)(yaml@2.9.1))(vitest@5.0.5)
-      '@stackra/typescript-config':
-        specifier: catalog:stackra
-        version: 0.33.0
-      '@stackra/vitest-config':
-        specifier: catalog:stackra
-        version: 0.33.0(@noble/hashes@1.8.0)(@types/node@26.6.4)(vite@8.3.3(@types/node@26.6.4)(jiti@2.7.0)(terser@5.51.3)(yaml@2.9.1))
-      '@types/node':
-        specifier: 26.6.4
-        version: 26.6.4
-      '@types/react':
-        specifier: 'catalog:'
-        version: 19.3.0
-      '@types/react-dom':
-        specifier: 'catalog:'
-        version: 19.3.0(@types/react@19.3.0)
-      jsdom:
-        specifier: catalog:quality
-        version: 30.1.0(@noble/hashes@1.8.0)
-      oxfmt:
-        specifier: catalog:quality
-        version: 0.71.0
-      oxlint:
-        specifier: catalog:quality
-        version: 1.86.0
-      tailwindcss:
-        specifier: catalog:frontend
-        version: 4.3.3
-      typescript:
-        specifier: catalog:build
-        version: 7.0.2
-      vite:
-        specifier: catalog:build
-        version: 8.3.3(@types/node@26.6.4)(jiti@2.7.0)(terser@5.51.3)(yaml@2.9.1)
-      vitest:
-        specifier: catalog:quality
-        version: 5.0.5(@types/node@26.6.4)(@vitest/coverage-v8@5.0.5)(jsdom@30.1.0(@noble/hashes@1.8.0))(vite@8.3.3(@types/node@26.6.4)(jiti@2.7.0)(terser@5.51.3)(yaml@2.9.1))
 
   packages/application/example:
     dependencies:
@@ -1468,11 +1375,6 @@ packages:
     resolution: {integrity: sha512-wtF6h+DY6M3YaDBPAmvuuA6jV8Sif9MjtOI5euKFWRgCDl5PeDpPsHR9u2l6St5ceY8AZgoNDww5+HvEsXFsGg==}
     engines: {node: '>=6'}
     hasBin: true
-
-  '@heroui/styles@3.2.6':
-    resolution: {integrity: sha512-feKZUphVe5+QCXnUe8kpqT5T+pPeMI3LaQcSztx08PGVTkhz0dU0C6crKvA1G4HHIPFXXon68VeL8lPjvGHsWg==}
-    peerDependencies:
-      tailwindcss: '>=4.0.0'
 
   '@internationalized/date@3.12.4':
     resolution: {integrity: sha512-M1dEn4c1U1HsSlaVR8upZtSqvXrTkHDfv18H01uCSJyjVLDxnBR38v/fMxecmlwXKR4i9HeZcmgQAPE6A+aGJQ==}
@@ -3139,11 +3041,6 @@ packages:
 
   '@types/node@26.6.4':
     resolution: {integrity: sha512-ldVPDCzj7fsaGZrLB0NuHuTvJcsNasysBAqMolr/cgxrLd1xbqxIr3XJiPnHHJUCxj5sNF1vnRj9aWnrVh5Jcg==}
-
-  '@types/react-dom@19.3.0':
-    resolution: {integrity: sha512-ZI7bU42mZXXKHn/qNLEw2IrbiINU7X5+vfgdixBHkCNpYWXjKgfQ/P+uyGb5CjOLB9UcnTeg3rylQtV2hym44Q==}
-    peerDependencies:
-      '@types/react': ^19.3.0
 
   '@types/react@19.3.0':
     resolution: {integrity: sha512-N0rFCuH9YoxG9/m61l9MfpJKfmLOVU0em7ipIz6TRgSSkvReLB9vL85GB+yr8Bs5leqpvg96JSwF4ZS1s4viQg==}
@@ -5483,21 +5380,6 @@ packages:
     resolution: {integrity: sha512-yEFYrVhod+hdNyx7g5Bnkkb0G6si8HJurOoOEgC8B/O0uXLHlaey/65KRv6cuWBNhBgHKAROVpc7QyYqE5gFng==}
     engines: {node: '>=20'}
 
-  tailwind-variants@3.3.1:
-    resolution: {integrity: sha512-4pAvwUtM4HKBiRZftncAbpn6V9Hhwoa5Fl7O2u5zbp7Z5Cvu+/o/6+176WY3WCEES209543quG8zFIcXCsc5Jw==}
-    engines: {node: '>=16.9.x', pnpm: '>=7.x'}
-    peerDependencies:
-      tailwind-merge: '>=3.0.0'
-      tailwindcss: '*'
-    peerDependenciesMeta:
-      tailwind-merge:
-        optional: true
-      tailwindcss:
-        optional: true
-
-  tailwindcss@4.3.3:
-    resolution: {integrity: sha512-gOhV3P7ufE62QDGg1zVaTgCR+EtPv92k2nIhVcVKcLmxT1sUBsQGhnZj175j+MqRt4zLF7ic+sCYjfhxMxj7YQ==}
-
   tar-fs@2.1.5:
     resolution: {integrity: sha512-OboTd8mmMhZDNPV+UjQcK9yKAatXu2aJ+r1w4im1Otd4M4fl2hwvdoXUxIYHFTHWK/3y3FarBP70v3vwmGlOxw==}
 
@@ -5639,9 +5521,6 @@ packages:
   turbo@2.11.9:
     resolution: {integrity: sha512-k2ev5dv9OgP2pJwaPuydkZdid+haX2U5TDGcPtpAz0gb0nbRR3eXY/cpfrlvHih52YRTxWIcRVKc0ri3C2Scrg==}
     hasBin: true
-
-  tw-animate-css@1.4.0:
-    resolution: {integrity: sha512-7bziOlRqH0hJx80h/3mbicLW7o8qLsH5+RaLR2t+OHM3D0JlWGODQKQ4cxbK7WlvmUxpcj6Kgu6EKqjrGFe3QQ==}
 
   tweetnacl@0.14.5:
     resolution: {integrity: sha512-KXXFFdAbFXY4geFIwoyNK+f5Z1b7swfXABfL7HXCmoIWMKU3dmS26672A4EeQtDzLKy7SXmfBu51JolvEKwtGA==}
@@ -6973,14 +6852,6 @@ snapshots:
       long: 5.3.2
       protobufjs: 7.6.6
       yargs: 17.7.3
-
-  '@heroui/styles@3.2.6(tailwindcss@4.3.3)':
-    dependencies:
-      tailwind-variants: 3.3.1(tailwindcss@4.3.3)
-      tailwindcss: 4.3.3
-      tw-animate-css: 1.4.0
-    transitivePeerDependencies:
-      - tailwind-merge
 
   '@internationalized/date@3.12.4':
     dependencies:
@@ -10209,10 +10080,6 @@ snapshots:
     dependencies:
       undici-types: 8.9.0
 
-  '@types/react-dom@19.3.0(@types/react@19.3.0)':
-    dependencies:
-      '@types/react': 19.3.0
-
   '@types/react@19.3.0':
     dependencies:
       csstype: 3.2.3
@@ -12631,12 +12498,6 @@ snapshots:
 
   tagged-tag@1.0.0: {}
 
-  tailwind-variants@3.3.1(tailwindcss@4.3.3):
-    optionalDependencies:
-      tailwindcss: 4.3.3
-
-  tailwindcss@4.3.3: {}
-
   tar-fs@2.1.5:
     dependencies:
       chownr: 1.1.4
@@ -12811,8 +12672,6 @@ snapshots:
       '@turbo/linux-arm64': 2.11.9
       '@turbo/windows-64': 2.11.9
       '@turbo/windows-arm64': 2.11.9
-
-  tw-animate-css@1.4.0: {}
 
   tweetnacl@0.14.5: {}
 

@@ -6,9 +6,9 @@ resource (`notes`) through the actions pipeline. Read the README for what each f
 
 ## Rules that fail the build
 
-- No Encore file or import, no `main.ts`, no tool config: gen writes them into `.stackra/`.
-- No `"sideEffects": false` in `package.json`: the generated Encore files import `./database` for its side effect, and a
-  bundler that honours the flag drops that import, so the app fails at boot with "no database url was provided".
+- No service runtime file or import, no `main.ts`, no tool config: gen writes them into `.stackra/`.
+- No `"sideEffects": false` in `package.json`: the generated service files import `./database` for its side effect, and
+  a bundler that honours the flag drops that import, so the app fails at boot with "no database url was provided".
 - Never import another service; use its generated client or its events.
 - A business value (a price, a rate, a country rule) is seed data or a setting, never code.
 - Versions are `catalog:<name>` or `workspace:*` only.

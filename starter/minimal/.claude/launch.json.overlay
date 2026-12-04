@@ -1,14 +1,4 @@
 {
   "version": "0.0.1",
-  "configurations": [
-    {
-      "name": "console",
-      "runtimeExecutable": "sh",
-      "runtimeArgs": [
-        "-c",
-        "pnpm turbo run build --output-logs=errors-only --filter=@figentra/acme-console^... && exec pnpm --filter @figentra/acme-console run dev"
-      ],
-      "port": 3710
-    }
-  ]
+  "configurations": []
 }

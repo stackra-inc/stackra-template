@@ -14,7 +14,9 @@
 //                     (contracts at the member root), Stackra ADR 0295 (generated entries and tool
 //                     configs)
 {
-  "$schema": "https://turborepo.dev/schema.json",
+  // The schema the installed turbo package ships, so the editor reads it with no network and no
+  // trusted host, at the version the catalog pins (`pnpm install` puts it there).
+  "$schema": "./node_modules/turbo/schema.json",
 
   // Remote cache: active when TURBO_TOKEN/TURBO_TEAM are present; a no-op otherwise. `signature: true`
   // HMAC-signs every artefact with TURBO_REMOTE_CACHE_SIGNATURE_KEY (a CI secret: runway.yaml
@@ -37,11 +39,14 @@
   ],
   "globalEnv": ["NODE_ENV", "CI"],
   // Read without entering the cache key: they change how a tool runs, never what it produces.
+  // `ENCORE_*` are the service runtime's own settings, named by the pinned CLI; a later Stackra
+  // version drops them.
   "globalPassThroughEnv": ["HOME", "PATH", "ENCORE_*", "TURBO_*", "DOCKER_HOST"],
 
   // tier:config — the core @stackra/*-config presets (catalog:stackra, no member here); tier:lib —
-  // packages/<category>/<name>; tier:app — apps/*, reach services over the wire only
-  // (#stackra/clients); tier:service — services/*, never another service.
+  // packages/<category>/<name>; tier:app — an app member, which reaches services over the wire only
+  // (#stackra/clients; none here: no starter profile has `apps/`); tier:service — services/*, never
+  // another service.
   "boundaries": {
     "tags": {
       "tier:config": { "dependencies": { "deny": ["tier:lib", "tier:app", "tier:service"] } },

@@ -2,7 +2,7 @@
   "name": "acme-platform",
   "version": "0.0.0",
   "private": true,
-  "description": "A Stackra app: one pnpm and Turborepo workspace with a web console and one service.",
+  "description": "A Stackra app: one pnpm and Turborepo workspace with one service.",
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
@@ -16,7 +16,7 @@
     "lint:root": "oxlint -c .oxlintrc.jsonc --no-error-on-unmatched-pattern .github/scripts .agents .opencode",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
-    "spell": "cspell lint --no-progress --dot --gitignore \"**/*.{md,mdx,ts,tsx,css,yaml,yml}\"",
+    "spell": "cspell lint --no-progress --dot --gitignore \"**/*.{md,mdx,ts,tsx,css,html,txt,yaml,yml,mjs,sh,json,jsonc,json5,toml}\"",
     "test": "turbo run test",
     "test:int": "turbo run test:int",
     "test:coverage": "turbo run test:coverage",
@@ -30,12 +30,10 @@
     "db:diff": "stackra db diff",
     "db:migrate": "stackra db migrate",
     "db:seed": "stackra db seed",
-    "secrets:scan": "gitleaks git . --config .gitleaks.toml --no-banner --redact",
-    "sbom": "cyclonedx-npm --ignore-npm-errors --output-format JSON --output-file sbom.cdx.json"
+    "secrets:scan": "gitleaks git . --config .gitleaks.toml --no-banner --redact"
   },
   "devDependencies": {
     "@commitlint/cli": "catalog:release",
-    "@cyclonedx/cyclonedx-npm": "catalog:release",
     "@stackra/cli": "catalog:stackra",
     "@stackra/commitlint-config": "catalog:stackra",
     "@stackra/oxlint-config": "catalog:stackra",
@@ -55,11 +53,6 @@
   },
   "packageManager": "pnpm@12.16.1",
   "stackra": {
-    "encore": "1.58.10",
-    "layout": {
-      "allow": {
-        "apps": "apps/console, this app's web console (Stackra ADR 0515)"
-      }
-    }
+    "encore": "1.58.10"
   }
 }

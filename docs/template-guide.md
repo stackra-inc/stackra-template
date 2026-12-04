@@ -36,7 +36,7 @@ product is **Acme** (`product.key: acme` in `runway.yaml`).
 2. Run:
 
    ```sh
-   mise install                 # node, pnpm, gitleaks, maestro, encore, eas-cli, pinned
+   mise install                 # node, pnpm, gitleaks, maestro, eas-cli, service runtime, pinned
    pnpm install                 # dependencies, git hooks (lefthook) and .mcp.json (`stackra mcp sync`)
    pnpm gen && pnpm dev         # generate .stackra/ and run every member
    pnpm verify                  # the gate CI runs
@@ -215,10 +215,11 @@ folder.
 - **Agent setup**: [`AGENTS.md`](../AGENTS.md) is the entry every coding assistant reads, and
   `.agents/` holds the rules, skills and sub-agents it points to.
 - **Stackra MCP** ([`.mcp.yaml`](../.mcp.yaml)): a local server that answers from this project's
-  generated facts (kinds, manifests, routes, wiring). It is also the one path to the local Encore
-  tools (`encore_*`, with the app id from `runway.yaml`), so `.mcp.yaml` has no separate `encore`
-  server. The other servers in the file are docs and tool servers for the stack (HeroUI, Uniwind,
-  Expo, Cloudflare, AWS, PostHog, Playwright, Context7, Sentry) and a read-only Linear.
+  generated facts (kinds, manifests, routes, wiring). It is also the one path to the service
+  runtime's local tools (`encore_*`, a prefix the pinned CLI sets, with the app id from
+  `runway.yaml`), so `.mcp.yaml` has no separate server for them. The other servers in the file are
+  docs and tool servers for the stack (HeroUI, Uniwind, Expo, Cloudflare, AWS, PostHog, Playwright,
+  Context7, Sentry) and a read-only Linear.
 - **Quality tooling**: oxlint and oxfmt, Vitest, knip, cspell (enforced in the hook and the gate),
   lefthook, commitlint, changesets and gitleaks, all pinned through pnpm catalogs and `mise.toml`;
   Renovate (`renovate.json5`) proposes the updates.
@@ -269,8 +270,6 @@ folder.
 ├── .claude/launch.json           dev-server launch configuration for the assistant's preview
 ├── CLAUDE.md · CONTRIBUTING.md · SECURITY.md · LICENSE · NOTICE
 ├── assets/                       brand, mobile, store, landing and lang sources (ADR 0441)
-├── apps/                         tier:app (apps/README.md)
-│   └── console/                  the web console of the minimal and internal starter profiles
 ├── packages/                     tier:lib, packages/<category>/<name> (packages/README.md)
 │   └── application/example/      @figentra/acme-example: `stackra new package example
 │                                 --category application`; package.json, stackra.config.ts
@@ -538,7 +537,7 @@ The example domain, a reserved one: `acme.example`.
 
 | Value                                                     | Where                                                                                                               | Put                                                                           |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| the root package `name`                                   | `package.json`, `runway.yaml` (`project`, `providers.encore.app`, GitHub), `stackra.lock.yaml`                      | your project name and Encore app id                                           |
+| the root package `name`                                   | `package.json`, `runway.yaml` (`project`, `providers.encore.app`, GitHub), `stackra.lock.yaml`                      | your project name and hosting app id                                          |
 | the product key                                           | `runway.yaml` (`product.key`); the examples' package names follow it, so regenerate or delete them after the change | your product key                                                              |
 | the organisation                                          | `runway.yaml` (GitHub, Sentry), `.github/ISSUE_TEMPLATE/config.yml` (security advisory URL)                         | your GitHub and Sentry organisations                                          |
 | the platform team handle                                  | `.github/CODEOWNERS`, `runway.yaml` (production reviewers), `CONTRIBUTING.md` (conduct reports)                     | your GitHub team                                                              |

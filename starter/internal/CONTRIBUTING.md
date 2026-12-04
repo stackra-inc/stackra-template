@@ -1,3 +1,13 @@
+<!--
+Stackra file contract:
+Purpose: how to contribute here: set-up, branches, the checks a change passes, commit messages,
+         the change risk a pull request states, formatting and spelling, and conduct.
+Boundary: a short guide. The working rules are in AGENTS.md and the `.agents/` rules; the decisions
+          they cite are the Stackra ADRs.
+Runtime: none (documentation)
+Governing contract: Stackra ADR 0007 (documentation standard), ADR 0120 (change risk)
+-->
+
 # Contributing
 
 The working rules live in [`AGENTS.md`](AGENTS.md), with the rules and skills in `.agents/`; the

@@ -18,12 +18,10 @@ root config, one example service and one example package. It is a starting point
 product. The example service holds two modules: `notes`, a tenant-owned resource (create, get, list,
 update, delete) with its row-level policy, permissions, a required idempotency key on create and its
 isolation tests, the golden path to copy; and `compliance`, the legal hold, subject hold and subject
-salt drivers its privacy wiring needs. `apps/console` is the web console of the minimal and
-internal starter profiles, kept until the console shell line ships (owner's decision, 2026-12-04;
-see below). The tool presets are the core `@stackra/*-config` packages, from `catalog:stackra`.
-Products ship packages and add apps only when they need one (ADR 0441). Nothing generated is committed:
-`.stackra/` is gitignored and `stackra gen` writes it. The placeholder product is **Acme**
-(`product.key: acme` in `runway.yaml`).
+salt drivers its privacy wiring needs. The tool presets are the core `@stackra/*-config` packages,
+from `catalog:stackra`. Products ship packages and add apps only when they need one (ADR 0441).
+Nothing generated is committed: `.stackra/` is gitignored and `stackra gen` writes it. The
+placeholder product is **Acme** (`product.key: acme` in `runway.yaml`).
 
 The full guide (the programming model, the tree, which file owns which fact, how each member kind is
 created, the test layout and what to replace) is [docs/template-guide.md](docs/template-guide.md).
@@ -34,7 +32,6 @@ created, the test layout and what to replace) is [docs/template-guide.md](docs/t
 | ---------------------------------- | ------------------------------------------------------------------------------- |
 | `services/example`                 | the example service, with the `notes` module                                    |
 | `packages/application/example`     | the example package, with console, native and landing entries                  |
-| `apps/console`                     | the web console of the minimal and internal profiles                            |
 | `assets/`                          | brand, mobile, store, landing and lang sources (ADR 0441)                       |
 | `runway.yaml`, `stackra.lock.yaml` | product key, infrastructure and topology; pinned external producer manifests    |
 | `stackra.starter.yaml`, `starter/` | the starter profiles `stackra create` reads, and the minimal profile's overlays |
@@ -47,20 +44,20 @@ Each member's package name is in its `package.json`.
 as `@stackra/starter` at the `@stackra/*` version it pins. `stackra.starter.yaml` names three
 profiles, all filters over this one tree:
 
-- **minimal** (the default): an app that belongs to whoever creates it. The web console
-  (`apps/console`), the example service with its `notes` module, the root toolchain and one Quality
-  Gate workflow; no example package, mobile or store assets, and none of Figentra's own setup (code
-  owners, the deploy, release and catalog workflows, the registry-token action, the agent personas
-  and process rules, Figentra's registry scopes and MCP servers). The profile also leaves out what a
-  project adds when it needs it: a licence, the contribution and security policies, changesets, the
-  issue and pull request templates, the branch ruleset and the lock of external manifests. Its root
-  `runway.yaml`, `README.md`, `package.json` and the other replaced root files come from
-  `starter/minimal/`; `node .github/scripts/starter-overlays.mjs` derives most of them from their
-  root file.
+- **minimal** (the default): an app that belongs to whoever creates it. The example service with its
+  `notes` module and no web console yet (Stackra will serve the console from a published shell in a
+  later version), the root toolchain and one Quality Gate workflow; no example package, mobile or
+  store assets, and none of Figentra's own setup (code owners, the deploy, release and catalog
+  workflows, the registry-token action, the agent personas and process rules, Figentra's registry
+  scopes and MCP servers). The profile also leaves out what a project adds when it needs it: a
+  licence, the contribution and security policies, changesets, the issue and pull request templates,
+  the branch ruleset and the lock of external manifests. Its root `runway.yaml`, `README.md`,
+  `package.json` and the other replaced root files come from `starter/minimal/`;
+  `node .github/scripts/starter-overlays.mjs` derives most of them from their root file.
 - **internal** (opt in: `stackra create --profile internal`): the minimal app with Figentra's own
   setup kept, for an app Figentra builds and runs itself.
-- **full**: the whole template but `apps/`, the Figentra product shape with that setup. It has no
-  app member: its web and mobile surfaces come from the `surfaces` and `mobile` blocks of the root
+- **full**: the whole template, the Figentra product shape with that setup. It has no app member:
+  its web and mobile surfaces come from the `surfaces` and `mobile` blocks of the root
   `runway.yaml`.
 
 Each carries a root `runway.yaml` that Runway reads the same way. `create` renames `acme` and the
@@ -117,16 +114,15 @@ under `services/example/src/modules/<key>/` and drop that example's entry from t
 presets are the core `@stackra/*-config` packages from `catalog:stackra`; there is no
 `packages/tooling`.
 
-The product shape has no app member (ADR 0441 decisions 2 and 3); `apps/console` stays in the
-minimal and internal starter profiles only until the console shell line ships (owner's decision,
-2026-12-04). The product ships packages; its web surfaces (`console`, `landing`, …) and mobile apps
-are entries under `surfaces:` and `mobile:` in the root `runway.yaml`, each naming an OS shell or
-template line and the packages it loads, and Runway builds them. Their sources sit in the root
-`assets/` tree (`brand/`, `mobile/<app>/`, `store/<app>/<locale>/`, `landing/`, `lang/`). Never add
-`apps/web` or `apps/mobile`: a new screen is a route, block or component in a package's `react/` or
-`native/` entry, loaded by a surface. The code below is illustrative: the paths it names (`orders`,
-`commerce`, an app's `src/`) show where a file goes in a shell or a package, not files in this
-repository.
+The product shape has no app member (ADR 0441 decisions 2 and 3), and no starter profile has one
+either (owner's decision, 2026-12-04). The product ships packages; its web surfaces (`console`,
+`landing`, …) and mobile apps are entries under `surfaces:` and `mobile:` in the root `runway.yaml`,
+each naming an OS shell or template line and the packages it loads, and Runway builds them. Their
+sources sit in the root `assets/` tree (`brand/`, `mobile/<app>/`, `store/<app>/<locale>/`,
+`landing/`, `lang/`). Never add `apps/web` or `apps/mobile`: a new screen is a route, block or
+component in a package's `react/` or `native/` entry, loaded by a surface. The code below is
+illustrative: the paths it names (`orders`, `commerce`, an app's `src/`) show where a file goes in a
+shell or a package, not files in this repository.
 
 ## Grammar
 
@@ -563,9 +559,9 @@ scope (`@stackra/loyalty-kit`) or `<service>/<module>` for a consumed service mo
 there shadows the owner's file at the same path: no keyword, no `.override.tsx` suffix.
 
 ```text
-apps/mobile/src/overrides/commerce/orders/assets/lang/ar/orders.json                         keys merged over the owner's
-apps/console/src/overrides/@stackra/loyalty-kit/src/react/points-balance/points-balance.tsx  renderer shadow
-apps/console/src/overrides/@stackra/loyalty-kit/src/node/resources/loyalty-account/points-balance.widget.ts
+<member>/src/overrides/commerce/orders/assets/lang/ar/orders.json                        keys merged over the owner's
+<member>/src/overrides/@stackra/loyalty-kit/src/react/points-balance/points-balance.tsx  renderer shadow
+<member>/src/overrides/@stackra/loyalty-kit/src/node/resources/loyalty-account/points-balance.widget.ts
 ```
 
 A shadow keeps its base's name and imports the base under a `Base` alias; there are no
@@ -886,9 +882,9 @@ change; commit the member's `stackra.manifest.json` and `openapi.json`), `pnpm n
 skills, sub-agents and rules are in `.agents/` (the rules index below names each rule); read
 this project's facts (actions, events, routes, permissions, settings, models, errors) with the
 `manifest` tool of the Stackra MCP server in `.mcp.yaml`. That server has no database tool of its
-own; it proxies the local Encore tools under an `encore_` prefix, and Encore's database tool runs
-with no tenant set, so a table under row-level security answers no rows there. Never turn
-row-level security off to read a tenant table.
+own; it proxies the service runtime's local tools under the `encore_` prefix the pinned CLI sets,
+and the runtime's database tool runs with no tenant set, so a table under row-level security
+answers no rows there. Never turn row-level security off to read a tenant table.
 
 ## How work flows
 

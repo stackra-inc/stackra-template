@@ -27,9 +27,13 @@ import { fileURLToPath } from "node:url";
 
 import { decide } from "../../../.agents/hooks/guard.mjs";
 
+/** The repository root (or the app's root, where a profile ships this test): the cwd of every case. */
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+/** The guard file the hook runs, for the cases that spawn it as Claude Code does. */
 const GUARD = join(ROOT, ".agents/hooks/guard.mjs");
+/** The OpenCode plugin; its cases are skipped where the checkout has none (the minimal profile). */
 const PLUGIN = join(ROOT, ".opencode/plugins/guard/index.mjs");
+/** A fixed home folder, so the home paths the guard checks do not depend on who runs the test. */
 const HOME = "/home/agent";
 
 /** The guard's decision for a shell command, run from the repository root. */

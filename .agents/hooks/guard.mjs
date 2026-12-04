@@ -235,6 +235,7 @@ const GUARDED_NAMES =
 const ROOT_NAMES = ["opencode.json", "opencode.jsonc", "lefthook-local.yml", "lefthook-local.yaml"];
 /** A path a glob segment may also name that is no guarded name. */
 const OTHER = "\u0002";
+/** A character that makes an unquoted word a glob (`*`, `?`, `[`): the shell expands it, so its paths are computed. */
 const GLOB = /[*?[]/;
 
 /** The length of the glob token at `p` of `pattern` when it matches the character `c`, else 0. */
@@ -412,6 +413,7 @@ const SECRET_NAME = [
 /** Credential files under home: gh, git, ssh, cloud, cluster, registry and CLI logins, sops keys, the confirm key. */
 const HOME_SECRET =
   /^(?:\.config\/(?:gh|gcloud|infisical|sops|op)\/|\.git-credentials$|\.ssh\/id_|\.aws\/|\.azure\/|\.kube\/|\.terraform\.d\/|\.sops\/|\.gnupg\/|\.npmrc$|\.netrc$|\.docker\/config\.json$|\.wrangler\/|Library\/Preferences\/\.wrangler\/|\.expo\/|Library\/Application Support\/(?:encore|sops)\/|\.stackra\/secrets-confirm\.key$)/;
+/** The owner's secrets inbox and the import confirm key, in any letter case (macOS paths ignore case). */
 const INBOX = /secrets-inbox|secrets-confirm\.key/i;
 
 /**
@@ -511,9 +513,13 @@ const SUB = "\u0001";
  * @typedef {{ type: "word", word: Word } | { type: "op", value: string }} Token
  */
 
+/** The three-character shell operators, tried before the two-character ones so `<<<` is not read as `<<`. */
 const OPS3 = new Set(["<<<", "<<-", "&>>"]);
+/** The two-character shell operators, tried before a single character. */
 const OPS2 = new Set(["&&", "||", ";;", "|&", ">>", "<<", ">&", "<&", "&>", ">|", "<>"]);
+/** The redirect operators: the word after one is a file, not an argument of the command. */
 const REDIRECTS = new Set("< > >> << <<- <<< >& <& &> &>> >| <>".split(" "));
+/** The redirects that write or truncate their file, so their target is checked as a write. */
 const WRITES = new Set([">", ">>", "&>", "&>>", ">|", "<>"]);
 
 /** The index of the `"` that closes a double-quoted string opened before `from`. */
@@ -1046,9 +1052,13 @@ export function programName(word) {
   return PACKAGES[name] ?? name;
 }
 
+/** A leading `NAME=value` (or `NAME+=`, `NAME[i]=`) word: an environment assignment, not the command name. */
 const ASSIGN = /^[A-Za-z_]\w*(?:\[[^\]]*\])?\+?=/;
+/** Shell keywords that may open a command; the guard skips them to reach the program the line runs. */
 const KEYWORDS = new Set("! { } if then else elif fi do done while until esac coproc".split(" "));
+/** The shells: one run by `find -exec` counts as a delete, since the script it runs is not read. */
 const SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh", "ash", "mksh", "yash", "fish"]);
+/** Database clients: running one marks the call as SQL, so a `DROP DATABASE` or `DROP SCHEMA` in it is denied. */
 const SQL_CLIENTS = new Set(
   "psql mysql mariadb sqlite3 sqlcmd mongosh mongo pgcli mycli litecli duckdb clickhouse-client cockroach".split(
     " ",
@@ -1106,6 +1116,7 @@ function packageScript(ctx, name) {
   return typeof text === "string" ? text : undefined;
 }
 
+/** The xargs options whose value is the next word, so that word is not taken for the program xargs runs. */
 const XARGS_VALUED = new Set(
   "-I -L -n -P -s -d -E -a --max-args --max-procs --delimiter --arg-file --max-lines --max-chars --eof".split(
     " ",
@@ -1137,6 +1148,7 @@ const PNPM_VALUED = new Set(
     " ",
   ),
 );
+/** The same for npm's options before its command. */
 const NPM_VALUED = new Set(["--prefix", "-w", "--workspace", "--loglevel", "-C"]);
 
 /**
@@ -1760,14 +1772,18 @@ const GIT_ENV =
   /^(?:GIT_SSH|GIT_SSH_COMMAND|GIT_PROXY_COMMAND|GIT_ASKPASS|SSH_ASKPASS|GIT_EXEC_PATH|GIT_CONFIG\w*|GIT_EXTERNAL_DIFF|GIT_TEMPLATE_DIR|HOME|XDG_CONFIG_HOME|GIT_EDITOR|GIT_SEQUENCE_EDITOR|EDITOR|VISUAL|GIT_PAGER|PAGER)$/;
 /** An editor or pager value that runs nothing else. */
 const SAFE_VIEWER = /^(?:true|:|cat|less(?: -\w+)*|more|vi|vim|nano)?$/;
+/** The editor and pager variables, which may name a SAFE_VIEWER without being refused as a git program. */
 const EDITORS = new Set("GIT_EDITOR GIT_SEQUENCE_EDITOR EDITOR VISUAL GIT_PAGER PAGER".split(" "));
 
+/** The git commands that reach a remote (`maintenance` prefetches, `scalar` clones): denied, as `git push` is. */
 const NETWORK_GIT = new Set(
   "fetch pull clone ls-remote send-pack receive-pack fetch-pack upload-pack upload-archive subtree http-push http-fetch svn maintenance scalar".split(
     " ",
   ),
 );
+/** The git commands that run the git hooks, where `--no-verify` or a hooks path override skips them. */
 const HOOKED = new Set("commit merge push pull rebase am cherry-pick revert".split(" "));
+/** The options of `git commit` whose value is the next word (a message, a file, an author). */
 const COMMIT_VALUED = new Set(
   "-m -F -C -c -t --message --file --author --date --cleanup --trailer --reuse-message --reedit-message --fixup --squash --template".split(
     " ",

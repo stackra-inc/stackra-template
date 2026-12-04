@@ -10,31 +10,43 @@
       "Bash(docker ps*)",
       "Bash(docker logs *)",
       "Bash(docker compose *)",
-      "Bash(docker build *)",
       "Bash(lefthook *)",
       "Bash(gitleaks *)",
       "Bash(oxfmt *)",
       "Bash(oxlint *)",
-      "Bash(shfmt *)",
       "Bash(jq *)",
+      "Bash(mkdir *)",
+      "mcp__stackra__manifest",
+      "mcp__stackra__validate",
+      "mcp__stackra__gen",
+      "mcp__stackra__new",
+      "mcp__stackra__verify",
       "WebFetch(domain:code.claude.com)",
       "WebFetch(domain:docs.anthropic.com)",
       "WebFetch(domain:turborepo.com)",
       "WebFetch(domain:pnpm.io)",
       "WebFetch(domain:heroui.com)",
       "WebFetch(domain:encore.dev)",
-      "WebFetch(domain:docs.expo.dev)",
       "WebFetch(domain:developers.cloudflare.com)",
       "WebFetch(domain:vitest.dev)",
       "WebFetch(domain:github.com)",
       "WebFetch(domain:raw.githubusercontent.com)",
-      "WebFetch(domain:ai-sdk.dev)",
+      "WebFetch(domain:vite.dev)",
+      "WebFetch(domain:react.dev)",
+      "WebFetch(domain:tailwindcss.com)",
+      "WebFetch(domain:zod.dev)",
+      "WebFetch(domain:oxc.rs)",
+      "WebFetch(domain:mise.jdx.dev)",
+      "WebFetch(domain:www.typescriptlang.org)",
+      "WebFetch(domain:nodejs.org)",
+      "WebFetch(domain:developer.mozilla.org)",
+      "WebFetch(domain:www.postgresql.org)",
+      "WebFetch(domain:node.testcontainers.org)",
       "WebFetch(domain:docs.stackra.figentra.com)",
       "Bash(pnpm *)",
       "Bash(mise *)",
       "Bash(git *)",
-      "Bash(cd *)",
-      "Bash(encore *)"
+      "Bash(cd *)"
     ],
     "ask": [
       "Bash(infisical secrets delete*)",
@@ -315,5 +327,6 @@
         ]
       }
     ]
-  }
+  },
+  "enabledMcpjsonServers": ["stackra"]
 }

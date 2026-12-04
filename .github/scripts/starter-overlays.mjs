@@ -22,7 +22,8 @@
  *          profiles keep Figentra's setup but none of this repository's own tooling (TEMPLATE_TOOLING, which they
  *          exclude), so their copies under `starter/internal/` and `starter/full/` drop the template's own text:
  *          package.json (the app's description, no drift check, no starter allowance), README.md and AGENTS.md (no
- *          starter profiles, no console in `full`; `internal` starts from the minimal app's README.md),
+ *          starter profiles, no console in `full`; `internal` starts from the minimal app's README.md, `full` takes
+ *          the root README's sections one by one under its own head),
  *          the workflows' README.md and ci.yml (no smoke test, catalog bump or drift check), the oxfmt config, in
  *          `full` release.yml (no job that publishes this template) and the launch files (its two surfaces). An
  *          internal app also has no brand images, NOTICE, licence, changesets or package release
@@ -98,7 +99,8 @@ const DEV_SERVERS = {
  * the starter's create smoke test, the catalog bump (a daily job that pushes as Figentra's bot with a repository
  * secret, with its script and test), the secret-scan fingerprints of this repository's history, and the agent guard's
  * corpus (this repository's everyday commands and folders, which the guard's test reads only where the file is; an
- * app gets the guard and its test without it). `internal` and `full` take whole folders, so each `exclude`s every
+ * app gets the guard and its test without it), and the test that holds the badges of this repository's READMEs to
+ * their version sources (it reads `starter/`). `internal` and `full` take whole folders, so each `exclude`s every
  * entry here (the test holds the lists equal); `minimal` names none of them.
  */
 const TEMPLATE_TOOLING = [
@@ -114,6 +116,7 @@ const TEMPLATE_TOOLING = [
   ".github/workflows/starter-*.yml",
   ".gitleaksignore",
   ".github/scripts/__tests__/agent-guard-corpus.mjs",
+  ".github/scripts/__tests__/readme-badges.test.mjs",
 ];
 
 /**
@@ -1050,24 +1053,108 @@ const STARTER_ROW = /^\| `stackra\.starter\.yaml`, `starter\/` .*\n/m;
 const STARTER_PROFILES = /^### Starter profiles\n[\s\S]*?\n(?=> \*\*The path says)/m;
 
 /**
- * README.md for a full app: the root page with the app's own title in place of the template's banner, badges and
- * "Use this template" step, and without the console (a full app has no `apps/`), the starter profiles and their files.
+ * The relative targets of a front page's HTML attributes: each `src`, `href` and `srcset` candidate (its width or
+ * density descriptor dropped) that is not a URL, a mail link or an anchor. The tests hold each to a file the page's
+ * tree has, since an HTML `<img src>` to a missing file renders as a broken image and no Markdown check sees it.
+ * @param markdown - the page.
+ * @returns the paths, without a `#fragment` or a `./` prefix.
+ * @example
+ * htmlTargets('<img src="./a.png" /><a href="https://x.y">x</a>'); // ["a.png"]
+ */
+function htmlTargets(markdown) {
+  const targets = [];
+  for (const [, attribute, value] of markdown.matchAll(/\b(src|href|srcset)="([^"]+)"/g)) {
+    const candidates =
+      attribute === "srcset"
+        ? value.split(",").map((part) => part.trim().split(/\s+/)[0])
+        : [value];
+    for (const candidate of candidates)
+      if (!/^(?:[a-z]+:|#|\/\/)/i.test(candidate))
+        targets.push(candidate.replace(/#.*$/, "").replace(/^\.\//, ""));
+  }
+  return targets;
+}
+
+/**
+ * The root README's `## ` sections a full app keeps, in this order. The root page is read section by section, not
+ * by one pattern over its opening, so its banner, title, tagline, badge row and introduction (the template's own
+ * front matter, everything before the first `## `) can change shape without touching this derivation.
+ */
+const FULL_SECTIONS = [
+  "What it is",
+  "Status",
+  "What you get",
+  "Development",
+  "Docs",
+  "Release and changelog",
+  "Security",
+  "Licence",
+];
+
+/** The root README's sections a full app drops: how to create an app from this template (the app is created). */
+const TEMPLATE_SECTIONS = ["Quick start"];
+
+/**
+ * The root README's `## ` sections by title. Every section is either kept by a full app (FULL_SECTIONS) or dropped
+ * (TEMPLATE_SECTIONS), so a new root section is a choice made here, never copied into an app by accident.
+ * @param source - the root README.md.
+ * @returns each section's text, its heading line included, by title.
+ * @throws Error naming a section that is missing, or one neither list names.
+ */
+function readmeSections(source) {
+  const [, ...blocks] = source.split(/^(?=## )/m);
+  const sections = new Map(blocks.map((block) => [/^## (.*)\n/.exec(block)[1], block]));
+  anchored(
+    "README.md",
+    [...FULL_SECTIONS, ...TEMPLATE_SECTIONS]
+      .filter((title) => !sections.has(title))
+      .map((title) => `section "## ${title}"`),
+  );
+  const unknown = [...sections.keys()].filter(
+    (title) => !FULL_SECTIONS.includes(title) && !TEMPLATE_SECTIONS.includes(title),
+  );
+  if (unknown.length > 0)
+    throw new Error(
+      `README.md: the root file has a section the full profile neither keeps nor drops: ${unknown.join(", ")}; ` +
+        "teach .github/scripts/starter-overlays.mjs (FULL_SECTIONS or TEMPLATE_SECTIONS)",
+    );
+  return sections;
+}
+
+/**
+ * What a full app's README opens with, in place of the template's front matter: its own file-contract header, its
+ * title (`create` renames `acme-platform` to the app's name) and one sentence on what the repository is.
+ */
+const FULL_README_HEAD = [
+  "<!--",
+  "Stackra file contract:",
+  "Purpose: the front page of a product repository made by `stackra create --profile full`: what it is, how to " +
+    "work on it, and its docs, release, security and licence.",
+  "Boundary: orientation only; the rules are AGENTS.md, the guide is docs/template-guide.md and the framework is " +
+    "the Stackra docs.",
+  "Runtime: none (documentation)",
+  "Governing contract: Stackra ADR 0515 (the starter's full profile); ADR 0441 (the product shape)",
+  "-->",
+  "",
+  "# acme-platform",
+  "",
+  "A Stackra product repository made by `stackra create --profile full`: services and packages, whose web and " +
+    "mobile surfaces Runway builds from the root `runway.yaml`.",
+  "",
+  "",
+].join("\n");
+
+/**
+ * README.md for a full app: its own head (FULL_README_HEAD) in place of the template's banner, title, tagline, badges
+ * and introduction, then the root sections a full app keeps (FULL_SECTIONS; the "Quick start" on creating an app is
+ * dropped), without the console (a full app has no `apps/`), the starter profiles and their files.
  * @param source - the root README.md.
  * @returns the full app's README.md.
  */
 function fullReadme(source) {
-  const text = edit("README.md", source, [
-    // The template's banner, title, tagline and badges (its CI, releases and licence) become the app's title.
-    [
-      /^<p align="center">\n {2}<picture>[\s\S]*?<h1 align="center">Stackra template<\/h1>\n\n<p align="center"><strong>[^\n]*<\/p>\n\n<p align="center">\n[\s\S]*?\n<\/p>\n/,
-      "# acme-platform\n\nA Stackra product repository made by `stackra create --profile full`: services and " +
-        "packages, whose web and mobile surfaces Runway builds from the root `runway.yaml`.\n",
-    ],
-    [
-      "1. Click **Use this template** on GitHub, then clone your new repository.\n2. Run:",
-      "1. In this repository, or a fresh clone of it, run:",
-    ],
-    ["3. Replace the example identity", "2. Replace the example identity"],
+  const sections = readmeSections(source);
+  const body = FULL_SECTIONS.map((title) => sections.get(title)).join("");
+  const text = edit("README.md", `${FULL_README_HEAD}${body}`, [
     // The app is made from the lean starter; it is not the starter itself.
     [
       "This repository is the **lean starter** for a product repository",
@@ -1076,6 +1163,12 @@ function fullReadme(source) {
     [
       "**In progress**: the lean starter; `catalog:stackra` pins its `@stackra/*` version.",
       "**In progress**: this product; `catalog:stackra` pins its `@stackra/*` version.",
+    ],
+    ["To make an app from it your own,", "To make this repository your own,"],
+    // The root's Development section is about working on the template; in the app it is the app's quick start.
+    [
+      "To work on the template itself, clone this repository, then run:",
+      "In this repository, or a fresh clone of it, run:",
     ],
     ["<sub>Stackra template is made by", "<sub>acme-platform is made by"],
     [CONSOLE_SENTENCE, ""],
@@ -1089,6 +1182,7 @@ function fullReadme(source) {
     "starter/",
     "Use this template",
     "Stackra template",
+    "the template itself",
     "badge",
   ]);
 }
@@ -1986,6 +2080,7 @@ export const STARTER_OVERLAYS = {
   UNUSED_ALLOWS,
   deriveOverlays,
   edit,
+  htmlTargets,
   matchesAny,
   overlaySource,
   profileFiles,

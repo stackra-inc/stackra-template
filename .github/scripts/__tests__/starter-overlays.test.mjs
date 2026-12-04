@@ -85,6 +85,8 @@ const TEMPLATE_ONLY = new Set([
   ".github/workflows/starter-create-smoke.yml",
   ".gitleaksignore",
   ".github/scripts/__tests__/agent-guard-corpus.mjs",
+  // The check that every version a README badge states equals its source; it reads `starter/`.
+  ".github/scripts/__tests__/readme-badges.test.mjs",
 ]);
 
 /**

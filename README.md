@@ -1,3 +1,11 @@
+<!--
+Stackra file contract:
+Purpose: the template repository's front page: what Stackra is, how to create an app from this template, what the template holds and how to work on it.
+Boundary: orientation only; the rules are AGENTS.md, the guide is docs/template-guide.md and the framework is the Stackra docs. The full profile's README is derived from this page (.github/scripts/starter-overlays.mjs); every version a badge states is held to its source by .github/scripts/__tests__/readme-badges.test.mjs.
+Runtime: none (documentation)
+Governing contract: Stackra ADR 0515 (the starter and its profiles); ADR 0441 (the product shape)
+-->
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/brand/readme-banner-dark.png" />
@@ -7,23 +15,67 @@
 
 <h1 align="center">Stackra template</h1>
 
-<p align="center"><strong>The starting workspace for a new Stackra product (services and packages).</strong></p>
+<p align="center"><strong>One backend, every surface.</strong></p>
 
 <p align="center">
   <a href="https://github.com/stackra-inc/stackra-template/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/stackra-inc/stackra-template/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
-  <a href="https://github.com/stackra-inc/stackra-template/releases/latest"><img alt="Release" src="https://img.shields.io/badge/release-latest-blue" /></a>
-  <a href="https://github.com/stackra-inc/stackra-template/blob/main/LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-green" /></a>
-  <a href="https://github.com/stackra-inc/stackra-template#status"><img alt="Status: In progress" src="https://img.shields.io/badge/status-In%20progress-orange" /></a>
-  <a href="https://docs.stackra.figentra.com"><img alt="Docs" src="https://img.shields.io/badge/docs-read-0a7bd6" /></a>
+  <a href="LICENSE"><img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-647282" /></a>
+  <a href="pnpm-workspace.yaml"><img alt="Stackra CLI 0.33.0" src="https://img.shields.io/badge/Stackra%20CLI-0.33.0-1A2026" /></a>
+  <a href="mise.toml"><img alt="Node 24" src="https://img.shields.io/badge/Node-24-647282" /></a>
+  <a href="mise.toml"><img alt="pnpm 12" src="https://img.shields.io/badge/pnpm-12-647282" /></a>
+  <a href="pnpm-workspace.yaml"><img alt="TypeScript 7" src="https://img.shields.io/badge/TypeScript-7-647282" /></a>
+  <a href="https://www.conventionalcommits.org"><img alt="Conventional Commits" src="https://img.shields.io/badge/commits-conventional-647282" /></a>
 </p>
+
+Stackra is a TypeScript framework for products that ship one backend to many surfaces. You write the
+behaviour once, in services, and `stackra gen` derives the endpoints, the wiring and a typed client
+for each surface: web, PWA, desktop and mobile. It is pre-release, published to the Stackra
+registry.
+
+This repository is the Stackra template: the files `stackra create` copies into a new app, and the
+place the starter is maintained. Start here to create a product on Stackra, or to work on the
+starter itself.
 
 ## What it is
 
-Stackra is a TypeScript framework for products that ship one backend to many surfaces. You declare
-behaviour as kind classes (actions, queries, models, events, routes), each extending the base of its
-kind in the folder of its kind, and `stackra gen` derives the rest: the identities, the dependency
-wiring, the HTTP and MCP endpoints, typed clients for every consumer, the runtime entries and the
-tool configs for web, PWA, desktop and mobile.
+You declare behaviour as kind classes (actions, queries, models, events, routes), each extending the
+base of its kind in the folder of its kind, and `stackra gen` derives the rest: the identities, the
+dependency wiring, the HTTP and MCP endpoints, typed clients for every consumer, the runtime entries
+and the tool configs for web, PWA, desktop and mobile.
+
+The full guide (the programming model, the tree, which file owns which fact, how each member kind is
+created, the test layout and what to replace) is [docs/template-guide.md](docs/template-guide.md).
+
+## Status
+
+**In progress**: the lean starter; `catalog:stackra` pins its `@stackra/*` version.
+
+The states: **Live** (serving customers), **In progress** (being built), **Planned** (no build yet).
+
+## Quick start
+
+Create an app with the Stackra CLI. The `@stackra` packages are published to the Stackra registry
+(Stackra ADR 0453), so map the scope once, then run `create`:
+
+```sh
+npm config set @stackra:registry https://npm.stackra.figentra.com/
+npx @stackra/cli@0.33.0 create my-app   # asks the name, scope and edition; writes, installs, tests
+```
+
+`create` runs `stackra doctor` before it writes anything and names what the machine lacks (it runs
+on macOS, Linux and Windows through WSL 2). It then writes the app, installs it, runs `stackra gen`,
+the type check and the tests, and makes the first commit. The app's own README says what to run
+next.
+
+Pick a profile with `--profile` (below, `stackra create` stands for the `npx` command above):
+
+| Profile             | Command                                    | For                                                                                                                         |
+| ------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `minimal` (default) | `stackra create my-app`                    | a team that owns its app: the web console, one service with its `notes` module, the toolchain and one Quality Gate workflow |
+| `internal`          | `stackra create my-app --profile internal` | an app Figentra builds and runs itself: the minimal app with Figentra's code owners, deploy workflow and agent setup        |
+| `full`              | `stackra create my-app --profile full`     | a Figentra product repository: this whole template but `apps/`                                                              |
+
+## What you get
 
 This repository is the **lean starter** for a product repository, in the programming model v3.1: the
 root config, one example service and one example package. It is a starting point, not a sample
@@ -37,37 +89,6 @@ packages and add apps only when they need one (ADR 0441). Nothing generated is c
 `.stackra/` is gitignored and `stackra gen` writes it. The placeholder product is **Acme**
 (`product.key: acme` in `runway.yaml`).
 
-The full guide (the programming model, the tree, which file owns which fact, how each member kind is
-created, the test layout and what to replace) is [docs/template-guide.md](docs/template-guide.md).
-
-## Status
-
-**In progress**: the lean starter; `catalog:stackra` pins its `@stackra/*` version.
-
-The states: **Live** (serving customers), **In progress** (being built), **Planned** (no build yet).
-
-## Quick start
-
-Runs on macOS, Linux and Windows through WSL 2 (native Windows is not supported: run
-`wsl --install`, then work inside the Linux distribution, with the repository under `~/`, not
-`/mnt/c`). `stackra doctor` checks it first.
-
-1. Click **Use this template** on GitHub, then clone your new repository.
-2. Run:
-
-   ```sh
-   mise install                 # node, pnpm, gitleaks, maestro, encore, eas-cli, pinned
-   pnpm install                 # dependencies, git hooks (lefthook) and .mcp.json (`stackra mcp sync`)
-   pnpm gen && pnpm dev         # generate .stackra/ and run every member
-   pnpm verify                  # the gate CI runs
-   ```
-
-3. Replace the example identity, see [Make it yours](docs/template-guide.md#make-it-yours), then
-   rename or delete the examples (see
-   [How each member kind is created](docs/template-guide.md#how-each-member-kind-is-created)).
-
-## Architecture at a glance
-
 | Path                               | What it holds                                                                   |
 | ---------------------------------- | ------------------------------------------------------------------------------- |
 | `services/example`                 | the example service, with the `notes` module                                    |
@@ -77,7 +98,10 @@ Runs on macOS, Linux and Windows through WSL 2 (native Windows is not supported:
 | `runway.yaml`, `stackra.lock.yaml` | product key, infrastructure and topology; pinned external producer manifests    |
 | `stackra.starter.yaml`, `starter/` | the starter profiles `stackra create` reads, and the minimal profile's overlays |
 
-Each member's package name is in its `package.json`.
+Each member's package name is in its `package.json`. To make an app from it your own, replace the
+example identity (see [Make it yours](docs/template-guide.md#make-it-yours)), then rename or delete
+the examples (see
+[How each member kind is created](docs/template-guide.md#how-each-member-kind-is-created)).
 
 ### Starter profiles
 
@@ -115,10 +139,18 @@ The bundled Stackra brand images, fonts and paid-licence code are excluded from 
 
 ## Development
 
-```bash
-pnpm install
-pnpm verify
+To work on the template itself, clone this repository, then run:
+
+```sh
+mise install                 # node, pnpm, gitleaks, maestro, encore, eas-cli, pinned
+pnpm install                 # dependencies, git hooks (lefthook) and .mcp.json (`stackra mcp sync`)
+pnpm gen && pnpm dev         # generate .stackra/ and run every member
+pnpm verify                  # the gate CI runs
 ```
+
+It runs on macOS, Linux and Windows through WSL 2 (native Windows is not supported: run
+`wsl --install`, then work inside the Linux distribution, with the repository under `~/`, not
+`/mnt/c`). `stackra doctor` checks it first.
 
 `pnpm verify` is the full check: CI and the gate run the same command.
 
@@ -133,9 +165,11 @@ Every branch and pull request carries a Linear `STA-` key.
 | Land the pull request         | merged once the Quality Gate is green and the review is in          |
 | Remove the worktree           | `git worktree remove .claude/worktrees/<name>`                      |
 
-## Docs and playground
+## Docs
 
-- **Docs**: <https://docs.stackra.figentra.com>
+- **Stackra docs**: <https://docs.stackra.figentra.com>
+- **Template guide**: [docs/template-guide.md](docs/template-guide.md)
+- **Agent rules**: [AGENTS.md](AGENTS.md)
 
 ## Release and changelog
 
@@ -149,11 +183,9 @@ The notes are in [Releases][releases] and in each package's `CHANGELOG.md`.
 
 ## Security
 
-Report a vulnerability privately, as the [security policy][security] describes.
+Report a vulnerability privately, as the [security policy](SECURITY.md) describes.
 
 Never report one in a public issue or pull request.
-
-[security]: https://github.com/stackra-inc/stackra-template/security/policy
 
 ## Licence
 

@@ -20,7 +20,7 @@
 #           version and installs fresh. `internal` and `full` take whole folders, so each excludes what belongs to
 #           this repository alone (the script's TEMPLATE_TOOLING list: the overlay, pack, drift and catalog scripts
 #           with their tests, the `starter-*.yml` and catalog workflows, the gitleaks fingerprints, the agent guard's
-#           corpus of this repository's commands); `minimal` names
+#           corpus of this repository's commands, the README badge test); `minimal` names
 #           every path it takes. A profile's overlay sources live under `starter/<profile>/` (`internal` also takes
 #           the minimal app's launch files; each of the two keeps its own runway), a JSON or JSONC one named
 #           `<target>.overlay` so core's `json-configs` check (which allows those names only at fixed paths)
@@ -166,6 +166,7 @@ profiles:
       - ".github/workflows/starter-*.yml"
       - ".gitleaksignore"
       - ".github/scripts/__tests__/agent-guard-corpus.mjs"
+      - ".github/scripts/__tests__/readme-badges.test.mjs"
       - ".github/assets/**"
       - "NOTICE"
       - "LICENSE"
@@ -226,6 +227,7 @@ profiles:
       - ".github/workflows/starter-*.yml"
       - ".gitleaksignore"
       - ".github/scripts/__tests__/agent-guard-corpus.mjs"
+      - ".github/scripts/__tests__/readme-badges.test.mjs"
     overlay:
       # Derived from the root files by .github/scripts/starter-overlays.mjs: without the console (no `apps/`), the
       # starter, the drift check and the job that publishes this template; the launch files name the surfaces.

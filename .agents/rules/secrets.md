@@ -143,16 +143,21 @@ that neither stops. Where neither stops a form, the rule alone applies.
   `/proc/<pid>/environ` (`Bash(*/proc/*/environ*)`, `Read(//proc/**/environ)`), `launchctl procinfo`, `getenv` and
   `export`, and the shell's own listings: a bare `export`, `set`, `declare -x` or `typeset -x`, and `export -p`,
   `declare -p`, `typeset -p`, `env -0`, `compgen -e` (OpenCode the same patterns).
-- The bot token: running `bot-token.mjs` or `figentra bot token` is denied, also behind `pnpm exec`, `npx`,
-  `mise exec --` and `infisical …` (`Bash(node *bot-token.mjs*)`, `Bash(figentra bot token*)` and its prefixed forms,
-  `Bash(pnpm bot:token*)` and its flag forms; OpenCode `node *bot-token*`, `*figentra bot token*`).
+- The bot token: `pnpm bot:token` and its flag forms, `node …bot-token.mjs` (also behind `infisical …`) and
+  `figentra bot token` (also behind `pnpm exec`, `npx`, `mise exec --` and `infisical …`) are denied
+  (`Bash(pnpm bot:token*)` and its flag forms, `Bash(node *bot-token.mjs*)`, `Bash(infisical * node *bot-token.mjs*)`,
+  `Bash(figentra bot token*)` and its prefixed forms; OpenCode `node *bot-token*`, `*figentra bot token*`, and its
+  `pnpm exec *` and `npx *` denies, which also stop `node …bot-token.mjs` behind those two runners). In Claude
+  Code, `npx node …bot-token.mjs` asks (`Bash(npx *)`).
 - Infisical, until no workflow uses the CLI: `infisical export`, `infisical secrets get`/`set`, a token read and a raw
   `infisical run` are denied (`Bash(infisical export*)`, `Bash(infisical secrets get*)`, `Bash(infisical *run *)` and
   their forms; OpenCode denies `infisical*`).
-- The import confirm: `secrets:import … --confirm` (or `figentra secrets import … --confirm`) is denied, so the
-  owner runs it (`Bash(pnpm secrets:import* --confirm*)`, `Bash(node *secrets-import.mjs* --confirm*)`,
-  `Bash(figentra secrets import* --confirm*)` and its prefixed forms; OpenCode `*secrets-import*`,
-  `*figentra secrets import*`).
+- The import confirm: in Claude Code, `pnpm secrets:import … --confirm`, `node …secrets-import.mjs … --confirm` and
+  `figentra secrets import … --confirm` (the last also behind `pnpm exec`, `npx` and `mise exec --`) are denied, so
+  the owner runs them (`Bash(pnpm secrets:import* --confirm*)`, `Bash(node *secrets-import.mjs* --confirm*)`,
+  `Bash(figentra secrets import* --confirm*)` and its prefixed forms); `npx node …secrets-import.mjs … --confirm`
+  asks (`Bash(npx *)`). OpenCode denies every `pnpm` command that names `secrets:` (`pnpm *secrets:*`) and every
+  command that names `secrets-import` or `figentra secrets import` (`*secrets-import*`, `*figentra secrets import*`).
 - Decrypting by hand: `sops` with `-d`, `--decrypt`, `decrypt`, `exec-env`, `exec-file` or `edit` is denied, alone or
   after a runner such as `pnpm exec`, `npx` or `mise exec --` (`Bash(sops *-d*)`, `Bash(sops *decrypt*)`,
   `Bash(sops *exec-*)`, `Bash(sops edit*)` and their `* sops …` forms; OpenCode the same). A direct run of
@@ -306,7 +311,10 @@ Neither the deny rules nor the guard stop these forms, so the rule alone applies
 - a glob that reaches the inbox from home (`ls ~/Secret*`), a home search whose root is not the last word
   (`grep -r TOKEN ~ --include=x`) or is an absolute path (`find /Users/<name> …`), and `du`, `cp -r`, `tar`, `rsync`
   or `zip` of home;
-- a write to `.dev.vars`, `.ci-env` or `.sentryclirc` through a glob target (`cp x .dev.v*`).
+- a write to `.dev.vars`, `.ci-env` or `.sentryclirc` through a glob target (`cp x .dev.v*`);
+- `node …bot-token.mjs`, and `node …secrets-import.mjs … --confirm`, behind `pnpm exec` or `mise exec --` in
+  Claude Code (the `Bash(pnpm *)` and `Bash(mise *)` allows match them), and `mise exec -- node …bot-token.mjs` in
+  OpenCode.
 
 ## Enforcement
 

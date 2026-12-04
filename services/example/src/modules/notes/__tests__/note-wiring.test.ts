@@ -6,8 +6,10 @@
  *          transaction). The pipeline reads each one as optional, so a missing binding is silent:
  *          without `CallIsolation` a call runs with no tenant and the forced row policy shows no note and refuses every
  *          write.
- * Boundary: test only; reads the generated wiring, never a container. Each check is `it.fails` while core gen does not
- *           bind the port: it records the known gap, and it fails on the first core bump that closes the
+ * Boundary: test only; reads the generated wiring, never a container. Core 0.34.0 gen binds `CallIsolation` and
+ *           `UnitOfWork` for this service, so those two checks are plain tests. `TenancyCheck` stays `it.fails`: gen
+ *           binds it only where a placement map other than the empty `memory` one is declared, and this service
+ *           declares none. That mark records the known gap, and it fails on the first core bump that closes the
  *           gap, so the `.fails` is then removed. The integration tests bind these drivers by hand, so they prove the
  *           service's behaviour under the ports, not that the server has them. `IdempotencyStore` is not a gap: gen
  *           binds it at the pinned core version, so it needs no `it.fails` here.
@@ -42,18 +44,18 @@ describe("the generated wiring of the notes service", () => {
     expect(bound(Database)).toBe(true);
   });
 
-  // Known gap: remove `.fails` when the pinned core (`catalog:stackra`) binds the port.
-  it.fails("binds CallIsolation, so a call runs under its tenant", () => {
+  /** Bound since core 0.34.0: gen gives a service that owns tenant rows tenancy's `CallIsolationDriver`. */
+  it("binds CallIsolation, so a call runs under its tenant", () => {
     expect(bound(CallIsolation)).toBe(true);
   });
 
-  // Known gap.
+  // Known gap: remove `.fails` when the pinned core (`catalog:stackra`) binds the port for this service.
   it.fails("binds TenancyCheck, so a suspended or misplaced tenant is refused", () => {
     expect(bound(TenancyCheck)).toBe(true);
   });
 
-  // Known gap.
-  it.fails("binds UnitOfWork, so a nested call joins the open transaction", () => {
+  /** Bound since core 0.34.0: gen gives a service whose action declares `@stackra/database` the database driver. */
+  it("binds UnitOfWork, so a nested call joins the open transaction", () => {
     expect(bound(UnitOfWork)).toBe(true);
   });
 });

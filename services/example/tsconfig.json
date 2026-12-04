@@ -1,38 +1,19 @@
 // TypeScript project for this member: extends exactly one @stackra/typescript-config preset;
-// `paths` mirrors the package.json `imports` for the service runtime (`stackra encore:prepare`
-// writes it, do not edit by hand; the pinned CLI names that command, a later Stackra version
-// renames it).
+// `paths` mirrors the package.json `imports` for the service runtime, each key with its FIRST target
+// only: the engine reads one target per key and ignores the rest (ADR 0091), and `stackra check`
+// refuses a longer list. `stackra encore:prepare` writes it, do not edit by hand; the pinned CLI
+// names that command, a later Stackra version renames it.
 // Owner: release-operations · Secrets: forbidden
 {
   "extends": "@stackra/typescript-config/service",
   "compilerOptions": {
     "paths": {
-      "#src/*": ["./src/*", "./src/*.ts", "./src/*.tsx", "./src/*/index.ts"],
-      "#config/*": [
-        "./src/config/*",
-        "./src/config/*.ts",
-        "./src/config/*.tsx",
-        "./src/config/*/index.ts"
-      ],
-      "#contracts/*": [
-        "./src/contracts/*",
-        "./src/contracts/*.ts",
-        "./src/contracts/*.tsx",
-        "./src/contracts/*/index.ts"
-      ],
-      "#modules/*": [
-        "./src/modules/*",
-        "./src/modules/*.ts",
-        "./src/modules/*.tsx",
-        "./src/modules/*/index.ts"
-      ],
+      "#src/*": ["./src/*"],
+      "#config/*": ["./src/config/*"],
+      "#contracts/*": ["./src/contracts/*"],
+      "#modules/*": ["./src/modules/*"],
       "#assets/*": ["./assets/*"],
-      "#stackra/*": [
-        "./.stackra/gen/*",
-        "./.stackra/gen/*.ts",
-        "./.stackra/gen/*.tsx",
-        "./.stackra/gen/*/index.ts"
-      ]
+      "#stackra/*": ["./.stackra/gen/*"]
     }
   }
 }

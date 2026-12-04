@@ -30,12 +30,10 @@
     "db:diff": "stackra db diff",
     "db:migrate": "stackra db migrate",
     "db:seed": "stackra db seed",
-    "secrets:scan": "gitleaks git . --config .gitleaks.toml --no-banner --redact",
-    "sbom": "cyclonedx-npm --ignore-npm-errors --output-format JSON --output-file sbom.cdx.json"
+    "secrets:scan": "gitleaks git . --config .gitleaks.toml --no-banner --redact"
   },
   "devDependencies": {
     "@commitlint/cli": "catalog:release",
-    "@cyclonedx/cyclonedx-npm": "catalog:release",
     "@stackra/cli": "catalog:stackra",
     "@stackra/commitlint-config": "catalog:stackra",
     "@stackra/oxlint-config": "catalog:stackra",

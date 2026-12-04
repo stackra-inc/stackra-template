@@ -1755,10 +1755,12 @@ test("a transform drops what it names and refuses a Figentra token it cannot pla
           changeset: "changeset",
           "changeset:status": "changeset status",
           verify: "stackra verify",
+          sbom: "cyclonedx-npm --output-file sbom.cdx.json",
         },
         devDependencies: {
           "@changesets/changelog-git": "catalog:release",
           "@changesets/cli": "catalog:release",
+          "@cyclonedx/cyclonedx-npm": "catalog:release",
           oxfmt: "catalog:quality",
         },
         stackra: {
@@ -1820,6 +1822,17 @@ test("a transform drops what it names and refuses a Figentra token it cannot pla
     () =>
       transforms.pnpmWorkspace(`${read("pnpm-workspace.yaml")}\n  "@figentra-oss/cli": 1.0.0\n`),
     /@figentra-oss/,
+  );
+  // A minimal app has no release workflow, so nothing runs an SBOM script left in it.
+  assert.throws(
+    () =>
+      transforms.packageJson(
+        withPackage((value) => {
+          value.scripts["sbom:check"] = "cyclonedx-npm --validate";
+          return value;
+        }),
+      ),
+    /package\.json.*(sbom|cyclonedx)/,
   );
   assert.throws(
     () => transforms.mcpYaml("mcpServers:\n  heroui-react:\n    command: npx\n"),

@@ -451,13 +451,22 @@ function clean(path, text) {
 /**
  * package.json for the app: its own description, UNLICENSED until it picks a licence, without the template-only
  * layout allowances (so with none: the app has no folder the layout check would refuse), the release tooling
- * (changesets, ON_DEMAND) and the example drift check.
+ * (changesets, ON_DEMAND), the SBOM script and the example drift check. The `sbom` script and its
+ * `@cyclonedx/cyclonedx-npm` dependency go because only a release workflow runs them (`npm run sbom` in the
+ * template's and the full app's release.yml) and a minimal app has none. The workspace catalog keeps the
+ * `release` entry, as it keeps the changesets ones: an unused catalog entry installs nothing.
+ * @param source - the root package.json.
+ * @returns the minimal app's package.json.
  */
 function packageJson(source) {
   const value = JSON.parse(source);
   const allow = value.stackra?.layout?.allow;
-  const scripts = ["changeset", "changeset:status"];
-  const devDependencies = ["@changesets/changelog-git", "@changesets/cli"];
+  const scripts = ["changeset", "changeset:status", "sbom"];
+  const devDependencies = [
+    "@changesets/changelog-git",
+    "@changesets/cli",
+    "@cyclonedx/cyclonedx-npm",
+  ];
   anchored("package.json", [
     ...["description", "license"].filter((key) => !(key in value)),
     ...scripts.filter((name) => !(name in (value.scripts ?? {}))).map((name) => `script ${name}`),
@@ -476,7 +485,10 @@ function packageJson(source) {
   if (Object.keys(allow).length === 0) delete value.stackra.layout.allow;
   if (Object.keys(value.stackra.layout).length === 0) delete value.stackra.layout;
   const text = `${JSON.stringify(value, null, 2)}\n`;
-  return clean("package.json", refuse("package.json", text, ["example-drift", "changeset"]));
+  return clean(
+    "package.json",
+    refuse("package.json", text, ["example-drift", "changeset", "sbom", "cyclonedx"]),
+  );
 }
 
 /** The root mise.toml's Pulumi pin, with the comment above it. */

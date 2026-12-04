@@ -93,9 +93,10 @@ const DEV_SERVERS = {
 /**
  * This repository's own tooling, which works only inside it: the overlay, pack and drift scripts with their tests,
  * the starter's create smoke test, the catalog bump (a daily job that pushes as Figentra's bot with a repository
- * secret, with its script and test) and the secret-scan fingerprints of this repository's history. `internal` and
- * `full` take whole folders, so each `exclude`s every entry here (the test holds the lists equal); `minimal` names
- * none of them.
+ * secret, with its script and test), the secret-scan fingerprints of this repository's history, and the agent guard's
+ * corpus (this repository's everyday commands and folders, which the guard's test reads only where the file is; an
+ * app gets the guard and its test without it). `internal` and `full` take whole folders, so each `exclude`s every
+ * entry here (the test holds the lists equal); `minimal` names none of them.
  */
 const TEMPLATE_TOOLING = [
   ".github/scripts/starter-overlays.mjs",
@@ -109,6 +110,7 @@ const TEMPLATE_TOOLING = [
   ".github/workflows/catalog-latest.yml",
   ".github/workflows/starter-*.yml",
   ".gitleaksignore",
+  ".github/scripts/__tests__/agent-guard-corpus.mjs",
 ];
 
 /**

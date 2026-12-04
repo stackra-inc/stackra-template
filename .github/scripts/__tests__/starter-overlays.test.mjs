@@ -67,8 +67,9 @@ const full = profileFiles(manifest, "full", tracked);
 const toolingPaths = tracked.filter((path) => !path.includes("/") || path.startsWith("."));
 
 /**
- * What no profile writes for an app: the files `stackra create` never copies, and this repository's own workflow and
- * secret-scan fingerprints, which `internal` and `full` exclude.
+ * What no profile writes for an app: the files `stackra create` never copies, and this repository's own workflow,
+ * secret-scan fingerprints and agent guard corpus (its everyday commands; the guard and its test ship), which
+ * `internal` and `full` exclude.
  */
 const TEMPLATE_ONLY = new Set([
   "stackra.starter.yaml",
@@ -76,6 +77,7 @@ const TEMPLATE_ONLY = new Set([
   ".infisical.yaml",
   ".github/workflows/starter-create-smoke.yml",
   ".gitleaksignore",
+  ".github/scripts/__tests__/agent-guard-corpus.mjs",
 ]);
 
 /**
@@ -301,19 +303,8 @@ test("the app the minimal profile writes holds no Figentra registry scope, Flow,
     assert.doesNotMatch(read(path), /figentra-usr/, `${path} names no Figentra code owner`);
 });
 
-/**
- * The hits a minimal file keeps on purpose, `<path> <pattern>` to its reason. Each is checked to be still needed.
- */
-const OUTSIDE_EXCEPTIONS = new Map([
-  [
-    ".github/scripts/__tests__/agent-guard-corpus.mjs /\\bSTA-\\d/",
-    "the guard's corpus (frozen, shipped with the guard) holds sample commit messages with a `Refs:` trailer",
-  ],
-]);
-
 test("every file the minimal profile writes, overlays included, is free of Figentra's process and tools", () => {
   const found = [];
-  const hits = new Set();
   for (const [target, source] of minimal) {
     const bytes = readFileSync(source);
     if (bytes.includes(0)) continue;
@@ -326,14 +317,10 @@ test("every file the minimal profile writes, overlays included, is free of Figen
       const hit = OUTSIDE_REFUSED.find((pattern) =>
         typeof pattern === "string" ? line.includes(pattern) : pattern.test(line),
       );
-      if (hit === undefined) continue;
-      hits.add(`${target} ${String(hit)}`);
-      if (!OUTSIDE_EXCEPTIONS.has(`${target} ${String(hit)}`))
-        found.push(`${target}:${index + 1} ${String(hit)}`);
+      if (hit !== undefined) found.push(`${target}:${index + 1} ${String(hit)}`);
     }
   }
   assert.deepEqual(found, []);
-  for (const key of OUTSIDE_EXCEPTIONS.keys()) assert.ok(hits.has(key), `${key} is still a hit`);
 });
 
 test("a minimal app has no path under .agents/ but the agent guard", () => {
@@ -538,14 +525,6 @@ const LEFT_OUT_EXCEPTIONS = new Map([
   [
     ".github/scripts/__tests__/agent-guard.test.mjs pnpm changeset",
     "the guard's test checks that a wrapped `changeset version` is refused, a command, not a file",
-  ],
-  [
-    ".github/scripts/__tests__/agent-guard-corpus.mjs .agents/",
-    "the guard's corpus holds everyday commands that name the agent folders, as text the guard reads",
-  ],
-  [
-    ".github/scripts/__tests__/agent-guard-corpus.mjs pnpm changeset",
-    "the guard's corpus holds everyday changeset commands, commands, not files",
   ],
 ]);
 
@@ -1026,21 +1005,11 @@ const MENTION_EXCEPTIONS = new Map([
     "full docs/template-guide.md catalog-latest",
     "the template guide ships whole in full (the owner's ruling); its catalog line describes the template",
   ],
-  // The agent guard's test and corpus ship byte for byte with the guard (they are frozen), and hold this
-  // repository's everyday commands and folders as sample text the guard reads, not as files the app runs.
-  ...PROFILES.flatMap(([name]) => [
-    [
-      `${name} .github/scripts/__tests__/agent-guard.test.mjs starter-overlays`,
-      "the guard's test checks that the overlay check, an everyday command here, is allowed",
-    ],
-    [
-      `${name} .github/scripts/__tests__/agent-guard-corpus.mjs starter-overlays`,
-      "the guard's corpus holds the overlay commands as everyday commands the guard must allow",
-    ],
-    [
-      `${name} .github/scripts/__tests__/agent-guard-corpus.mjs starter/minimal`,
-      "the guard's corpus runs some everyday commands from a nested folder, as a working folder the guard reads",
-    ],
+  // The agent guard's test ships byte for byte with the guard (it is frozen), and holds this repository's overlay
+  // check as a sample command the guard reads, not as a file the app runs.
+  ...PROFILES.map(([name]) => [
+    `${name} .github/scripts/__tests__/agent-guard.test.mjs starter-overlays`,
+    "the guard's test checks that the overlay check, an everyday command here, is allowed",
   ]),
 ]);
 

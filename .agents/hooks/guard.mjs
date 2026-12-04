@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// Frozen (2026-12-04): this rule set is frozen and changes are fixes only. Anything stronger belongs in managed
-// settings and in a session without deploy or secret credentials, not in more rules here.
 /**
  * Stackra file contract:
  * Purpose: the agent guard, an accident guard for a cooperating agent. It does not stop a determined one: an agent
@@ -33,6 +31,8 @@
  * Governing contract: Stackra ADR 0293 (the agent permission tiers); ADR 0173 and ADR 0257 (secret values); the
  *                     owner's decisions of 2026-10-31 (deploys, production data, the agent settings).
  */
+// Frozen (2026-12-04): this rule set is frozen and changes are fixes only. Anything stronger belongs in managed
+// settings and in a session without deploy or secret credentials, not in more rules here.
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { homedir } from "node:os";
@@ -53,12 +53,22 @@ const MAX_PATH_LENGTH = 4096;
 /** The tools that write a file. */
 export const WRITE_TOOLS = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit"]);
 
-/** @typedef {{ decision: "allow" | "deny" | "ask", reason?: string }} Decision */
+/**
+ * @typedef {{ decision: "allow" | "deny" | "ask", reason?: string }} Decision
+ */
 
-/** @type {Decision} */
+/**
+ * @type {Decision}
+ */
 const ALLOW = Object.freeze({ decision: "allow" });
-const deny = (/** @type {string} */ why) => ({ decision: "deny", reason: `Agent guard: ${why}` });
-const ask = (/** @type {string} */ why) => ({ decision: "ask", reason: `Agent guard: ${why}` });
+/**
+ * @param {string} why
+ */
+const deny = (why) => ({ decision: "deny", reason: `Agent guard: ${why}` });
+/**
+ * @param {string} why
+ */
+const ask = (why) => ({ decision: "ask", reason: `Agent guard: ${why}` });
 
 /** A command the guard cannot read; it is refused. */
 class Unreadable extends Error {}
@@ -289,14 +299,17 @@ function guarded(abs, shown, { home, whole = false, cwd }) {
     const parentOfCwd = cwd !== undefined && (cwd === abs || cwd.startsWith(`${abs}/`));
     const root =
       /^\/[^/]*$/.test(abs) || abs === home || home.startsWith(`${abs}/`) || dirname(abs) === home;
-    const git = /(?:^|\/)\.git(?:\/|$)/.test(abs) && !/\.lock$/.test(abs);
+    const git = /(?:^|\/)\.git(?:\/|$)/.test(abs) && !abs.endsWith(".lock");
     if (root || git || parentOfCwd) return WHY.rmRoot(shown);
   }
   return undefined;
 }
 
-/** True when `abs` would be a program named `node` (not a folder, not inside node_modules): one earlier on PATH runs instead. */
-function nodeProgram(/** @type {string} */ abs) {
+/**
+ * True when `abs` would be a program named `node` (not a folder, not inside node_modules): one earlier on PATH runs instead.
+ * @param {string} abs
+ */
+function nodeProgram(abs) {
   if (!/(?:^|\/)node(?:\.exe)?$/i.test(abs) || /(?:^|\/)node_modules\//.test(abs)) return false;
   try {
     return !statSync(abs).isDirectory();
@@ -308,9 +321,12 @@ function nodeProgram(/** @type {string} */ abs) {
 /** The example env file: names only, but the settings deny editing `.env.*`, so the guard denies writing it. */
 const ENV_EXAMPLE = /(?:^|\/)\.env(?:\.[^/]*)?\.example$/i;
 
-/** Why changing the tool configuration at `abs` is the owner's to confirm, or undefined. */
-const configured = (/** @type {string} */ abs, /** @type {string} */ shown) =>
-  TOOL_CONFIG.test(abs) ? WHY.toolConfig(shown) : undefined;
+/**
+ * Why changing the tool configuration at `abs` is the owner's to confirm, or undefined.
+ * @param {string} abs
+ * @param {string} shown
+ */
+const configured = (abs, shown) => (TOOL_CONFIG.test(abs) ? WHY.toolConfig(shown) : undefined);
 
 /**
  * True when the folder `abs` holds a guarded file at or below it: a root, home or one of its parents, the call's
@@ -319,7 +335,10 @@ const configured = (/** @type {string} */ abs, /** @type {string} */ shown) =>
  * @param {Context} ctx
  */
 function holds(abs, ctx) {
-  const above = (/** @type {string} */ d) => d === abs || d.startsWith(`${abs}/`);
+  /**
+   * @param {string} d
+   */
+  const above = (d) => d === abs || d.startsWith(`${abs}/`);
   if (abs === "/" || above(ctx.home) || ctx.dirs.some(above)) return true;
   if (guarded(abs, abs, { home: ctx.home, whole: true })) return true;
   if (/(?:^|\/)(?:\.claude|\.agents|\.opencode|\.git|hooks|plugins|\.config)$/.test(abs))
@@ -332,7 +351,9 @@ const REALPATHS = new Map();
 
 /** `abs` with the links in its longest existing part resolved, so a linked folder cannot hide a guarded file. */
 function real(abs) {
-  /** @type {string[]} */
+  /**
+   * @type {string[]}
+   */
   const rest = [];
   for (let head = abs; ; head = dirname(head)) {
     if (!REALPATHS.has(head)) {
@@ -431,8 +452,11 @@ const OWNED_PATHS = [
   ],
 ];
 
-/** The text a file tool writes: Write's content, Edit's new string, MultiEdit's new strings, a notebook cell. */
-const writtenText = (/** @type {Record<string, any>} */ input) =>
+/**
+ * The text a file tool writes: Write's content, Edit's new string, MultiEdit's new strings, a notebook cell.
+ * @param {Record<string, any>} input
+ */
+const writtenText = (input) =>
   [
     input.content,
     input.new_string,
@@ -485,8 +509,8 @@ const SUB = "\u0001";
  * @typedef {{ type: "word", word: Word } | { type: "op", value: string }} Token
  */
 
-const OPS3 = ["<<<", "<<-", "&>>"];
-const OPS2 = ["&&", "||", ";;", "|&", ">>", "<<", ">&", "<&", "&>", ">|", "<>"];
+const OPS3 = new Set(["<<<", "<<-", "&>>"]);
+const OPS2 = new Set(["&&", "||", ";;", "|&", ">>", "<<", ">&", "<&", "&>", ">|", "<>"]);
 const REDIRECTS = new Set("< > >> << <<- <<< >& <& &> &>> >| <>".split(" "));
 const WRITES = new Set([">", ">>", "&>", "&>>", ">|", "<>"]);
 
@@ -537,7 +561,9 @@ function matching(text, open) {
   let depth = 0;
   /** `case` … `esac` open at each depth. */
   const cases = [0];
-  /** @type {{ delimiter: string, strip: boolean }[]} */
+  /**
+   * @type {{ delimiter: string, strip: boolean }[]}
+   */
   let docs = [];
   for (let j = open; j < text.length; j++) {
     const c = text[j];
@@ -591,23 +617,32 @@ function ansiC(text, from) {
       "'": "'",
       '"': '"',
     };
-    if (n in simple) out += simple[/** @type {keyof typeof simple} */ (n)];
+    if (n in simple) out += simple[n];
     else if (n === "x") {
       const hex = /^[0-9a-fA-F]{1,2}/.exec(text.slice(j + 1))?.[0] ?? "";
-      out += String.fromCharCode(Number.parseInt(hex || "0", 16));
+      out += String.fromCodePoint(Number.parseInt(hex || "0", 16));
       j += hex.length;
     } else if (/[0-7]/.test(n ?? "")) {
       const oct = /^[0-7]{1,3}/.exec(text.slice(j))?.[0] ?? "0";
-      out += String.fromCharCode(Number.parseInt(oct, 8));
+      out += String.fromCodePoint(Number.parseInt(oct, 8));
       j += oct.length - 1;
     } else out += `\\${n ?? ""}`;
   }
   throw new Unreadable("an open `$'`");
 }
 
-/** A word as written, with nothing quoted or computed in it. */
-const plainWord = (/** @type {string} */ value) =>
-  /** @type {Word} */ ({ value, quoted: false, dynamic: false, braces: false, expansions: [] });
+/**
+ * A word as written, with nothing quoted or computed in it.
+ * @param {string} value
+ * @returns {Word}
+ */
+const plainWord = (value) => ({
+  value,
+  quoted: false,
+  dynamic: false,
+  braces: false,
+  expansions: [],
+});
 
 /** The index of the `]]` that closes a `[[` test whose words start at `from`. */
 function closeTest(text, from) {
@@ -657,13 +692,21 @@ function scanExpansions(text, word, nested) {
  * @returns {{ tokens: Token[], nested: string[] }}
  */
 export function lex(text) {
-  /** @type {Token[]} */
+  /**
+   * @type {Token[]}
+   */
   const tokens = [];
-  /** @type {string[]} */
+  /**
+   * @type {string[]}
+   */
   const nested = [];
-  /** @type {{ at: number, strip: boolean }[]} */
+  /**
+   * @type {{ at: number, strip: boolean }[]}
+   */
   let pending = [];
-  /** @type {Word | null} */
+  /**
+   * @type {Word | null}
+   */
   let word = null;
   const start = () => (word ??= plainWord(""));
   const end = () => {
@@ -839,13 +882,16 @@ export function lex(text) {
       i = close + 1;
     } else if (";&|()<>".includes(c)) {
       // A file descriptor before a redirect (`2>`, `2>&1`) is part of the operator.
-      const current = /** @type {Word | null} */ (word);
+      /**
+       * @type {Word | null}
+       */
+      const current = word;
       if ((c === "<" || c === ">") && current && /^\d+$/.test(current.value) && !current.quoted)
         word = null;
       end();
       const three = text.slice(i, i + 3);
       const two = text.slice(i, i + 2);
-      const value = OPS3.includes(three) ? three : OPS2.includes(two) ? two : c;
+      const value = OPS3.has(three) ? three : OPS2.has(two) ? two : c;
       tokens.push({ type: "op", value });
       if (value === "<<" || value === "<<-")
         pending.push({ at: tokens.length, strip: value === "<<-" });
@@ -876,16 +922,18 @@ function braceExpand(value) {
       changed = true;
       const [, head, body, tail] = m;
       const range = /^(-?\d+)\.\.(-?\d+)$|^([a-zA-Z])\.\.([a-zA-Z])$/.exec(body);
-      /** @type {string[]} */
+      /**
+       * @type {string[]}
+       */
       let parts = body.split(",");
       if (range) {
         const num = range[1] !== undefined;
         const [a, b] = num
           ? [Number(range[1]), Number(range[2])]
-          : [range[3].charCodeAt(0), range[4].charCodeAt(0)];
+          : [range[3].codePointAt(0), range[4].codePointAt(0)];
         if (Math.abs(b - a) >= 64) throw new Unreadable("a brace range of more than 64 words");
         parts = Array.from({ length: Math.abs(b - a) + 1 }, (_, k) => a + (b >= a ? k : -k)).map(
-          (n) => (num ? String(n) : String.fromCharCode(n)),
+          (n) => (num ? String(n) : String.fromCodePoint(n)),
         );
       }
       return parts.map((p) => `${head}${p}${tail}`);
@@ -906,12 +954,18 @@ function braceExpand(value) {
  * @returns {SimpleCommand[]}
  */
 function simpleCommands(tokens) {
-  /** @type {SimpleCommand[]} */
+  /**
+   * @type {SimpleCommand[]}
+   */
   const out = [];
   let count = 0;
-  /** @type {SimpleCommand} */
+  /**
+   * @type {SimpleCommand}
+   */
   let cur = { words: [], redirects: [], piped: false };
-  /** @type {("subject" | "patterns" | "body")[]} */
+  /**
+   * @type {("subject" | "patterns" | "body")[]}
+   */
   const cases = [];
   for (let k = 0; k < tokens.length; k++) {
     const t = tokens[k];
@@ -978,17 +1032,16 @@ export function programName(word) {
   if (v === "[" || v === "[[") return v;
   if (v.includes(SUB)) return null;
   const pkg = /node_modules\/(@stackra\/(?:cli|runway))\//.exec(v)?.[1];
-  if (pkg) return PACKAGES[/** @type {keyof typeof PACKAGES} */ (pkg)];
+  if (pkg) return PACKAGES[pkg];
   const scoped = /^(@[^/@]+\/[^/@]+)/.exec(v)?.[1];
-  if (scoped)
-    return PACKAGES[/** @type {keyof typeof PACKAGES} */ (scoped)] ?? scoped.toLowerCase();
+  if (scoped) return PACKAGES[scoped] ?? scoped.toLowerCase();
   const base = v.slice(v.lastIndexOf("/") + 1);
   if (base === "" || base.includes("$") || /[*?[\]{}]/.test(base)) return null;
   const name = base
     .replace(/(?<=.)@[^@]*$/, "")
     .replace(/\.(?:mjs|cjs|js|mts|cts|ts)$/i, "")
     .toLowerCase();
-  return PACKAGES[/** @type {keyof typeof PACKAGES} */ (name)] ?? name;
+  return PACKAGES[name] ?? name;
 }
 
 const ASSIGN = /^[A-Za-z_]\w*(?:\[[^\]]*\])?\+?=/;
@@ -1047,7 +1100,7 @@ function packageScript(ctx, name) {
       ctx.scripts = {};
     }
   }
-  const text = /** @type {Record<string, string>} */ (ctx.scripts)[name];
+  const text = ctx.scripts[name];
   return typeof text === "string" ? text : undefined;
 }
 
@@ -1060,8 +1113,10 @@ const XARGS_VALUED = new Set(
 /**
  * The words of a command `xargs` or `find -exec` runs, a word holding the placeholder (`{}`) marked as computed and
  * found: its value comes from the input, and the program's own rules (or find's) decide on it.
+ * @param {Word[]} words
+ * @param {string} placeholder
  */
-const fromInput = (/** @type {Word[]} */ words, /** @type {string} */ placeholder) =>
+const fromInput = (words, placeholder) =>
   words.map((w) =>
     w.value.includes(placeholder)
       ? { ...w, value: w.value.replaceAll(placeholder, SUB), dynamic: true, found: true }
@@ -1311,7 +1366,9 @@ const WRAPPERS = {
     while (s < a.length && /^-(?:[HLP]|O\d)$/.test(a[s].value)) s++;
     let e = s;
     while (e < a.length && !/^[-(!]/.test(a[e].value)) e++;
-    /** @type {{ test: string, value: string }[]} */
+    /**
+     * @type {{ test: string, value: string }[]}
+     */
     const patterns = [];
     let deletes = false;
     let execs = false;
@@ -1437,8 +1494,11 @@ function inPlace(name, args) {
   return true;
 }
 
-/** True when tar's words extract (`xzf`, `-x`, `--extract`, `--get`). */
-const extracts = (/** @type {string[]} */ args) =>
+/**
+ * True when tar's words extract (`xzf`, `-x`, `--extract`, `--get`).
+ * @param {string[]} args
+ */
+const extracts = (args) =>
   args.some(
     (a, j) =>
       /^--(?:extract|get)$/.test(a) || /^-[a-zA-Z]*x/.test(a) || (j === 0 && /^[a-wyz]*x/.test(a)),
@@ -1461,8 +1521,12 @@ const FIND_PROBES =
     " ",
   );
 
-/** Counts `n` path checks against MAX_PATHS; past it the call is refused at once, before the work is done. */
-function spend(/** @type {Context} */ ctx, /** @type {number} */ n) {
+/**
+ * Counts `n` path checks against MAX_PATHS; past it the call is refused at once, before the work is done.
+ * @param {Context} ctx
+ * @param {number} n
+ */
+function spend(ctx, n) {
   ctx.spent = (ctx.spent ?? 0) + n;
   if (ctx.spent > MAX_PATHS) throw new Unreadable(`more than ${MAX_PATHS} paths to check`);
 }
@@ -1535,15 +1599,13 @@ function findDeletes(starts, patterns, ctx) {
       const reaches =
         patterns.length === 0 ||
         patterns.some(({ test, value }) => {
-          const fold = test.startsWith("-i")
-            ? (/** @type {string} */ s) => s.toLowerCase()
-            : String;
-          if (/name$/.test(test))
+          const fold = test.startsWith("-i") ? (s) => s.toLowerCase() : String;
+          if (test.endsWith("name"))
             return [...GUARDED_NAMES, ...ROOT_NAMES].some((n) =>
               globMatch(fold(n), fold(value), true),
             );
           // A regular expression is never built from the agent's text: `-regex` is taken to reach them.
-          if (/regex$/.test(test)) return true;
+          if (test.endsWith("regex")) return true;
           return FIND_PROBES.some((p) =>
             globMatch(fold(`${w.value.replace(/\/$/, "")}/${p}`), fold(value), true),
           );
@@ -1567,6 +1629,12 @@ function runner(argv, ctx, depth, at = 0) {
 }
 
 /**
+ * A word single-quoted for the shell, as followScript appends it to a package script.
+ * @param {Word} w
+ */
+const quote = (w) => `'${w.value.replaceAll("'", "'\\''")}'`;
+
+/**
  * Reads a package script by name, as the shell text it is, with the words the call adds after it (the package
  * manager appends them: `pnpm db:migrate --env production`).
  * @param {string | undefined} name
@@ -1577,7 +1645,6 @@ function runner(argv, ctx, depth, at = 0) {
 function followScript(name, ctx, depth, extra = []) {
   if (!name) return;
   const text = packageScript(ctx, name);
-  const quote = (/** @type {Word} */ w) => `'${w.value.replaceAll("'", "'\\''")}'`;
   if (text !== undefined) analyse([text, ...extra.map(quote)].join(" "), ctx, depth + 1);
 }
 
@@ -1628,14 +1695,25 @@ function shell(inv, ctx, depth) {
 
 // ---- rules -----------------------------------------------------------------------------------------------------
 
-const positional = (/** @type {string[]} */ args) => args.filter((a) => !a.startsWith("-"));
-/** True when `parts` appear among `words` in this order, other words (an option's value) allowed between. */
-const inOrder = (/** @type {string[]} */ words, /** @type {string[]} */ ...parts) => {
+/**
+ * @param {string[]} args
+ */
+const positional = (args) => args.filter((a) => !a.startsWith("-"));
+/**
+ * True when `parts` appear among `words` in this order, other words (an option's value) allowed between.
+ * @param {string[]} words
+ * @param {string[]} parts
+ */
+const inOrder = (words, ...parts) => {
   let k = 0;
   for (const w of words) if (w === parts[k] && ++k === parts.length) return true;
   return false;
 };
-const hasFlag = (/** @type {string[]} */ args, /** @type {string[]} */ flags) =>
+/**
+ * @param {string[]} args
+ * @param {string[]} flags
+ */
+const hasFlag = (args, flags) =>
   args.some((a) => flags.some((f) => a === f || a.startsWith(`${f}=`)));
 
 /** git options before the subcommand whose value is the next word. */
@@ -1651,7 +1729,9 @@ const GIT_GLOBAL_VALUED = new Set(
  * @param {string[]} args the words after `git`
  */
 export function gitCall(args) {
-  /** @type {string[]} */
+  /**
+   * @type {string[]}
+   */
   const configs = [];
   let execPath = false;
   let i = 0;
@@ -1704,9 +1784,11 @@ const GIT_VERBS = new Set(
 );
 /** The programs whose words decide a push, a deploy, a secret or a hook skip: a computed word there is refused. */
 const GUARDED = new Set("git stackra runway wrangler encore infisical eas lefthook".split(" "));
-/** A word whose value the guard does not see: a variable, a substitution, `{}` from input, or an unquoted glob. */
-const computedWord = (/** @type {Word} */ w) =>
-  w.dynamic || w.value.includes(SUB) || (!w.quoted && GLOB.test(w.value));
+/**
+ * A word whose value the guard does not see: a variable, a substitution, `{}` from input, or an unquoted glob.
+ * @param {Word} w
+ */
+const computedWord = (w) => w.dynamic || w.value.includes(SUB) || (!w.quoted && GLOB.test(w.value));
 
 /**
  * True when a guarded program's call has a computed word where it chooses what runs: for git, a global option,
@@ -1739,14 +1821,20 @@ function computedCall(name, words) {
   );
 }
 
-/** True when an assignment turns lefthook off or narrows it: `LEFTHOOK=` other than 1, true, on or yes, `LEFTHOOK_EXCLUDE=`. */
-const skipsLefthook = (/** @type {string} */ a) =>
-  /^LEFTHOOK_EXCLUDE=/.test(a) ||
-  (/^LEFTHOOK=/.test(a) && !/^LEFTHOOK=(?:1|true|on|yes)$/i.test(a));
+/**
+ * True when an assignment turns lefthook off or narrows it: `LEFTHOOK=` other than 1, true, on or yes, `LEFTHOOK_EXCLUDE=`.
+ * @param {string} a
+ */
+const skipsLefthook = (a) =>
+  a.startsWith("LEFTHOOK_EXCLUDE=") ||
+  (a.startsWith("LEFTHOOK=") && !/^LEFTHOOK=(?:1|true|on|yes)$/i.test(a));
 
 /** A git command that discards uncommitted work, as the old guard read it. */
 function discards(sub, rest) {
-  const has = (/** @type {RegExp} */ re) => rest.some((a) => re.test(a));
+  /**
+   * @param {RegExp} re
+   */
+  const has = (re) => rest.some((a) => re.test(a));
   const tree = has(/^(?:\.\/?|:\/)$/);
   if (sub === "reset") return has(/^--(?:hard|merge|keep)$/);
   if (sub === "checkout") return tree || has(/^(?:-[a-zA-Z]*f[a-zA-Z]*|--force)$/);
@@ -1786,7 +1874,9 @@ function configWrite(rest) {
     );
   if (rest.some((x) => reads.includes(x))) return undefined;
   const valued = new Set(["-f", "--file", "--blob", "--type", "--default", "--comment", "--value"]);
-  /** @type {string[]} */
+  /**
+   * @type {string[]}
+   */
   const words = [];
   for (let j = 0; j < rest.length; j++) {
     if (valued.has(rest[j])) j++;
@@ -1907,7 +1997,9 @@ function startsDeploy(args, runway) {
 /** The value-bearing options of a few programs: their values are text (a message, a pattern, code), not paths. */
 function proseIndexes(inv) {
   const { name, argv } = inv;
-  /** @type {Set<number>} */
+  /**
+   * @type {Set<number>}
+   */
   const prose = new Set();
   if (["echo", "printf", ":", "true", "false", "test", "[", "[["].includes(name)) {
     for (let k = 1; k < argv.length; k++) prose.add(k);
@@ -1976,7 +2068,7 @@ function nameIndexes(inv) {
       k > 0 &&
       (all ||
         (name === "find" &&
-          !/^-/.test(w.value) &&
+          !w.value.startsWith("-") &&
           /^(?:-i?(?:name|path|wholename|regex))?$/.test(
             argv.slice(1, k).findLast((x) => x.value.startsWith("-"))?.value ?? "",
           )))
@@ -2003,7 +2095,7 @@ function wordRules(inv, ctx) {
     for (const token of names.has(k) ? [] : [v, ...v.split(/[\s=:,;]+/)])
       if (token && isSecretPath(token, ctx.home)) ctx.hits.push(deny(WHY.secretFile(token)));
   });
-  const writes =
+  const sendsData =
     inv.args.some(
       (a) =>
         /^(?:-X|--request)=?(?:POST|PUT|PATCH|DELETE)$/i.test(a) ||
@@ -2017,7 +2109,7 @@ function wordRules(inv, ctx) {
     );
   const github = inv.args.some((a) => /\bapi\.github\.com\b|\/api\/v3\//.test(a));
   if (
-    writes &&
+    sendsData &&
     github &&
     inv.args.some((a) => /\bpending_deployments\b|\/(?:environments|rulesets|protection)\b/.test(a))
   )
@@ -2037,7 +2129,9 @@ function writeTargets(inv) {
   const ops = argv.filter(
     (w, k) => k > 0 && !prose.has(k) && w.value !== "" && !w.value.startsWith("-"),
   );
-  /** @type {(whole: boolean | "merge", words?: Word[]) => { word: Word, whole: boolean | "merge" }[]} */
+  /**
+   * @type {(whole: boolean | "merge", words?: Word[]) => { word: Word, whole: boolean | "merge" }[]}
+   */
   const all = (whole, words = ops) => words.map((word) => ({ word, whole }));
   if (["rm", "rmdir", "unlink", "shred"].includes(name)) return all(true);
   if (["tar", "bsdtar", "gtar", "unzip"].includes(name)) {
@@ -2095,13 +2189,28 @@ function writeTargets(inv) {
 
 /** Formatters, linters and checkers run read-only: they may name a guarded file to check it. */
 const CHECKS = {
-  oxfmt: (/** @type {string[]} */ a) => a.some((x) => x === "--check" || x === "--list-different"),
-  prettier: (/** @type {string[]} */ a) =>
+  /**
+   * @param {string[]} a
+   */
+  oxfmt: (a) => a.some((x) => x === "--check" || x === "--list-different"),
+  /**
+   * @param {string[]} a
+   */
+  prettier: (a) =>
     a.some((x) => ["--check", "-c", "--list-different", "-l"].includes(x)) &&
     !a.some((x) => x === "--write" || x === "-w"),
-  oxlint: (/** @type {string[]} */ a) => !a.some((x) => /^--fix/.test(x)),
-  eslint: (/** @type {string[]} */ a) => !a.some((x) => /^--fix/.test(x)),
-  biome: (/** @type {string[]} */ a) => !a.some((x) => /^--(?:write|apply|fix)/.test(x)),
+  /**
+   * @param {string[]} a
+   */
+  oxlint: (a) => !a.some((x) => x.startsWith("--fix")),
+  /**
+   * @param {string[]} a
+   */
+  eslint: (a) => !a.some((x) => x.startsWith("--fix")),
+  /**
+   * @param {string[]} a
+   */
+  biome: (a) => !a.some((x) => /^--(?:write|apply|fix)/.test(x)),
   cspell: () => true,
 };
 
@@ -2122,8 +2231,7 @@ function namedPaths(inv, ctx) {
   )
     return;
   if (name === "git" && GIT_READS.has(gitCall(args).sub ?? "")) return;
-  if (Object.hasOwn(CHECKS, name) && CHECKS[/** @type {keyof typeof CHECKS} */ (name)](args))
-    return;
+  if (Object.hasOwn(CHECKS, name) && CHECKS[name](args)) return;
   // An interpreter's inline code is not prose here: code that names a guarded path may write it.
   const prose = ["python", "python3", "ruby", "perl", "bun", "deno"].includes(name)
     ? new Set()
@@ -2164,7 +2272,9 @@ const DEPLOY_TASK = /(?:^|[:_-])(?:deploy|release|promote)(?:$|[:_-])/i;
 function taskName(inv) {
   const { name, argv } = inv;
   const words = positional(inv.args.slice(0, inv.args.indexOf("--") >>> 0));
-  /** @type {(string | undefined)[]} */
+  /**
+   * @type {(string | undefined)[]}
+   */
   let tasks = [];
   if (["pnpm", "npm", "yarn", "bun"].includes(name)) {
     const valued = name === "npm" ? NPM_VALUED : PNPM_VALUED;
@@ -2266,11 +2376,11 @@ function inlineCode(inv) {
       ? { texts: [], unknown: true, js: true }
       : { texts: [a[k].value], unknown: false, js: true };
   }
-  const spec = Object.hasOwn(INLINE, name)
-    ? INLINE[/** @type {keyof typeof INLINE} */ (name)]
-    : undefined;
+  const spec = Object.hasOwn(INLINE, name) ? INLINE[name] : undefined;
   if (!spec) return undefined;
-  /** @type {string[]} */
+  /**
+   * @type {string[]}
+   */
   const texts = [];
   let found = false;
   for (let k = 1; k < a.length && a[k].value !== "--"; k++) {
@@ -2348,7 +2458,9 @@ const PATCH_VALUED = new Set(
  */
 function patchInput(inv) {
   const { name, args } = inv;
-  /** @type {string[]} */
+  /**
+   * @type {string[]}
+   */
   let rest;
   if (name === "patch") {
     if (args.includes("--dry-run")) return undefined;
@@ -2367,9 +2479,13 @@ function patchInput(inv) {
     )
       return undefined;
   } else return undefined;
-  /** @type {string[]} */
+  /**
+   * @type {string[]}
+   */
   const files = [];
-  /** @type {string[]} */
+  /**
+   * @type {string[]}
+   */
   const operands = [];
   for (let k = 0; k < rest.length; k++) {
     const a = rest[k];
@@ -2380,7 +2496,9 @@ function patchInput(inv) {
   }
   // `patch [original [patchfile]]`: its second operand is the patch; git's operands are all patches.
   files.push(...(name === "patch" ? operands.slice(1) : operands).filter((f) => f !== "-"));
-  /** @type {string[]} */
+  /**
+   * @type {string[]}
+   */
   const texts = [];
   for (const r of inv.cmd.redirects) {
     if (r.op === "<") files.push(r.target.value);
@@ -2476,12 +2594,14 @@ function rules(inv, ctx, depth, run) {
     add(deny(WHY.opaque));
 
   switch (name) {
-    case "git":
+    case "git": {
       gitRules(inv, args, ctx, depth, run);
       break;
-    case "gh":
+    }
+    case "gh": {
       add(deny(WHY.gh));
       break;
+    }
     case "stackra": {
       const hit = startsDeploy(args, false);
       if (hit) add(deny(WHY.deploy(`stackra ${hit}`)));
@@ -2500,7 +2620,7 @@ function rules(inv, ctx, depth, run) {
       if (hit) add(deny(WHY.deploy(`runway ${hit}`)));
       break;
     }
-    case "encore":
+    case "encore": {
       // Verbs are read in order across the words, so an option between them (`secret --type prod set`) hides none.
       if (words.includes("deploy")) add(deny(WHY.deploy("encore deploy")));
       if (
@@ -2513,10 +2633,14 @@ function rules(inv, ctx, depth, run) {
         add(ask(WHY.encoreDestroy));
       if (inOrder(words, "db", "shell")) ctx.sql = true;
       break;
+    }
     case "wrangler": {
       const local = args.includes("--local");
       const remote = args.includes("--remote");
-      const has = (/** @type {string[]} */ ...parts) => inOrder(words, ...parts);
+      /**
+       * @param {string[]} parts
+       */
+      const has = (...parts) => inOrder(words, ...parts);
       if (
         ["put", "bulk", "delete"].some((v) => has("secret", v)) ||
         words.some((w) => /^secret:(?:put|bulk|delete)$/.test(w))
@@ -2545,7 +2669,7 @@ function rules(inv, ctx, depth, run) {
         add(ask(WHY.wranglerShip));
       break;
     }
-    case "eas":
+    case "eas": {
       if (
         /^(?:submit|deploy|update|workflow:run|channel:(?:edit|rollout)|update:(?:republish|rollback|roll-back-to-embedded|revert-update-rollout)|[\w-]+:delete)$/.test(
           words[0] ?? "",
@@ -2554,6 +2678,7 @@ function rules(inv, ctx, depth, run) {
       )
         add(ask(WHY.eas));
       break;
+    }
     case "infisical": {
       const at = words.indexOf("secrets");
       const next =
@@ -2574,7 +2699,7 @@ function rules(inv, ctx, depth, run) {
       else if (words.includes("delete")) add(ask(WHY.infisicalDelete));
       break;
     }
-    case "security":
+    case "security": {
       if (
         ["find-generic-password", "find-internet-password", "dump-keychain", "export"].includes(
           words[0] ?? "",
@@ -2582,14 +2707,16 @@ function rules(inv, ctx, depth, run) {
       )
         add(deny(WHY.keychain));
       break;
-    case "printenv":
+    }
+    case "printenv": {
       add(deny(WHY.printsEnv));
       break;
+    }
     case "export":
     case "declare":
     case "typeset":
     case "readonly":
-    case "local":
+    case "local": {
       if (words.length === 0 || (name !== "export" && args.some((a) => /^-[a-zA-Z]*p/.test(a))))
         add(deny(WHY.printsEnv));
       for (const w of words) {
@@ -2604,10 +2731,12 @@ function rules(inv, ctx, depth, run) {
           add(deny(WHY.gitProgram(`${key}=`)));
       }
       break;
-    case "set":
+    }
+    case "set": {
       if (args.length === 0) add(deny(WHY.printsEnv));
       break;
-    case "ps":
+    }
+    case "ps": {
       if (
         args.some(
           (a, j) =>
@@ -2618,10 +2747,12 @@ function rules(inv, ctx, depth, run) {
       )
         add(deny(WHY.processEnv));
       break;
-    case "launchctl":
+    }
+    case "launchctl": {
       if (words[0] === "procinfo") add(deny(WHY.processEnv));
       if (words[0] === "getenv") add(deny(WHY.printsEnv));
       break;
+    }
     case "jq":
     case "gojq":
     case "jaq": {
@@ -2632,12 +2763,14 @@ function rules(inv, ctx, depth, run) {
     case "awk":
     case "gawk":
     case "mawk":
-    case "nawk":
+    case "nawk": {
       if (args.some((a) => /\bENVIRON\b/.test(a))) add(deny(WHY.printsEnv));
       break;
-    case "lefthook":
+    }
+    case "lefthook": {
       if (words[0] === "uninstall") add(deny(WHY.hooksSkip("`lefthook uninstall`")));
       break;
+    }
     case "mise": {
       // `mise set`, `use` and the like write mise.toml, which runs before node (and so before the guard).
       const at = words.findIndex((w) => !["config", "settings"].includes(w));
@@ -2648,27 +2781,31 @@ function rules(inv, ctx, depth, run) {
       }
       break;
     }
-    case "scalar":
+    case "scalar": {
       add(deny(WHY.networkGit));
       break;
-    case "changeset":
+    }
+    case "changeset": {
       if (words[0] === "version") add(deny(WHY.changesetVersion));
       if (words[0] === "publish") add(ask(WHY.publish));
       break;
+    }
     case "npm":
     case "pnpm":
-    case "yarn":
+    case "yarn": {
       if (words.includes("publish")) add(ask(WHY.publish));
       if (words.includes("changeset:version")) add(deny(WHY.changesetVersion));
       if (name === "npm" && ctx.unattended && ["exec", "x"].includes(words[0] ?? ""))
         add(deny(WHY.unattended));
       break;
+    }
     case "drizzle-kit":
-    case "mikro-orm":
+    case "mikro-orm": {
       if (/^(?:push|migrate|migration:up|schema:update)$/.test(words[0] ?? ""))
         add(deny(WHY.schemaPush));
       break;
-    case "man":
+    }
+    case "man": {
       if (
         args.some(
           (a) =>
@@ -2678,11 +2815,14 @@ function rules(inv, ctx, depth, run) {
       )
         add(deny(WHY.man));
       break;
-    case "flarectl":
+    }
+    case "flarectl": {
       if (words[0] === "dns") add(deny(WHY.productionData));
       break;
-    default:
+    }
+    default: {
       if (name.startsWith("git-")) gitRules(inv, [name.slice(4), ...args], ctx, depth, run);
+    }
   }
   if (SHELLS.has(name)) shell(inv, ctx, depth);
 
@@ -2724,12 +2864,14 @@ function rules(inv, ctx, depth, run) {
 function check(words, cmd, ctx, depth, fromStdin = false) {
   if (depth > MAX_DEPTH) throw new Unreadable(`nesting deeper than ${MAX_DEPTH} levels`);
   let argv = words;
-  /** @type {string[]} */
-  let assigns = [];
+  /**
+   * @type {string[]}
+   */
+  const assigns = [];
   for (let round = 0; round < 32 && argv.length > 0; round++) {
     let i = 0;
     while (i < argv.length && !argv[i].quoted && KEYWORDS.has(argv[i].value)) i++;
-    while (i < argv.length && ASSIGN.test(argv[i].value)) assigns = [...assigns, argv[i++].value];
+    while (i < argv.length && ASSIGN.test(argv[i].value)) assigns.push(argv[i++].value);
     argv = argv.slice(i);
     if (argv.length === 0) {
       for (const a of assigns) if (skipsLefthook(a)) ctx.hits.push(deny(WHY.hooksSkip(`\`${a}\``)));
@@ -2740,10 +2882,21 @@ function check(words, cmd, ctx, depth, fromStdin = false) {
       ctx.hits.push(deny(WHY.computed));
       return;
     }
-    /** @type {Invocation} */
-    const inv = { argv, name, args: argv.slice(1).map((w) => w.value), assigns, cmd, fromStdin };
-    const run = (/** @type {Word[]} */ inner, stdin = false) =>
-      check(inner, cmd, ctx, depth + 1, stdin);
+    /**
+     * @type {Invocation}
+     */
+    const inv = {
+      argv,
+      name,
+      args: argv.slice(1).map((w) => w.value),
+      assigns: [...assigns],
+      cmd,
+      fromStdin,
+    };
+    /**
+     * @param {Word[]} inner
+     */
+    const run = (inner, stdin = false) => check(inner, cmd, ctx, depth + 1, stdin);
     rules(inv, ctx, depth, run);
     const wrapper = Object.hasOwn(WRAPPERS, name) ? WRAPPERS[name] : undefined;
     const next = wrapper?.(inv, ctx, depth, run);
@@ -2794,7 +2947,9 @@ export function decideCommand(command, { cwd, home = homedir(), unattended = fal
   if (typeof command !== "string")
     return deny("the call carries no command text, so the guard cannot check it.");
   REALPATHS.clear();
-  /** @type {Context} */
+  /**
+   * @type {Context}
+   */
   const ctx = {
     cwd,
     home,
@@ -2831,15 +2986,13 @@ export function decideCommand(command, { cwd, home = homedir(), unattended = fal
 export function decide(payload, { unattended = false, home = homedir() } = {}) {
   if (payload === null || typeof payload !== "object")
     return deny("the hook input is not a JSON object, so the call is refused.");
-  const {
-    tool_name: tool,
-    tool_input: input,
-    cwd: at,
-  } = /** @type {Record<string, any>} */ (payload);
+  const { tool_name: tool, tool_input: input, cwd: at } = payload;
   if (typeof tool !== "string" || input === null || typeof input !== "object")
     return deny("the hook input names no tool or no tool input, so the call is refused.");
   const cwd = typeof at === "string" && at !== "" ? at : process.cwd();
-  /** @type {Decision} */
+  /**
+   * @type {Decision}
+   */
   let d;
   try {
     if (tool === "Bash") d = decideCommand(input.command, { cwd, home, unattended });
@@ -2848,9 +3001,7 @@ export function decide(payload, { unattended = false, home = homedir() } = {}) {
       d = decideWrite(input.file_path ?? input.notebook_path, { cwd, home, input });
     else d = ALLOW;
   } catch (error) {
-    d = deny(
-      `the guard failed (${/** @type {Error} */ (error)?.message}), so the call is refused.`,
-    );
+    d = deny(`the guard failed (${error?.message}), so the call is refused.`);
   }
   if (unattended && d.decision === "ask")
     return {
@@ -2877,14 +3028,16 @@ function isMain() {
 
 if (isMain()) {
   try {
-    /** @type {unknown} */
+    /**
+     * @type {unknown}
+     */
     let payload;
     try {
       payload = JSON.parse(readFileSync(0, "utf8"));
     } catch {
       payload = undefined;
     }
-    const event = /** @type {any} */ (payload)?.hook_event_name;
+    const event = payload?.hook_event_name;
     // A NODE_OPTIONS preload in the session's environment runs before this line: the guard cannot see it, and
     // refusing every call for it would lock out honest setups (a debug terminal, `--import tsx`), so it is not read.
     const d = decide(payload, { unattended: process.argv.includes("--unattended") });
@@ -2892,7 +3045,7 @@ if (isMain()) {
   } catch (error) {
     // Exit 2 blocks the call in Claude Code and shows this text to the agent.
     process.stderr.write(
-      `Agent guard: the guard failed (${/** @type {Error} */ (error)?.message}), so the call is refused.\n`,
+      `Agent guard: the guard failed (${error?.message}), so the call is refused.\n`,
     );
     process.exit(2);
   }

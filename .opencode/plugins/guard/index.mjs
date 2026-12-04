@@ -28,6 +28,15 @@ const TOOLS = {
 };
 
 /**
+ * The plugin's deny, with the reason the guard gave none.
+ * @param {string} why
+ */
+const denied = (why) => ({
+  decision: "deny",
+  reason: `Agent guard: ${why}, so the call is denied.`,
+});
+
+/**
  * Runs the guard on one payload in a child process, killed at `timeoutMs`.
  * @param {unknown} payload
  * @param {{ guard?: string, timeoutMs?: number }} [options]
@@ -39,10 +48,6 @@ export function runGuard(payload, { guard = fileURLToPath(GUARD), timeoutMs = TI
     encoding: "utf8",
     timeout: timeoutMs,
     killSignal: "SIGKILL",
-  });
-  const denied = (/** @type {string} */ why) => ({
-    decision: "deny",
-    reason: `Agent guard: ${why}, so the call is denied.`,
   });
   if (r.error?.code === "ETIMEDOUT" || r.signal)
     return denied(`the guard gave no answer within ${timeoutMs} ms`);
@@ -76,7 +81,7 @@ export async function loadDecide() {
  * @returns {string | undefined}
  */
 export function refusal(decide, action, resource, cwd) {
-  const tool = TOOLS[/** @type {keyof typeof TOOLS} */ (action)];
+  const tool = TOOLS[action];
   if (!tool) return undefined;
   try {
     const d = decide(
@@ -85,18 +90,20 @@ export function refusal(decide, action, resource, cwd) {
     );
     return d.decision === "allow" ? undefined : d.reason || "Agent guard: refused.";
   } catch (error) {
-    return `Agent guard: the guard failed (${/** @type {Error} */ (error)?.message}), so the call is denied.`;
+    return `Agent guard: the guard failed (${error?.message}), so the call is denied.`;
   }
 }
 
 export default {
   id: "stackra.guard",
-  /** @param {any} ctx */
+  /**
+   * @param {any} ctx
+   */
   async setup(ctx) {
     const root = ctx.location.directory;
     const decide = await loadDecide();
     // Before a prompt or an auto-approve can let a call through.
-    await ctx.permission.hook("evaluate", (/** @type {any} */ e) => {
+    await ctx.permission.hook("evaluate", (e) => {
       for (const resource of e.resources) {
         const reason = refusal(decide, e.action, resource, root);
         if (reason) {
@@ -107,7 +114,7 @@ export default {
       }
     });
     // Again with the command's real working folder.
-    await ctx.shell.hook("create.before", (/** @type {any} */ e) => {
+    await ctx.shell.hook("create.before", (e) => {
       const reason = refusal(decide, "shell", e.command, e.cwd || root);
       // Single quotes: the reason quotes the refused command, which must not run inside it.
       if (reason) e.command = `printf '%s\\n' '${reason.replaceAll("'", "'\\''")}' >&2; exit 126`;

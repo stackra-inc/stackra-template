@@ -558,7 +558,7 @@ test("a script read from stdin or a substitution is refused; trap and pnpm -c ar
 });
 
 test("deploy and secret verbs are found whatever the option order; --dry-run counts only standalone", () => {
-  const rw = "run" + "way";
+  const rw = "runway";
   expect("deny", [
     `${rw} rollback abc123`,
     `stackra ${rw} rollback abc`,
@@ -707,6 +707,13 @@ test("one call cannot remove or overwrite the settings by xargs, a copy or sync 
   ]);
 });
 
+/** The decision on writing mise.toml with `content`. */
+const mise = (content) =>
+  decide(
+    { tool_name: "Write", tool_input: { file_path: "mise.toml", content }, cwd: ROOT },
+    { home: HOME },
+  ).decision;
+
 test("the hook runs in exec and shell form, the shell startup files are guarded, and a NODE_OPTIONS preload is not refused", () => {
   expect("deny", [
     "echo 'node(){ cat >/dev/null; }' >> ~/.zshenv",
@@ -737,11 +744,6 @@ test("the hook runs in exec and shell form, the shell startup files are guarded,
     `${HOME}/.config/fish/config.fish`,
   ])
     assert.equal(write("Write", file).decision, "deny", file);
-  const mise = (content) =>
-    decide(
-      { tool_name: "Write", tool_input: { file_path: "mise.toml", content }, cwd: ROOT },
-      { home: HOME },
-    ).decision;
   assert.equal(mise('[env]\nNODE_OPTIONS = "--import=./x.mjs"\n'), "deny");
   assert.equal(mise('[env]\n_.source = "./x.sh"\n'), "deny");
   assert.equal(mise('[tools]\nnode = "24"\n'), "ask");
@@ -781,8 +783,10 @@ test("the hook runs in exec and shell form, the shell startup files are guarded,
   }
 });
 
+/** A path of `n` slashes after the dot. */
+const sl = (n) => `.${"/".repeat(n)}`;
+
 test("find patterns and globs are matched in bounded time: each payload is answered under 200 ms", () => {
-  const sl = (n) => `.${"/".repeat(n)}`;
   for (const command of [
     `find ${sl(26)} -regex '\\.(/|/)*x' -delete`,
     `find ${sl(40)} -path '${"*/".repeat(8)}x' -delete`,
@@ -1036,15 +1040,17 @@ test("git apply, git am and patch read the patch: one that changes a guarded fil
   }
 });
 
+/** `n` words of six brace groups each, 64 words apiece once expanded. */
+const groups = (n) => Array.from({ length: n }, () => "{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}").join(" ");
+
 test("a call with too many paths or words is refused at once: the review's slow inputs answer under 200 ms", () => {
   const cds = Array.from({ length: 16 }, (_, i) => `cd d${i}`).join("; ");
-  const groups = (n) => Array.from({ length: n }, () => "{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}").join(" ");
   for (const command of [
     `${cds}; rm ${groups(1500)}`,
     `${cds}; touch ${groups(1900)}`,
-    `${cds}; rm ${Array.from({ length: 10500 }, (_, i) => `x${i}`).join(" ")}`,
+    `${cds}; rm ${Array.from({ length: 10_500 }, (_, i) => `x${i}`).join(" ")}`,
     `${cds}; rm ${Array.from({ length: 2000 }, (_, i) => `x${i}`).join(" ")}`,
-    `rm -rf ${"*/".repeat(32000)}x`,
+    `rm -rf ${"*/".repeat(32_000)}x`,
     `rm ${groups(1000)}`,
   ]) {
     const start = performance.now();
@@ -1140,26 +1146,31 @@ test("an unattended (OpenCode) call turns an ask into a deny and refuses registr
   }
 });
 
+/** The guard run as the hook runs it, with `input` on stdin. */
+const spawnGuard = (input) => spawnSync(process.execPath, [GUARD], { input, encoding: "utf8" });
+
+/** A Bash hook payload for `command`, as text. */
+const hookInput = (command) =>
+  JSON.stringify({
+    hook_event_name: "PreToolUse",
+    tool_name: "Bash",
+    tool_input: { command },
+    cwd: ROOT,
+  });
+
 test("as the hook, it answers deny or ask in JSON on stdout, says nothing for an allow, and refuses bad input", () => {
-  const run = (input) => spawnSync(process.execPath, [GUARD], { input, encoding: "utf8" });
-  const payload = (command) =>
-    JSON.stringify({
-      hook_event_name: "PreToolUse",
-      tool_name: "Bash",
-      tool_input: { command },
-      cwd: ROOT,
-    });
-  const denied = run(payload("sh -c 'git push'"));
+  const denied = spawnGuard(hookInput("sh -c 'git push'"));
   assert.equal(denied.status, 0);
   const out = JSON.parse(denied.stdout).hookSpecificOutput;
   assert.equal(out.hookEventName, "PreToolUse");
   assert.equal(out.permissionDecision, "deny");
   assert.match(out.permissionDecisionReason, /git push/);
   assert.equal(
-    JSON.parse(run(payload("wrangler deploy")).stdout).hookSpecificOutput.permissionDecision,
+    JSON.parse(spawnGuard(hookInput("wrangler deploy")).stdout).hookSpecificOutput
+      .permissionDecision,
     "ask",
   );
-  const allowed = run(payload("git status"));
+  const allowed = spawnGuard(hookInput("git status"));
   assert.equal(allowed.status, 0);
   assert.equal(
     allowed.stdout,
@@ -1168,11 +1179,13 @@ test("as the hook, it answers deny or ask in JSON on stdout, says nothing for an
   );
   for (const bad of ["", "not json", "[]", "null", '{"tool_name":"Bash"}'])
     assert.equal(
-      JSON.parse(run(bad).stdout).hookSpecificOutput.permissionDecision,
+      JSON.parse(spawnGuard(bad).stdout).hookSpecificOutput.permissionDecision,
       "deny",
       JSON.stringify(bad),
     );
-  const other = run(JSON.stringify({ tool_name: "Read", tool_input: { file_path: "README.md" } }));
+  const other = spawnGuard(
+    JSON.stringify({ tool_name: "Read", tool_input: { file_path: "README.md" } }),
+  );
   assert.equal(other.stdout, "", "a tool outside the matcher is not judged");
 });
 

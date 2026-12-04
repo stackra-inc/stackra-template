@@ -1471,14 +1471,12 @@ const ENGINE_NAME_ALLOWED = [
     "`encore.dev`",
     "required: the service dependency `stackra validate` holds to the root pin",
   ],
-  ["AGENTS.md", "`stackra.encore`", "required: the root package.json key the pinned CLI reads"],
   ["cspell.config.yaml", "- encore", "required: the spelling word the lines allowed here use"],
   [
     "mise.toml",
     '"aqua:encoredev/encore"',
     "required: the pinned CLI needs the engine's CLI under this name",
   ],
-  ["package.json", '"encore": ', "required: the root `stackra.encore` pin the pinned CLI reads"],
   ...["encore.gen.go", "encore.gen.cue", "/.encore", "/encore.gen"].map((literal) => [
     "services/example/.gitignore",
     literal,

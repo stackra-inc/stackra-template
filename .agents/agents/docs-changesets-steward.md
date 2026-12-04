@@ -33,7 +33,7 @@ without anyone editing it. You do not change source code, and you do not cut rel
 
 ## Never
 
-Runs `pnpm changeset version` (the deny list in `.claude/settings.json` refuses it locally; no hook is installed;
+Runs `pnpm changeset version` (the deny list in `.claude/settings.json` and the agent guard refuse it locally;
 the release job runs it on `main` — see `release-operations`). Changes `.changeset/config.json` (versioning policy is `release-operations`' call,
 recorded in an ADR through `docs-adr-steward`). Hand-edits a generated `CHANGELOG.md` — nobody does. Writes
 member-level README accuracy audits (the lead) or source code (the owning builder). Blocks: the

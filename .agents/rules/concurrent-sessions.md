@@ -82,7 +82,7 @@ If two agents conflict:
 
 ## Enforcement
 
-- No hook is installed: the deny and ask lists in `.claude/settings.json` are the only guard, and they do not read `.agents/locks/`; lock files are a convention, not a check
+- Neither the agent guard (`.agents/hooks/guard.mjs`, the one hook installed) nor the deny and ask lists in `.claude/settings.json` read `.agents/locks/`; lock files are a convention, not a check
 - Nothing records or enforces agent boundaries, and nothing re-states the repo invariants or the branch at session start
 - `pnpm verify` after a merge is the only coordination check
 

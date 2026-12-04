@@ -43,7 +43,7 @@ service behind <http://localhost:4000>, with the Encore dev dashboard at <http:/
 | -------------------------- | ----------------------------------------------------------------------- |
 | `apps/console`             | the web console: the panel shell that renders what the services declare |
 | `services/example`         | the example service; its `notes` module is the pattern to copy          |
-| `runway.yaml`              | the product key, the environments and where each one runs               |
+| `runway.yaml`              | the app's name, product key and dev ports; no deploy settings yet       |
 | `pnpm-workspace.yaml`      | the members and the catalogs: every version is pinned there             |
 | `mise.toml`                | the toolchain: node, pnpm and the tools the hooks and the gate run      |
 | `AGENTS.md`                | what a coding agent reads first: this app's facts, commands and rules   |
@@ -65,10 +65,11 @@ service behind <http://localhost:4000>, with the Encore dev dashboard at <http:/
 
 ## Deploy
 
-`runway.yaml` says where each environment runs. Set your own accounts there, then deploy with
-`pnpm exec stackra deploy` (its `--help` lists the options); the
-[Stackra docs](https://docs.stackra.figentra.com) cover each target. Add a deploy workflow under
-`.github/workflows` once you have chosen one; the Quality Gate needs no secret.
+`runway.yaml` has no deploy settings yet, so this app runs on this machine only. A later Stackra
+version brings the deploy defaults; `runway.yaml` then names only what is this app's own (its
+region, domain and accounts). The [Stackra docs](https://docs.stackra.figentra.com) cover each
+target. Add a deploy workflow under `.github/workflows` once you have chosen one; the Quality Gate
+needs no secret.
 
 ## Licence
 

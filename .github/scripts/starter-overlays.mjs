@@ -150,6 +150,9 @@ const FURNITURE = [
   ".github/scripts/__tests__/pack-starter.test.mjs",
   ".github/scripts/__tests__/stackra-catalog.test.mjs",
   ".github/scripts/__tests__/starter-overlays.test.mjs",
+  // Figentra's house rule that every commentable file opens with the four-field header; its allow-list names
+  // Figentra's own files, so a minimal app, whose files are its own, does not get it.
+  ".github/scripts/__tests__/file-headers.test.mjs",
   // The Stackra brand notice, the template's own guide, and the check that holds the template's examples equal to
   // what `stackra new` writes.
   "NOTICE",

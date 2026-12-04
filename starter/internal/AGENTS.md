@@ -848,8 +848,9 @@ Every change is a branch and a pull request; nothing lands on `main` directly.
 
 - Work in a worktree under `.claude/worktrees/<name>/`, made with
   `git worktree add .claude/worktrees/<name> -b <branch> origin/main`; never next to the repository.
-- Open a pull request from the branch. It lands when the Quality Gate is green on its head and its review is in;
-  never `--admin`.
+- An agent prepares the branch and writes the pull request description, then hands the owner the commands. It does
+  not push, open or merge: `git push` and `gh` are denied to agents. The owner pushes, opens and merges from their
+  own login. The pull request lands when the Quality Gate is green on its head and its review is in; never `--admin`.
 - After the merge, remove the worktree with `git worktree remove <path>` (never `--force`) and delete the branch.
 
 ## Rules

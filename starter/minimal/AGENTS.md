@@ -67,7 +67,8 @@ wiring, the HTTP and MCP endpoints, the typed clients and the tool configs.
 - A test sits in `__tests__/` beside its subject. A tenant-owned table ships its isolation test in
   the integration tier.
 - Secrets are named, never written: no value in a file, a commit, a log or a message.
-- Branch from `main`, one change per branch, and open a pull request; the Quality Gate must pass
-  before it merges.
+- Branch from `main`, one change per branch. An agent prepares the branch and the pull request
+  description and hands the owner the commands; `git push` and `gh` are denied to agents. The owner
+  pushes, opens and merges from their own login, and the Quality Gate must pass before it merges.
 - Commits are Conventional Commits (`.commitlintrc.yaml`). Never `--no-verify`, never `LEFTHOOK=0`.
 - Before editing a member, read its README and its `AGENTS.md`, then its tests.

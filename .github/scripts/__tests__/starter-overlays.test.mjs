@@ -10,7 +10,8 @@
  *          driver choices in every environment, and its derived overlays match their root files; the docs app is gone, the `full` profile
  *          writes no `apps/` folder (and every other tracked path a profile may write) and no minimal file names
  *          the docs app; the opt-in
- *          `internal` profile keeps that setup but no licence, brand images, changesets or package release
+ *          `internal` profile keeps that setup but no licence, template brand images (only the Stackra mark and its
+ *          notice, for the README's Built with Stackra block, owner 2026-12-04), changesets or package release
  *          (INTERNAL_LEFT_OUT), every root and tooling path is a deliberate choice, each
  *          transform removes what it names even from a reshaped file or refuses it, every profile's spelling
  *          words hold the created app's name and key once renamed, each profile's spelling list is what the script
@@ -1400,10 +1401,7 @@ test("every relative image, source and link of each created app's README is a fi
 });
 
 test("a created app's README opens with its own title, then a small Built with Stackra block", () => {
-  for (const [name, files] of [
-    ["minimal", minimal],
-    ["full", full],
-  ]) {
+  for (const [name, files] of PROFILES) {
     const page = read(files.get("README.md"));
     const [title, start, end] = ["# acme-platform\n", STRIP_START, STRIP_END].map((piece) =>
       page.indexOf(piece),
@@ -1456,11 +1454,12 @@ test("a profile that shows the Stackra mark ships the mark and its notice, and n
     assert.ok(!minimal.has(path), `minimal never writes ${path}`);
 });
 
-test("the internal profile has no licence, brand images, changesets or package release", () => {
+test("the internal profile has no licence, template brand images, changesets or package release", () => {
   for (const path of [
     "LICENSE",
     "NOTICE",
-    ".github/assets/NOTICE",
+    ".github/assets/social-preview.png",
+    ".github/assets/brand/readme-banner-light.png",
     ".changeset/config.json",
     ".github/workflows/release.yml",
     ".github/scripts/publish-service-contracts.sh",
@@ -1470,8 +1469,15 @@ test("the internal profile has no licence, brand images, changesets or package r
     assert.ok(!internal.has(path), `internal never writes ${path}`);
   }
   assert.deepEqual(
-    [...internal.keys()].filter((path) => /^(\.changeset|\.github\/assets|docs)\//.test(path)),
+    [...internal.keys()].filter((path) => /^(\.changeset|docs)\//.test(path)),
     [],
+  );
+  // The owner amended STA-2877 on 2026-12-04: of `.github/assets/`, an internal app ships exactly the unmodified
+  // Stackra mark and its notice (BRAND_MARKS), which its README's Built with Stackra block shows; never the MIT
+  // LICENSE or the root NOTICE.
+  assert.deepEqual(
+    [...internal.keys()].filter((path) => path.startsWith(".github/assets/")).toSorted(),
+    BRAND_MARKS.toSorted(),
   );
   const pkg = JSON.parse(read(internal.get("package.json")));
   assert.equal(pkg.license, "UNLICENSED");
@@ -1487,7 +1493,8 @@ test("the internal profile has no licence, brand images, changesets or package r
   );
   // The pages it writes name none of what it left out. The agent setup (`.agents/`), the guard lists that refuse
   // release commands (.claude/settings.json, opencode.jsonc), the code owners, the spelling words and the members'
-  // changelogs keep the root's text on purpose.
+  // changelogs keep the root's text on purpose. The marks' own notice, `.github/assets/NOTICE`, ships and may be
+  // named; the root NOTICE may not.
   const pages = [
     "README.md",
     "AGENTS.md",
@@ -1505,7 +1512,10 @@ test("the internal profile has no licence, brand images, changesets or package r
       "MIT license",
       "release.yml",
     ])
-      assert.ok(!read(internal.get(path)).includes(piece), `internal ${path} names ${piece}`);
+      assert.ok(
+        !read(internal.get(path)).replaceAll(".github/assets/NOTICE", "").includes(piece),
+        `internal ${path} names ${piece}`,
+      );
 });
 
 /** The job ids of a workflow, in order. */

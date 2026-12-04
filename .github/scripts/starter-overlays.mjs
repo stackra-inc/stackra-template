@@ -26,12 +26,13 @@
  *          the root README's sections one by one under its own head),
  *          the workflows' README.md and ci.yml (no smoke test, catalog bump or drift check), the oxfmt config, in
  *          `full` release.yml (no job that publishes this template) and the launch files (its two surfaces). An
- *          internal app also has no brand images, NOTICE, licence, changesets or package release
- *          (INTERNAL_LEFT_OUT), so its package.json is `UNLICENSED` and its CONTRIBUTING.md, pull request
- *          template and .gitattributes drop what names them. Every profile's spelling list (cspell.config.yaml)
- *          is written from the root one by `spellingOverlays`, after the other overlays: the app's own header,
- *          the root settings, the Stackra vocabulary and the app's name whole, and of the other words only those
- *          the profile's own checked files use.
+ *          internal app also has no template brand images, root NOTICE, licence, changesets or package release
+ *          (INTERNAL_LEFT_OUT; it does ship the Stackra mark and its notice, BRAND_MARKS, for its README), so its
+ *          package.json is `UNLICENSED` and its CONTRIBUTING.md, pull request template and .gitattributes drop what
+ *          names them. Every profile's spelling list (cspell.config.yaml) is written from the root one by
+ *          `spellingOverlays`, after the other overlays: the app's own header, the root settings, the Stackra
+ *          vocabulary and the app's name whole, and of the other words only those the profile's own checked files
+ *          use.
  * Boundary: reads the root files and writes `starter/<profile>/<path>` (or, with `--check`, writes nothing and exits
  *           1 listing each overlay that differs from what it derives). A JSON or JSONC source carries
  *           OVERLAY_SUFFIX, so core's `json-configs` check, which allows those names only at fixed paths, has nothing
@@ -120,21 +121,6 @@ const TEMPLATE_TOOLING = [
 ];
 
 /**
- * What `internal` leaves out besides TEMPLATE_TOOLING (owner's ruling, STA-2877): the Stackra brand images and the
- * NOTICE that excludes them from the licence, the licence itself (an internal app is `UNLICENSED`), and the package
- * release (the release workflow, the script its contracts job runs; `.changeset/` is not in its `include`). It keeps
- * the policies, the GitHub templates, the ruleset and the code owners. The test holds its `exclude` equal to
- * TEMPLATE_TOOLING followed by this list.
- */
-const INTERNAL_LEFT_OUT = [
-  ".github/assets/**",
-  "NOTICE",
-  "LICENSE",
-  ".github/workflows/release.yml",
-  ".github/scripts/publish-service-contracts.sh",
-];
-
-/**
  * The Stackra marks a created app's README shows in its "Built with Stackra" block, and the notice that comes with
  * them: the brand kit's horizontal logo (light and dark, outlined, byte for byte as the kit has it) and
  * .github/assets/NOTICE, whose wording allows showing them unmodified to say a project is built with Stackra. They
@@ -159,6 +145,23 @@ const TEMPLATE_BRAND_IMAGES = [
 ];
 
 /**
+ * What `internal` leaves out besides TEMPLATE_TOOLING (owner's ruling, STA-2877): the template's own brand images
+ * (TEMPLATE_BRAND_IMAGES), the root NOTICE that excludes the brand images from the MIT licence, the licence itself
+ * (an internal app is `UNLICENSED`), and the package release (the release workflow, the script its contracts job
+ * runs; `.changeset/` is not in its `include`). It keeps the policies, the GitHub templates, the ruleset and the
+ * code owners. The owner amended the ruling on 2026-12-04: an internal app ships the unmodified Stackra mark and
+ * .github/assets/NOTICE (BRAND_MARKS), for its README's Built with Stackra block, and nothing else of
+ * `.github/assets/`. The test holds its `exclude` equal to TEMPLATE_TOOLING followed by this list.
+ */
+const INTERNAL_LEFT_OUT = [
+  ...TEMPLATE_BRAND_IMAGES,
+  "NOTICE",
+  "LICENSE",
+  ".github/workflows/release.yml",
+  ".github/scripts/publish-service-contracts.sh",
+];
+
+/**
  * Figentra's furniture: the paths a minimal app never gets. Only `internal` and `full` write them. `.claude/settings.json`
  * is not here: the minimal profile writes its clean overlay instead.
  */
@@ -166,7 +169,7 @@ const FURNITURE = [
   "opencode.jsonc",
   ".github/CODEOWNERS",
   ".github/actions/**",
-  // The template's own brand images; a minimal app gets only BRAND_MARKS of `.github/assets/`.
+  // The template's own brand images; a minimal or internal app gets only BRAND_MARKS of `.github/assets/`.
   ...TEMPLATE_BRAND_IMAGES,
   // The catalog bump opens its pull request as Figentra's bot, with Figentra's registry token.
   ".github/workflows/catalog-latest.yml",
@@ -1438,16 +1441,14 @@ const MINIMAL_README = `${OVERLAY_DIR}/README.md`;
 /**
  * README.md for an internal app: the minimal app's front page, plus what Figentra's setup adds (the MCP servers,
  * the deploy workflow, the agent setup). It starts from the minimal app's page, not the root one, because an
- * internal app has the minimal app's members and, like it, no licence, brand images or template guide
- * (INTERNAL_LEFT_OUT): its licence section stays the minimal app's `UNLICENSED` one, and the Built with Stackra
- * block goes, since the marks it shows are under `.github/assets/`, which an internal app leaves out.
+ * internal app has the minimal app's members and, like it, no licence, template brand images or template guide
+ * (INTERNAL_LEFT_OUT): its licence section stays the minimal app's `UNLICENSED` one, and it keeps the minimal app's
+ * Built with Stackra block unchanged, since it ships the same marks and notice (BRAND_MARKS).
  * @param source - the minimal app's README.md (starter/minimal/README.md).
  * @returns the internal app's README.md.
  */
 function internalReadme(source) {
   const text = edit(MINIMAL_README, source, [
-    // The marks it shows are under `.github/assets/`, which an internal app leaves out (INTERNAL_LEFT_OUT).
-    [BUILT_WITH_STACKRA, ""],
     [
       "Governing contract: Stackra ADR 0515 (the starter's minimal profile)",
       "Governing contract: Stackra ADR 0515 (the starter's internal profile)",
@@ -1493,10 +1494,12 @@ function internalReadme(source) {
         "the console). The workflow's header names the secrets it reads.",
     ],
   ]);
+  // "](NOTICE)" is a link to the root NOTICE, which an internal app does not have; the block's
+  // `.github/assets/NOTICE` is the marks' own notice, which it ships.
   return refuse(MINIMAL_README, text, [
     "release.yml",
     "Changesets",
-    "NOTICE",
+    "](NOTICE)",
     "MIT licence",
     "MIT license",
   ]);

@@ -1476,8 +1476,10 @@ function internalAgents(source) {
     // No `.changeset/` and no package release (INTERNAL_LEFT_OUT).
     ["(`.claude/launch.json`, `.changeset/config.json`)", "(`.claude/launch.json`)"],
     [
-      "deploy and publish without asking: dispatch a deploy workflow, merge the changesets version PR, push its " +
-        "release tags, roll back.",
+      // The owner, not an agent, merges the version PR and pushes the release tags (agents are denied `git push`
+      // and `gh`); an internal app has no changesets, so the whole sentence about them goes with the release.
+      "deploy and publish without asking: dispatch a deploy workflow, roll back. The owner merges the changesets " +
+        "version PR and pushes its release tags, from their own login.",
       "deploy without asking: dispatch a deploy workflow, roll back.",
     ],
     ["; a package publish waits on the one approval of the `release` environment.", "."],

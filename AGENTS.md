@@ -867,7 +867,8 @@ package's `themes/<key>/web.css` (web) and `themes/<key>/native.css` (mobile) wi
   `fk_`, `ck_`.
 - Deploys (owner decision 2026-10-28): agents develop and deploy end to end, through CI and runway,
   never from the Mac. dev, preview and staging deploy and publish without asking: dispatch a deploy
-  workflow, merge the changesets version PR, push its release tags, roll back. Production waits on
+  workflow, roll back. The owner merges the changesets version PR and pushes its release tags, from their
+  own login. Production waits on
   one owner approval in the `production` GitHub Environment (`runway promote <sha>`); a package
   publish waits on the one approval of the `release` environment. Secret values, the production
   environments and their reviewers, and repository deletion stay with the owner.
@@ -892,8 +893,9 @@ Every change is a branch and a pull request; nothing lands on `main` directly.
 
 - Work in a worktree under `.claude/worktrees/<name>/`, made with
   `git worktree add .claude/worktrees/<name> -b <branch> origin/main`; never next to the repository.
-- Open a pull request from the branch. It lands when the Quality Gate is green on its head and its review is in;
-  never `--admin`.
+- An agent prepares the branch and writes the pull request description, then hands the owner the commands. It does
+  not push, open or merge: `git push` and `gh` are denied to agents. The owner pushes, opens and merges from their
+  own login. The pull request lands when the Quality Gate is green on its head and its review is in; never `--admin`.
 - After the merge, remove the worktree with `git worktree remove <path>` (never `--force`) and delete the branch.
 
 ## Rules

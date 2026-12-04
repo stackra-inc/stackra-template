@@ -103,5 +103,5 @@ android/
 .claude/settings.local.json
 # Rendered from .mcp.yaml by `stackra mcp sync` (run by `prepare`).
 .mcp.json
-# The release SBOM, written by `pnpm sbom` in CI and uploaded from there.
+# The release SBOM, written by `npm run sbom` in CI and uploaded from there.
 sbom.cdx.json

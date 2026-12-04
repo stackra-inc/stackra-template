@@ -22,7 +22,7 @@ web and mobile surfaces Runway builds from the root `runway.yaml`.
 
 <p>
   <a href="https://docs.stackra.figentra.com"><img alt="Built with Stackra" src="https://img.shields.io/badge/built%20with-Stackra-1A2026" /></a>
-  <a href="pnpm-workspace.yaml"><img alt="Stackra CLI 0.33.0" src="https://img.shields.io/badge/Stackra%20CLI-0.33.0-647282" /></a>
+  <a href="pnpm-workspace.yaml"><img alt="Stackra CLI 0.34.0" src="https://img.shields.io/badge/Stackra%20CLI-0.34.0-647282" /></a>
   <a href="mise.toml"><img alt="Node 24" src="https://img.shields.io/badge/Node-24-647282" /></a>
   <a href="mise.toml"><img alt="pnpm 12" src="https://img.shields.io/badge/pnpm-12-647282" /></a>
   <a href="pnpm-workspace.yaml"><img alt="TypeScript 7" src="https://img.shields.io/badge/TypeScript-7-647282" /></a>

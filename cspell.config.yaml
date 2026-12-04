@@ -14,23 +14,8 @@ language: en-GB,en
 # Files git ignores are never checked (node_modules, build output, local caches).
 useGitignore: true
 ignorePaths:
-  # Rendered by `fflow sync` from its preset, never hand-edited (.flow/lock.json pins them).
-  - ".agents/skills/**"
-  - ".agents/agents/**"
-  - ".agents/rules/**"
-  - .github/workflows/fflow-approve.yml
-  - .github/workflows/fflow-baseline.yml
-  - AGENTS.md
-  - CLAUDE.md
-  - .mcp.yaml
-  - lefthook.yml
-  - opencode.jsonc
-  - .claude/settings.json
-  - ".agents/hooks/**"
+  # Vendored from encoredev/skills and kept as published (.agents/reference/README.md).
   - ".agents/reference/**"
-  - .agents/models.yaml
-  - .agents/routing.yaml
-  - ".opencode/plugins/**"
   - "**/node_modules/**"
   - "**/dist/**"
   - "**/.turbo/**"
@@ -60,12 +45,21 @@ ignoreRegExpList:
   # Full commit SHAs and image digests.
   - "/\\b[0-9a-f]{40}\\b/g"
   - "/sha256:[0-9a-f]{64}/g"
+  # GitHub advisory ids (GHSA-xxxx-xxxx-xxxx), named beside the overrides that fix them.
+  - "/GHSA(-[0-9a-z]{4}){3}/g"
 words:
+  # Saudi Arabia's Personal Data Protection Law; the Postgres catalog's schema-name column
+  - PDPL
+  - nspname
   # the shell keyword, in workflow scripts (as the products have it)
   - elif
-  - fflow
-  - "mintlify's"
+  # the shell case terminator and a jq builtin, in workflow scripts
+  - esac
+  - startswith
   - "zitadel's"
+  # The root package name and the product key: `stackra create` writes the app's own name and key
+  # here, so a hyphenated name (its parts are checked one by one) is a known word in the new app.
+  - acme-platform
   - acme
   - allkeys
   - applinks
@@ -75,18 +69,23 @@ words:
   - axllent
   - betterstack
   - blockmaps
+  - bypassrls
+  - cacache
   - changeset
   - changesets
+  - citext
   - clamav
   - cldr
   - clickhouse
+  - codegen
+  - codemod
   - commitlint
   - commitlintrc
+  - compgen
   - contentful
   - cookieless
   - corepack
   - cosign
-  - croner
   - cyclonedx
   - debezium
   - dedup
@@ -99,6 +98,7 @@ words:
   - docblocks
   - dtos
   - easignore
+  - elasticsuite
   - encore
   - encoredev
   - endonym
@@ -110,6 +110,7 @@ words:
   - fflate
   - figentra
   - frontmatter
+  - getenv
   - ghcr
   - gitleaks
   - gorhom
@@ -129,7 +130,6 @@ words:
   - jsdom
   - keygen
   - keystyle
-  - keytar
   - kiro
   - knip
   - laravel
@@ -151,26 +151,31 @@ words:
   - meilisearch
   - menuitemradio
   - metatags
+  - micromark
   - mikro
   - mikroorm
   - milvus
   - minidumps
+  - minimatch
   - minio
-  - mintlify
   - mise
   - mkcert
   - mmkv
   - mobileprovision
   - modeline
   - monorepo
+  - negotiables
   - nnnn
+  - nobypassrls
   - nodenv
   - noeviction
   - noindex
+  - nologin
   - nonprod
   - npmjs
   - nsis
   - oklch
+  - oneline
   - opencode
   - opensearch
   - otel
@@ -180,7 +185,10 @@ words:
   - oxfmtrc
   - oxlint
   - oxlintrc
+  - paginators
   - pathspecs
+  - pgaudit
+  - pgcrypto
   - pgvector
   - picsum
   - pinnable
@@ -199,26 +207,36 @@ words:
   - prerendered
   - prerendering
   - pressable
+  - procinfo
+  - protobufjs
   - provenanced
   - pulumi
   - pwa
   - qdrant
+  - readyz
   - realtime
   - redpanda
   - redrive
   - redriven
   - refetches
+  - regclass
+  - rehype
+  - relforcerowsecurity
+  - relrowsecurity
   - retryable
   - revalidator
   - riyals
+  - rolname
   - rtl
   - runway
   - sbdchd
   - sbom
+  - sentryclirc
   - sessionless
   - shellcheck
   - shfmt
   - siem
+  - slis
   - slos
   - smol
   - sparkline
@@ -231,6 +249,7 @@ words:
   - svix
   - syft
   - tanstack
+  - tauri
   - tenancy
   - testflight
   - toggleable
@@ -265,4 +284,5 @@ words:
   - worklets
   - worktrees
   - zitadel
+  - zizmor
   - zod

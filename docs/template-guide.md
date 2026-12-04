@@ -18,12 +18,12 @@ behaviour as kind classes (actions, queries, models, events, routes), each exten
 kind in the folder of its kind, and `stackra gen` derives the rest: the identities, the dependency
 wiring, the HTTP and MCP endpoints, typed clients for every consumer, the runtime entries and the
 tool configs for web, PWA, desktop and mobile. This repository is the **lean starter** for a product
-repository, in the programming model v3.1: the root config, the docs site, one example service and
-one example package. It is a starting point, not a sample product. Both examples are written by
-`stackra new` and nothing else, and `pnpm validate` fails when they drift from what `stackra new`
-writes today. The tool presets are the core `@stackra/*-config` packages, from `catalog:stackra`; no
-copy of them lives here. Products ship packages and add apps only when they need one (D16). The
-placeholder product is **Acme** (`product.key: acme` in `runway.yaml`).
+repository, in the programming model v3.1: the root config, one example service and one example
+package. It is a starting point, not a sample product. Both examples are written by `stackra new`
+and nothing else, and `pnpm validate` fails when they drift from what `stackra new` writes today.
+The tool presets are the core `@stackra/*-config` packages, from `catalog:stackra`; no copy of them
+lives here. Products ship packages and add apps only when they need one (ADR 0441). The placeholder
+product is **Acme** (`product.key: acme` in `runway.yaml`).
 
 > [!NOTE] **Pre-release.** The `@stackra/*` packages and the `stackra` CLI are not published yet, so
 > nothing here installs or compiles today. Nothing generated is committed: `.stackra/` is gitignored
@@ -38,7 +38,6 @@ placeholder product is **Acme** (`product.key: acme` in `runway.yaml`).
    ```sh
    mise install                 # node, pnpm, gitleaks, maestro, encore, eas-cli, pinned
    pnpm install                 # dependencies, git hooks (lefthook) and .mcp.json (`stackra mcp sync`)
-   stackra agents setup         # once per machine: Stackra skills, sub-agents and guard hooks for your assistant
    pnpm gen && pnpm dev         # generate .stackra/ and run every member
    pnpm verify                  # the gate CI runs
    ```
@@ -48,13 +47,12 @@ placeholder product is **Acme** (`product.key: acme` in `runway.yaml`).
 
 ## Structure
 
-| Path                               | What it holds                                                                           |
-| ---------------------------------- | --------------------------------------------------------------------------------------- |
-| `services/example`                 | `@figentra/acme-service-example`: the example service, as `stackra new` wrote it        |
-| `packages/application/example`     | `@figentra/acme-example`: the example package, with console, native and landing entries |
-| `apps/docs`                        | Mintlify docs: guides, ADRs and the API reference generated from manifests              |
-| `assets/`                          | brand, mobile, store, landing and lang sources (ADR 0441)                               |
-| `runway.yaml`, `stackra.lock.yaml` | product key, infrastructure and topology; pinned external producer manifests            |
+| Path                               | What it holds                                                                |
+| ---------------------------------- | ---------------------------------------------------------------------------- |
+| `services/example`                 | the example service, as `stackra new` wrote it                               |
+| `packages/application/example`     | the example package, with console, native and landing entries                |
+| `assets/`                          | brand, mobile, store, landing and lang sources (ADR 0441)                    |
+| `runway.yaml`, `stackra.lock.yaml` | product key, infrastructure and topology; pinned external producer manifests |
 
 The full annotated tree is in [Tree](#tree) below.
 
@@ -194,11 +192,11 @@ Strings appear only where an identity is written; every other reference is an im
 (`CreateOrderAction`), a generated constant (`Flags.*`, `Routes.*`, `I18n.*`) or an enum value, and
 an icon is an `IconName` string. The full model, with the group table, the kind table and the
 dictionary, is in [`AGENTS.md`](../AGENTS.md) and
-[`apps/docs/src/docs/guides/programming-model.mdx`](../apps/docs/src/docs/guides/programming-model.mdx).
+[`docs/programming-model.md`](programming-model.md).
 
 ## Surfaces
 
-There are no app members besides `apps/docs`
+The product shape has no app member
 ([ADR 0441](https://docs.stackra.figentra.com/adr/0441-product-repository-layout-assets-tree-and-root-runway-surfaces)
 decisions 2 and 3): the product ships packages, and the root `runway.yaml` names what Runway builds
 around them. `surfaces:` lists each web surface (here `console` on the `os/console@3` shell and
@@ -212,13 +210,15 @@ folder.
 ## Developer experience
 
 - **`stackra` CLI** (pre-release): `gen`, `dev`, `verify`, `validate`, `new <kind> <name>`,
-  `structure`, `doctor`, `db` and `infra`, wrapped by the root `pnpm` scripts. `pnpm verify` is the
-  one gate, locally and in CI.
-- **`stackra agents setup`** installs the Stackra skills, sub-agents and guard hooks for Claude
-  Code, OpenCode or Kiro at user level, so the repository holds only this project's facts in
-  [`AGENTS.md`](../AGENTS.md).
+  `structure`, `doctor` and `db`, wrapped by the root `pnpm` scripts. `pnpm verify` is the one gate,
+  locally and in CI.
+- **Agent setup**: [`AGENTS.md`](../AGENTS.md) is the entry every coding assistant reads, and
+  `.agents/` holds the rules, skills and sub-agents it points to.
 - **Stackra MCP** ([`.mcp.yaml`](../.mcp.yaml)): a local server that answers from this project's
-  generated facts (kinds, manifests, routes, wiring) and a hosted one for framework know-how.
+  generated facts (kinds, manifests, routes, wiring). It is also the one path to the local Encore
+  tools (`encore_*`, with the app id from `runway.yaml`), so `.mcp.yaml` has no separate `encore`
+  server. The other servers in the file are docs and tool servers for the stack (HeroUI, Uniwind,
+  Expo, Cloudflare, AWS, PostHog, Playwright, Context7, Sentry) and a read-only Linear.
 - **Quality tooling**: oxlint and oxfmt, Vitest, knip, cspell (enforced in the hook and the gate),
   lefthook, commitlint, changesets and gitleaks, all pinned through pnpm catalogs and `mise.toml`;
   Renovate (`renovate.json5`) proposes the updates.
@@ -237,9 +237,8 @@ folder.
 .
 ├── AGENTS.md                     agent entry: grammar, group folders, kind table, identities,
 │                                 dictionary and rules
-├── README.md                     the front page, rendered by fflow from .flow/readme.yml
+├── README.md                     the front page
 ├── docs/template-guide.md        this guide
-├── flow.config.json              Figentra Flow settings (the stackra preset)
 ├── package.json                  root scripts over `stackra` and turbo (`validate` adds the example
 │                                 drift check); the core `@stackra/*-config` presets
 ├── pnpm-workspace.yaml           members + the only source of versions (catalogs, `workspace:*`)
@@ -251,8 +250,10 @@ folder.
 │                                 four environments, shared pools, the topology groups of each
 │                                 environment, defaults, targets, edge, secrets, release policy)
 ├── .gitignore                    `.stackra/*` and the generated root shims of tool configs
-├── .github/                      Quality Gate (pre-release: `scripts/preview-gate.mjs`; then `pnpm verify`),
-│                                 the example drift check (`scripts/example-drift.mjs`),
+├── .github/                      Quality Gate (pre-release: `scripts/preview-gate.mjs`; then lint,
+│                                 typecheck, build, gen, validate, Squawk, `test` and `test:int` on
+│                                 Postgres; `CI_TESTS=off` skips the tests), the test-tier check
+│                                 (`scripts/test-tiers.mjs`), the example drift check (`scripts/example-drift.mjs`),
 │                                 release (skips until pnpm-lock.yaml is committed), issue and PR
 │                                 templates, CODEOWNERS, the main ruleset (`rulesets/main.json`),
 │                                 Stackra brand assets (`assets/`, all rights reserved)
@@ -262,15 +263,14 @@ folder.
 ├── .vscode/                      editor: oxfmt and oxlint through Oxc, TypeScript 7 extension
 │                                 (useTsgo), schema mappings, debug configurations, tasks
 ├── .markdownlint.yaml · cspell.config.yaml   Markdown structure checks; spelling (editor, hook, CI)
-├── mise.toml · .node-version     toolchain pins
-├── .mcp.yaml                     every MCP server the project uses (Stackra local + hosted, docs and
-│                                 tool servers); rendered to .mcp.json
+├── mise.toml                     toolchain pins
+├── .mcp.yaml                     every MCP server the project uses (Stackra local, docs and tool
+│                                 servers); rendered to .mcp.json
 ├── .claude/launch.json           dev-server launch configuration for the assistant's preview
 ├── CLAUDE.md · CONTRIBUTING.md · SECURITY.md · LICENSE · NOTICE
 ├── assets/                       brand, mobile, store, landing and lang sources (ADR 0441)
 ├── apps/                         tier:app (apps/README.md)
-│   └── docs/                     @acme/docs: Mintlify; pages in src/docs/ (guides/, adr/), src/assets/,
-│                                 src/config/docs.config.ts; gen writes .stackra/site/
+│   └── console/                  the web console of the minimal and internal starter profiles
 ├── packages/                     tier:lib, packages/<category>/<name> (packages/README.md)
 │   └── application/example/      @figentra/acme-example: `stackra new package example
 │                                 --category application`; package.json, stackra.config.ts
@@ -495,7 +495,7 @@ action, query, event, enum and permission classes by name). Consumed services' l
 into `.stackra/lang/`, so an app never imports a service package. `.stackra/` is fully gitignored;
 the committed contract is `stackra.manifest.json` and `openapi.json` at the member root: consumers
 generate their clients from them, `stackra gen --check` fails when they are stale or when an
-identity changed without `@Renamed`, and `apps/docs` publishes projections of them.
+identity changed without `@Renamed`.
 
 Every generated file opens with the short header
 `generated by stackra gen from <sources> — do not edit` and one `Purpose:` line, not the four-field
@@ -530,30 +530,37 @@ runway's topology decides whether services run as one process, in groups or one 
 
 ## Make it yours
 
-Acme is the example product throughout: every project-specific value names it, and none is a
-placeholder. `acme.example` is a reserved example domain. Replace these with your own before the
-first push (`pnpm create stackra` asks for them and rewrites them for you):
+Acme is the example product throughout: every project-specific value below names it, and none is a
+placeholder. Replace these with your own before the first push; `pnpm create stackra` asks for them
+and rewrites them for you.
 
-| Value                                                  | Where                                                                                                                            | Put                                                                           |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `acme-platform` (root package `name`)                  | `package.json`, `runway.yaml` (`project`, `providers.encore.app`, GitHub), `stackra.lock.yaml`, `.mcp.yaml` (Encore app id)      | your project name and Encore app id                                           |
-| `acme` product key                                     | `runway.yaml` (`product.key`); the examples' names follow it (`@figentra/acme-*`), so regenerate or delete them after the change | your product key                                                              |
-| `@acme/docs`                                           | `apps/docs/package.json`, the root `docs` script's `--filter`, `.claude/launch.json`                                             | your npm scope                                                                |
-| `acme` organisation                                    | `runway.yaml` (GitHub, Sentry), `.github/ISSUE_TEMPLATE/config.yml` (security advisory URL)                                      | your GitHub and Sentry organisations                                          |
-| `@acme/platform-team`                                  | `.github/CODEOWNERS`, `runway.yaml` (production reviewers), `CONTRIBUTING.md` (conduct reports)                                  | your GitHub team                                                              |
-| `acme.example`, `*.acme.example`                       | `runway.yaml`, app `runway.yaml`, config defaults                                                                                | your domains                                                                  |
-| `figentra/stackra-template` (CI badge, repository URL) | `.flow/readme.yml` (`repo`, then `fflow readme`)                                                                                 | your repository                                                               |
-| copyright holder                                       | `LICENSE` and the copy in each package (`stackra new` copies it)                                                                 | yours                                                                         |
-| Stackra brand assets (all rights reserved)             | `.github/assets/` (see its `NOTICE`), the README banner (`banner` in `.flow/readme.yml`), the brand line in `NOTICE`             | remove them, or keep them unmodified to say the project is built with Stackra |
-| social preview image                                   | `.github/assets/social-preview.png`, uploaded by hand under **Settings → General → Social preview**                              | your own image; GitHub has no file setting for it                             |
-| `refs-issue-key` rule (off)                            | `.commitlintrc.yaml`                                                                                                             | your tracker's prefix under `rules`, to require an issue-key footer           |
-| `GITHUB_TOKEN` in the release job                      | `.github/workflows/release.yml`                                                                                                  | a GitHub App token if the version PR must run the gate                        |
+The example domain, a reserved one: `acme.example`.
+
+| Value                                                     | Where                                                                                                               | Put                                                                           |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| the root package `name`                                   | `package.json`, `runway.yaml` (`project`, `providers.encore.app`, GitHub), `stackra.lock.yaml`                      | your project name and Encore app id                                           |
+| the product key                                           | `runway.yaml` (`product.key`); the examples' package names follow it, so regenerate or delete them after the change | your product key                                                              |
+| the organisation                                          | `runway.yaml` (GitHub, Sentry), `.github/ISSUE_TEMPLATE/config.yml` (security advisory URL)                         | your GitHub and Sentry organisations                                          |
+| the platform team handle                                  | `.github/CODEOWNERS`, `runway.yaml` (production reviewers), `CONTRIBUTING.md` (conduct reports)                     | your GitHub team                                                              |
+| the example domains                                       | `runway.yaml`, app `runway.yaml`, config defaults                                                                   | your domains                                                                  |
+| `stackra-inc/stackra-template` (CI badge, repository URL) | `README.md` (the badges under the title)                                                                            | your repository                                                               |
+| copyright holder                                          | `LICENSE` and the copy in each package (`stackra new` copies it)                                                    | yours                                                                         |
+| Stackra brand assets (all rights reserved)                | `.github/assets/` (see its `NOTICE`), the README banner, the brand line in `NOTICE`                                 | remove them, or keep them unmodified to say the project is built with Stackra |
+| social preview image                                      | `.github/assets/social-preview.png`, uploaded by hand under **Settings → General → Social preview**                 | your own image; GitHub has no file setting for it                             |
+| `refs-issue-key` rule (off)                               | `.commitlintrc.yaml`                                                                                                | your tracker's prefix under `rules`, to require an issue-key footer           |
+| `GITHUB_TOKEN` in the release job                         | `.github/workflows/release.yml`                                                                                     | a GitHub App token if the version PR must run the gate                        |
 
 Then import `.github/rulesets/main.json` (Settings → Rules → Rulesets), turn on private
-vulnerability reporting (`SECURITY.md`), and install the Renovate app.
+vulnerability reporting (`SECURITY.md`), and install the Renovate app. The daily Catalog latest
+workflow (`.github/workflows/catalog-latest.yml`) opens a pull request whenever a `@stackra/*`
+package's `latest` moves; it needs a GitHub App with contents and pull-requests write on your
+repository, its client id and private key in the `STACKRA_BOT_APP_ID` and `STACKRA_BOT_PRIVATE_KEY`
+secrets.
 
 Template-only lines, removed in a real project once `@stackra/*` is published: the pre-release step
-in `.github/workflows/ci.yml` with `.github/scripts/preview-gate.mjs`.
+in `.github/workflows/ci.yml` with `.github/scripts/preview-gate.mjs`. The registry probe before it
+fails closed: a registry error fails the job, and an unpublished `@stackra/cli` pin passes only
+while the probe step sets `STACKRA_PRE_RELEASE: "true"`.
 
 Secret values never go in a file: a config's options schema marks a field `@Secret("NAME")` (or its
 `env` map names an environment variable), `runway.yaml` names the secret, and the value lives in
@@ -561,9 +568,10 @@ figentra/secrets (SOPS and Cloud KMS, Stackra ADR 0525).
 
 ## Docs
 
-- Guides: [`apps/docs/src/docs/guides`](../apps/docs/src/docs/guides) (programming model and
-  testing, illustrative); run `pnpm docs`.
-- Architecture decisions: [`apps/docs/src/docs/adr`](../apps/docs/src/docs/adr).
+- [The programming model at work](programming-model.md): one feature end to end, reaching another
+  service, clients and sites (illustrative).
+- [Testing](testing.md): which package each test helper comes from, the accessibility budgets and
+  the one shape for faking a client.
 - The framework's guides and ADRs: [docs.stackra.figentra.com](https://docs.stackra.figentra.com).
 
 ## Reading order

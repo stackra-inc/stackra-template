@@ -3,7 +3,7 @@ Stackra file contract:
 Purpose: brand sources (marks, kit configuration, decisions, version history).
 Boundary: sources only; generated outputs of the brand kit and Runway are never committed.
 Runtime: none (read by Runway and the brand kit in CI)
-Governing contract: Stackra ADR 0441 decision 1 (draft text until stackra-01 lands); owner decision D16 of 2026-10-26
+Governing contract: Stackra ADR 0441 decision 1
 -->
 
 # assets/brand

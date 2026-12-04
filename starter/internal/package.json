@@ -1,0 +1,64 @@
+{
+  "name": "acme-platform",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A Stackra app: one pnpm and Turborepo workspace with a web console and one service.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "prepare": "if [ -e .git ]; then lefthook install || echo \"lefthook install failed, so the git hooks are not installed: run pnpm exec lefthook install\" >&2; fi && stackra mcp sync",
+    "dev": "stackra dev",
+    "gen": "stackra gen",
+    "gen:check": "stackra gen --check",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "spell": "cspell lint --no-progress --dot --gitignore \"**/*.{md,mdx,ts,tsx,css,yaml,yml}\"",
+    "test": "turbo run test",
+    "test:int": "turbo run test:int",
+    "test:coverage": "turbo run test:coverage",
+    "test:e2e": "turbo run test:e2e",
+    "clean": "turbo run clean",
+    "verify": "stackra verify",
+    "validate": "stackra validate",
+    "new": "stackra new",
+    "structure": "stackra structure",
+    "doctor": "stackra doctor",
+    "db:diff": "stackra db diff",
+    "db:migrate": "stackra db migrate",
+    "db:seed": "stackra db seed",
+    "secrets:scan": "gitleaks git . --config .gitleaks.toml --no-banner --redact",
+    "sbom": "cyclonedx-npm --ignore-npm-errors --output-format JSON --output-file sbom.cdx.json"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "catalog:release",
+    "@cyclonedx/cyclonedx-npm": "catalog:release",
+    "@stackra/cli": "catalog:stackra",
+    "@stackra/commitlint-config": "catalog:stackra",
+    "@stackra/oxlint-config": "catalog:stackra",
+    "@stackra/runway": "catalog:stackra",
+    "@stackra/typescript-config": "catalog:stackra",
+    "cspell": "catalog:quality",
+    "knip": "catalog:quality",
+    "lefthook": "catalog:release",
+    "oxfmt": "catalog:quality",
+    "oxlint": "catalog:quality",
+    "turbo": "catalog:build",
+    "typescript": "catalog:build"
+  },
+  "engines": {
+    "node": ">=24.0.0",
+    "pnpm": ">=12.0.0"
+  },
+  "packageManager": "pnpm@12.16.1",
+  "stackra": {
+    "encore": "1.58.10",
+    "layout": {
+      "allow": {
+        "apps": "apps/console, this app's web console (Stackra ADR 0515)"
+      }
+    }
+  }
+}

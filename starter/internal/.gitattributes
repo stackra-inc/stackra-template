@@ -1,0 +1,26 @@
+# Stackra file contract:
+# Purpose: line endings and diff behaviour git applies before any tool sees a file.
+# Boundary: git attributes only; ignore rules live in .gitignore.
+# Runtime: node
+# Governing contract: Stackra ADR 0158 (committed contract artefacts), Stackra ADR 0294 decision 10
+#                     (the contracts sit at the member root; .stackra/ is generated)
+
+# Text files are stored and checked out with LF on every platform.
+* text=auto eol=lf
+
+# The lockfile is committed but never reviewed line by line.
+pnpm-lock.yaml -diff
+# stackra gen output. The committed manifest and OpenAPI file at each member root are the contracts
+# consumers build from; GitHub folds them in language statistics. The `.stackra/` samples (entries,
+# tool configs, gen modules) are committed while the CLI is unpublished (.gitignore) and are folded
+# the same way; the gen modules are also left out of text diffs.
+**/.stackra/** linguist-generated
+**/.stackra/gen/** -diff
+**/stackra.manifest.json linguist-generated
+**/openapi.json linguist-generated
+
+# Binary assets: never normalised, never diffed as text.
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary

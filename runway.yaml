@@ -16,7 +16,7 @@
 #           need them and start only when a member selects that driver), no package behaviour
 #           (src/config) and no secret value (Stackra ADR 0173). `ref:<path>` resolves from the
 #           private stacks repository's Pulumi stack config at infra and deploy time (Stackra ADR
-#           0171); a private product repository may inline the id. Read by `stackra infra`, `stackra
+#           0171); a private product repository may inline the id. Read by `stackra
 #           gen` (Encore process allocation, compose), `stackra dev` and the
 #           runway workflows; validated by `@stackra/runway/schema/root.json` in `stackra validate`,
 #           which fails when a grouped environment does not place every service member in exactly
@@ -29,15 +29,15 @@
 # Runtime: node
 # Governing contract: Stackra ADR 0296 (root topology groups and defaults), Stackra ADR 0168 and
 #                     0169 (as amended by 0296), 0170, 0171, 0173, 0175, 0179, 0180, 0184, 0238,
-#                     0254, 0299 (docs runway), 0436, 0439 and 0441 (surfaces and mobile apps)
+#                     0254, 0436, 0439, 0441 (surfaces and mobile apps) and 0525 (secrets)
 $schema: "@stackra/runway/schema/root.json"
 version: 3
 # Prefix for stacks (`acme-platform/staging`), images (`acme-platform-core`), Workers and tags.
 project: acme-platform
 
-# The product this repository is (ADR 0335 decision 2). `stackra new` names members after its key:
-# `@figentra/acme-service-<name>` and `@figentra/acme-<name>` (ADR 0349 decision 2). A base product
-# has no `edition`.
+# The product this repository is (ADR 0335 decision 2). `stackra new` names a member
+# `@figentra/<key>-<name>` after this key, or `@<scope>/<name>` with `--scope @<scope>`; a service
+# adds `service-` before its name (ADR 0349 decision 2). A base product has no `edition`.
 product:
   key: acme
 
@@ -136,22 +136,6 @@ providers:
       production:
         # A production promotion waits for one of these reviewers (a team or a user).
         reviewers: [acme/platform-team]
-  infisical:
-    # Infisical Cloud, EU region (Stackra ADR 0171).
-    domain: https://eu.infisical.com
-    workspace: ref:infisical.workspace
-    # Runway environment → Infisical environment.
-    environments:
-      dev: dev
-      # The Infisical plan allows three environments: preview deploys read dev (Stackra ADR 0512).
-      preview: dev
-      staging: staging
-      production: prod
-    # This product's own project holds only runtime secrets, one folder per member: /runtime/<member>
-    # (Stackra ADR 0512). CI and agent secrets live in the shared ci-build, ci-deploy and
-    # agents projects, bound by the org variables and .infisical.yaml.
-    paths:
-      runtime: /runtime
   sentry:
     # Projects are named per member (app runway `telemetry.sentryProject`).
     org: acme
@@ -161,9 +145,6 @@ providers:
   # otel-lgtm container.
   otlp:
     endpoint: ref:otlp.endpoint
-  # The Mintlify project the docs member deploys to (Stackra ADR 0299).
-  mintlify:
-    project: ref:mintlify.project
 
 # ── Regions: the places a deployment names in `environments.<env>.regions` (Stackra ADR 0186, 0517) ─
 # One region per environment; `me` is AWS me-central-1, as `providers.aws.region`.
@@ -239,7 +220,7 @@ environments:
           realtime:
             driver: memory
           scheduler:
-            driver: croner
+            driver: memory
           filesystem:
             disk: local
           notifications:
@@ -290,8 +271,12 @@ environments:
     defaults:
       service:
         config:
+          # Jobs ride the generated Encore Pub/Sub topics: the `broker` queue driver publishes
+          # through the `topic` broker publisher (@stackra/queue).
           queue:
-            driver: encore-pubsub
+            driver: broker
+          queue.broker:
+            driver: topic
           cache:
             driver: memory
           events:
@@ -311,6 +296,11 @@ environments:
             disk: s3
           webhooks:
             driver: native
+          # Durable action stores: memory forgets Idempotency-Keys on a restart and splits the
+          # rate limit per instance, so a deployed environment refuses it at boot.
+          actions.stores:
+            idempotency: postgres
+            rateLimit: postgres
     # Members get `<key>-pr-N.preview.acme.example` unless they say otherwise.
     domains:
       zone: acme.example
@@ -387,8 +377,12 @@ environments:
         database:
           poolBudget: 20
         config:
+          # Jobs ride the generated Encore Pub/Sub topics: the `broker` queue driver publishes
+          # through the `topic` broker publisher (@stackra/queue).
           queue:
-            driver: encore-pubsub
+            driver: broker
+          queue.broker:
+            driver: topic
           cache:
             driver: valkey
           events:
@@ -407,6 +401,11 @@ environments:
             disk: s3
           webhooks:
             driver: native
+          # Durable action stores: memory forgets Idempotency-Keys on a restart and splits the
+          # rate limit per instance, so a deployed environment refuses it at boot.
+          actions.stores:
+            idempotency: postgres
+            rateLimit: postgres
       app:
         workers:
           observability:
@@ -421,8 +420,6 @@ environments:
   production:
     destinations:
       services: encore-cloud
-      # The docs member; it follows main, not the promotion (`targets.mintlify.deployOn`).
-      docs: mintlify
     region: me
     regions: [me]
     encore:
@@ -488,8 +485,12 @@ environments:
         database:
           poolBudget: 50
         config:
+          # Jobs ride the generated Encore Pub/Sub topics: the `broker` queue driver publishes
+          # through the `topic` broker publisher (@stackra/queue).
           queue:
-            driver: encore-pubsub
+            driver: broker
+          queue.broker:
+            driver: topic
           cache:
             driver: valkey
           events:
@@ -508,6 +509,11 @@ environments:
             disk: s3
           webhooks:
             driver: native
+          # Durable action stores: memory forgets Idempotency-Keys on a restart and splits the
+          # rate limit per instance, so a deployed environment refuses it at boot.
+          actions.stores:
+            idempotency: postgres
+            rateLimit: postgres
     # Tenant custom domains go through Cloudflare for SaaS; on-premises installs use the customer's
     # certificates instead.
     domains:
@@ -524,21 +530,6 @@ targets:
   # Managed hosting; sizes come from `shared` and the groups of each environment's `topology`.
   encore-cloud:
     cloud: aws
-  # The docs site (Stackra ADR 0299). CI deploys each merge to main once `mint validate`,
-  # `mint broken-links` and `mint a11y` passed on its pull request, then smoke-tests the
-  # published site; a failed smoke test fails the deploy job. The deploy on every push through
-  # Mintlify's GitHub app is switched off, so nothing deploys twice.
-  mintlify:
-    deployOn: merge-to-main
-    # The branch Runway publishes the assembled site to and Mintlify's GitHub app builds.
-    branch: docs-site
-    checks: [validate, broken-links, a11y]
-    pushDeploy: false
-    # The admin key's NAME; only the deploy job reads it, from the `ci` path (`secrets.ci`).
-    adminKey: MINTLIFY_ADMIN_KEY
-    # Every page of docs.json's navigation must answer 200 on the published host.
-    smoke:
-      pages: navigation
 
 # ── Edge (Stackra ADR 0175, 0237 layer 1) ─────────────────────────────────────────────────────────
 edge:
@@ -562,10 +553,10 @@ edge:
 
 # ── Secrets: vault defaults; NAMES are declared by members (Stackra ADR 0168, 0173, 0257) ──────────
 secrets:
-  # Runway syncs Infisical → Encore secrets, Worker secrets, EAS environments, compose env (outside
-  # git) and Kubernetes Secrets.
+  # Secret values are SOPS files; runway copies the ones a deploy decrypted into Encore secrets,
+  # Worker secrets, EAS environments, compose env (outside git) and Kubernetes Secrets (Stackra ADR
+  # 0525).
   sync: on-deploy
-  defaultPath: runtime
   # CI-only names the release workflows read over OIDC; never given to a runtime.
   ci:
     - CLOUDFLARE_API_TOKEN
@@ -574,8 +565,6 @@ secrets:
     # Signs and verifies every remote-cache artefact (turbo.jsonc `remoteCache.signature`).
     - TURBO_REMOTE_CACHE_SIGNATURE_KEY
     - ENCORE_AUTH_KEY
-    # The docs deploy job alone reads it (targets.mintlify, Stackra ADR 0299).
-    - MINTLIFY_ADMIN_KEY
   # Runtime names the generated API gateway reads (Stackra ADR 0237); the gateway belongs to no
   # member, so its names sit here. A web app's Worker signs the visitor address it forwards with the
   # same key, which that app's runway.yaml names too (Stackra ADR 0297 decision 6).
@@ -606,7 +595,7 @@ release:
   # Where every release is recorded.
   records: [github-deployments, linear-release, "slack:#deploys"]
   # Build and publish order across destinations.
-  buildOrder: [npm, encore-cloud, mintlify]
+  buildOrder: [npm, encore-cloud]
   # On-premises upgrades (Stackra ADR 0179).
   onPrem:
     upgrades: sequential-minor

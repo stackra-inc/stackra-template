@@ -1,8 +1,8 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/DavidAnson/markdownlint/v0.42.0/schema/markdownlint-config-schema.json
 # Stackra file contract:
-# Purpose: markdownlint structure checks for every Markdown and MDX file (headings, lists, links,
-#          fences). Layout (wrapping, spacing, tables) is oxfmt's job, so rules that overlap with the
-#          formatter are off.
+# Purpose: markdownlint structure checks for every Markdown file (headings, lists, links, fences).
+#          Layout (wrapping, spacing, tables) is oxfmt's job, so rules that overlap with the formatter
+#          are off.
 # Boundary: rule switches only; formatting options live in .oxfmtrc.jsonc.
 # Runtime: node
 # Governing contract: Stackra ADR 0007 (documentation standard)
@@ -12,9 +12,9 @@ default: true
 # Line length: oxfmt wraps Markdown prose at 100 columns (.oxfmtrc.jsonc, proseWrap "always"); tables,
 # links and code blocks keep their own length.
 MD013: false
-# Inline HTML: Mintlify MDX components and the README banner.
+# Inline HTML: the README banner.
 MD033: false
-# First line a heading: MDX files start with frontmatter.
+# First line a heading: most files open with their contract header, an HTML comment, before the title.
 MD041: false
 # Repeated headings are fine in different sections (for example "Rules" under two parents).
 MD024:

@@ -1,0 +1,9 @@
+# The MCP server this app's coding agents use: Stackra's own (`stackra mcp`). `stackra mcp sync` (run by
+# `prepare`) renders the gitignored .mcp.json from this file; add a server here and run it again.
+mcpServers:
+  stackra:
+    command: pnpm
+    args:
+      - exec
+      - stackra
+      - mcp

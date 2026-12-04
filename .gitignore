@@ -40,7 +40,7 @@ maestro-report/
 # its `.stackra/` file, and tsconfig.build.json is a package's declaration build.
 /apps/*/vitest.config.ts
 /apps/*/vite.config.ts
-# Until gen writes an app's Vite and Vitest configs (STA-339), the console authors both (`stackra new app:console`).
+# Until gen writes an app's Vite and Vitest configs, the console authors both (`stackra new app:console`).
 !/apps/console/vitest.config.ts
 !/apps/console/vite.config.ts
 /apps/*/react-router.config.ts
@@ -52,6 +52,17 @@ maestro-report/
 /apps/*/metro.config.js
 /apps/*/babel.config.js
 /services/*/vitest.config.ts
+# The Encore app file gen writes at a service's root, so the member is the Encore app root (ADR 0091).
+/services/*/encore.app
+# The Encore services gen writes beside it, outside .stackra since Encore skips dot folders (ADR 0091).
+**/stackra-encore/*
+# What `encore run` generates in a service, the Encore app root: its build cache and generated client code, at any
+# depth. Each service also commits a .gitignore holding these lines, since Encore appends any of them its app root's
+# .gitignore lacks (and writes one when there is none), which would leave git status dirty after `pnpm run dev`.
+.encore/
+encore.gen/
+encore.gen.go
+encore.gen.cue
 /packages/*/*/vitest.config.ts
 /packages/*/*/tsdown.config.ts
 /packages/*/*/tsconfig.build.json
@@ -77,8 +88,6 @@ android/
 *.jks
 *.keystore
 *.mobileprovision
-# Mintlify local preview cache.
-.mintlify/
 # Vite local overrides.
 *.local
 # Editor state: only the shared VS Code files below are committed.
@@ -96,6 +105,3 @@ android/
 .mcp.json
 # The release SBOM, written by `pnpm sbom` in CI and uploaded from there.
 sbom.cdx.json
-
-# Generated docs site (ADR 0002 as amended by STA-1316); after the template re-include so it wins.
-**/.stackra/site/

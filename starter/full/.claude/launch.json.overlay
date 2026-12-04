@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "surface-console",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "pnpm exec stackra build --product --surfaces-only && exec pnpm exec stackra preview serve --surface console --port 4173"
+      ],
+      "port": 4173
+    },
+    {
+      "name": "surface-landing",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "pnpm exec stackra build --product --surfaces-only && exec pnpm exec stackra preview serve --surface landing --port 4174"
+      ],
+      "port": 4174
+    }
+  ]
+}

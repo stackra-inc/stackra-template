@@ -6,8 +6,8 @@
 //           committed stackra.manifest.json and openapi.json (at its member root) are outputs of
 //           its `gen`, never its inputs; an app's `gen` reads the services' committed manifests as
 //           inputs, so a service change re-runs the apps' gen. TURBO_TOKEN, TURBO_TEAM and
-//           TURBO_REMOTE_CACHE_SIGNATURE_KEY come from the environment (CI: Infisical; local:
-//           optional), never this file.
+//           TURBO_REMOTE_CACHE_SIGNATURE_KEY come from the environment when they are
+//           set (all optional), never this file.
 // Runtime: node
 // Governing contract: Stackra ADR 0261 (gen before build), Stackra ADR 0003 (tier direction),
 //                     Stackra ADR 0158 (committed manifest), Stackra ADR 0294 decision 10
@@ -53,6 +53,9 @@
     "gen": {
       "description": "stackra gen: .stackra/ (gen modules, runtime entries, tool configs) and the committed stackra.manifest.json and openapi.json at the member root.",
       "dependsOn": ["^gen"],
+      // STACKRA_GEN_STRICT=1 turns gen's staged findings into refusals; turbo's strict env mode drops a variable
+      // not listed here, and listing it keeps a strict run from replaying a lenient run's cached output.
+      "env": ["STACKRA_GEN_STRICT"],
       // An app's clients come from the in-repo service manifests (committed outputs of their own
       // `gen`) plus the external manifests pinned in stackra.lock.yaml. The `*.extend.ts` hatches
       // change the tool configs gen writes.
@@ -97,6 +100,17 @@
       "dependsOn": ["gen"],
       // A vitest preset change is a catalog bump (pnpm-workspace.yaml, a global dependency).
       "inputs": ["$TURBO_DEFAULT$"]
+    },
+    // Stackra ADR 0182 decision 1: the integration tier. Never cached: the result depends on a live Docker
+    // daemon and the Postgres container Testcontainers starts, which no input hash sees. The Docker and Testcontainers
+    // settings pass through without entering a key, and TESTBED_POSTGRES_HOST names a Postgres for the tests that
+    // take one instead of starting their own.
+    "test:int": {
+      "description": "A member's `.int.test.ts` files (its own and the tenant-isolation test gen writes into .stackra/tests) on a real Postgres: `stackra test --tier int`. Needs Docker. Defined only by members that have int tests.",
+      "dependsOn": ["gen"],
+      "cache": false,
+      "passThroughEnv": ["DOCKER_*", "TESTCONTAINERS_*", "TESTBED_POSTGRES_HOST"],
+      "outputs": []
     },
     "test:coverage": {
       "description": "vitest run --coverage against the shared gate; packages only.",

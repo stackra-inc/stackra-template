@@ -1,0 +1,76 @@
+<!--
+Stackra file contract:
+Purpose: the index of the repository's GitHub workflows and the scripts they run (the pre-release
+         gate, the test-tier check and the registry probe).
+Boundary: documentation only; the workflow files are the source of truth.
+Runtime: none (documentation)
+Governing contract: Stackra ADR 0019 (least privilege, pinned actions), ADR 0027 (toolchain from
+                    mise.toml), ADR 0182 (test tiers), ADR 0013
+                    (release) and STA-2884 (the probe fails closed)
+-->
+
+# `.github/workflows/`
+
+| Workflow      | Runs on                                                                        | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ci.yml`      | pull requests to `main`, merge-queue groups (`merge_group`), pushes to `main`  | **Quality Gate**. The registry probe (`node .github/scripts/registry-probe.mjs`) fails closed: when the catalog's `@stackra/cli` is on the registry the job runs the install-free pre-release gate (`node .github/scripts/preview-gate.mjs`: pull request title and commit messages, format, spelling, config files, secrets scan, the test-tier wiring, the scripts' tests), then installs and runs lint, typecheck, build, gen and gen check, `pnpm validate`, Squawk (a framework migration, one whose gen header names an `@stackra/` source, skips `ban-drop-not-null` and `ban-drop-constraint`; the app's own keep every rule), the unit tests (`turbo run test`) and the integration tests on Postgres (`turbo run test:int`, Testcontainers on the runner's Docker); a registry or network error fails the job; an unpublished pin fails it too unless the probe step sets `STACKRA_PRE_RELEASE: "true"`, which runs the pre-release gate alone. OSV-Scanner runs as its own job. The repository variable `CI_TESTS=off` skips the two test steps. A superseded pull request run is cancelled |
+| `release.yml` | pushes to `main`; `workflow_dispatch` with a `dry_run` input (publish dry run) | Changesets: opens or updates the "version packages" PR, publishes released packages to npm with provenance (trusted publishing, no token), then builds a CycloneDX SBOM when something was published. Skipped (green) until `pnpm-lock.yaml` is committed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+
+## Rules
+
+- Least privilege (Stackra ADR 0019): `permissions` at the workflow is read-only or empty, and a job
+  asks only for what it needs.
+- No long-lived token is a repository secret where OIDC works (npm trusted publishing; your secret
+  store's OIDC login).
+- Third-party actions are pinned to a commit SHA, with the version in a comment; Renovate
+  (`renovate.json5`) proposes the updates.
+- Runner images are pinned (`ubuntu-24.04`), so an image upgrade is a reviewed change.
+- The toolchain comes from `mise.toml`, so CI runs the same versions as a contributor.
+- Secrets (Stackra ADR 0525): no repository secret and no secret store login. A job that needs a
+  value runs core's pinned `secrets-decrypt` action, which signs in to Google Cloud as the job
+  itself (Workload Identity, `id-token: write`), decrypts one figentra/secrets scope with sops and
+  exports the values, masked. figentra/infra (`estate/secret-callers.mjs`) grants each (repository,
+  environment, workflow) its scopes. mise must be on PATH first, for sops.
+- Turborepo remote cache (Stackra STA-1393): release.yml decrypts `ci/build/turbo` (`TURBO_API`,
+  `TURBO_TOKEN`, `TURBO_TEAM`, `TURBO_REMOTE_CACHE_SIGNATURE_KEY`). Without the grant the step fails
+  softly and turbo uses its local cache only.
+- Registry read token: pnpm 12 ignores the token line in the repository `.npmrc`, so every job that
+  installs runs `.github/actions/registry-auth` first. It decrypts `STACKRA_REGISTRY_TOKEN` from
+  `ci/build/registry`, which every figentra repository may read, masks it and writes `~/.npmrc`.
+  Without it it warns and reads of `@figentra/*` are refused.
+
+## Tests in the gate
+
+The gate runs both test tiers of Stackra ADR 0182 on a pull request for the members it affects, and
+on every member on `main` and in the merge queue:
+
+- `turbo run test`: each member's unit suite (`stackra test`).
+- `turbo run test:int`: each member's `.int.test.ts` files and the tenant-isolation test
+  `stackra gen` writes into a service's `.stackra/tests` when it has tenant-owned models (Stackra
+  ADR 0239). The tests start their Postgres with Testcontainers on the runner's Docker; nothing is
+  cached (turbo `test:int` has `cache: false`). turbo runs the task only in members that define it,
+  so the pre-release gate's `tiers` check (`.github/scripts/test-tiers.mjs`) fails when a member
+  with integration tests has no `test:int` script, and when either step is removed.
+
+Set the repository variable `CI_TESTS` to `off` (**Settings → Secrets and variables → Actions →
+Variables**) only where the tests run somewhere else; the gate then prints a notice instead.
+
+## Branch rules
+
+`.github/rulesets/main.json` is the ruleset for `main`: pull requests only, squash merges, linear
+history, one approving review from a code owner after the last push, every review thread resolved,
+and the `Quality Gate` check from GitHub Actions passing on an up-to-date branch. Import it under
+**Settings → Rules → Rulesets → Import a ruleset**. The merge queue is off; `ci.yml` already answers
+`merge_group`, so turning it on later is one `merge_queue` rule in that file.
+
+## Run the gate locally
+
+`node .github/scripts/preview-gate.mjs` runs the same checks as the pre-release Quality Gate (the
+pull request title when `PR_TITLE` is set, commit messages against `origin/main`, format, spelling,
+config files parse, secrets scan, the test-tier wiring, the `node:test` suites under
+`.github/scripts/__tests__`); name checks to run a subset, for example
+`node .github/scripts/preview-gate.mjs format spelling`. It needs only Node and the gitleaks pinned
+in `mise.toml`.
+
+Runbooks: [CI](https://docs.stackra.figentra.com/runbooks/ci) and
+[release](https://docs.stackra.figentra.com/runbooks/release).

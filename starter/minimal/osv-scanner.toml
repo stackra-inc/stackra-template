@@ -1,0 +1,8 @@
+# Stackra file contract:
+# Purpose: the OSV-Scanner advisories CI's dependency scan ignores, each by advisory id, with an expiry
+#          and the package that pulls it in. A new app ignores none.
+# Boundary: ignores only; an advisory is otherwise fixed by a catalog bump or an override in
+#           pnpm-workspace.yaml. An ignore is the last resort: it names the parent, carries an
+#           `ignoreUntil` and is renewed only after rechecking that parent.
+# Runtime: node
+# Governing contract: Stackra ADR 0174 (OSV-Scanner), Stackra ADR 0019 (supply-chain hardening)

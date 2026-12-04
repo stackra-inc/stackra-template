@@ -82,14 +82,6 @@
       "command": "pnpm turbo run build --output-logs=errors-only --filter=@figentra/acme-console^... && exec pnpm --filter @figentra/acme-console run dev",
       "isBackground": true,
       "problemMatcher": []
-    },
-    {
-      "label": "dev: docs",
-      "detail": "Start docs on http://localhost:3333 (written by stackra gen from the runways)",
-      "type": "shell",
-      "command": "pnpm turbo run build --output-logs=errors-only --filter=@acme/docs^... && exec pnpm --filter @acme/docs run dev",
-      "isBackground": true,
-      "problemMatcher": []
     }
   ]
 }

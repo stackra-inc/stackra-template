@@ -2,11 +2,11 @@
   "name": "acme-platform",
   "version": "0.0.0",
   "private": true,
-  "description": "Stackra product repository starter in the programming model v3.1: one pnpm + Turborepo workspace with the docs app, one example service and one example package (both written by `stackra new`), and the core @stackra/*-config presets from catalog:stackra.",
+  "description": "Stackra product repository starter in the programming model v3.1: one pnpm + Turborepo workspace with one example service and one example package (both written by `stackra new`), the starter profiles' web console, and the core @stackra/*-config presets from catalog:stackra.",
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "prepare": "stackra mcp sync",
+    "prepare": "if [ -e .git ]; then lefthook install || echo \"lefthook install failed, so the git hooks are not installed: run pnpm exec lefthook install\" >&2; fi && stackra mcp sync",
     "dev": "stackra dev",
     "gen": "stackra gen",
     "gen:check": "stackra gen --check",
@@ -17,6 +17,7 @@
     "format:check": "oxfmt --check .",
     "spell": "cspell lint --no-progress --dot --gitignore \"**/*.{md,mdx,ts,tsx,css,yaml,yml}\"",
     "test": "turbo run test",
+    "test:int": "turbo run test:int",
     "test:coverage": "turbo run test:coverage",
     "test:e2e": "turbo run test:e2e",
     "clean": "turbo run clean",
@@ -28,20 +29,16 @@
     "db:diff": "stackra db diff",
     "db:migrate": "stackra db migrate",
     "db:seed": "stackra db seed",
-    "infra": "stackra infra preview",
-    "docs": "turbo run dev --filter=@acme/docs",
     "changeset": "changeset",
     "changeset:status": "changeset status",
     "secrets:scan": "gitleaks git . --config .gitleaks.toml --no-banner --redact",
-    "sbom": "cyclonedx-npm --ignore-npm-errors --output-format JSON --output-file sbom.cdx.json",
-    "agents:setup": "stackra agents setup"
+    "sbom": "cyclonedx-npm --ignore-npm-errors --output-format JSON --output-file sbom.cdx.json"
   },
   "devDependencies": {
     "@changesets/changelog-git": "catalog:release",
     "@changesets/cli": "catalog:release",
     "@commitlint/cli": "catalog:release",
     "@cyclonedx/cyclonedx-npm": "catalog:release",
-    "@figentra-oss/flow": "catalog:",
     "@stackra/cli": "catalog:stackra",
     "@stackra/commitlint-config": "catalog:stackra",
     "@stackra/oxlint-config": "catalog:stackra",
@@ -61,9 +58,10 @@
   },
   "packageManager": "pnpm@12.16.1",
   "stackra": {
+    "encore": "1.58.10",
     "layout": {
       "allow": {
-        "apps": "apps/docs, the product's published docs site (ADR 0526 decisions 2 and 3)",
+        "apps": "apps/console, the starter's web console, kept until the console shell line ships",
         "stackra.starter.yaml": "the @stackra/starter manifest the release packs; the template only",
         "starter": "the @stackra/starter sources the release packs; the template only"
       }

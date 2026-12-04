@@ -132,6 +132,7 @@ words:
   - llms
   - lukekarrys
   - mapfile
+  - mcpjson
   - minimatch
   - mmkv
   - modeline
@@ -164,7 +165,6 @@ words:
   - sbdchd
   - sbom
   - sentryclirc
-  - shfmt
   - smol
   - startswith
   - stmts
@@ -173,6 +173,7 @@ words:
   - tsgo
   - typecheck
   - typegen
+  - typescriptlang
   - undici
   - valkey
   - varchar

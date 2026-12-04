@@ -127,6 +127,7 @@ words:
   - lgtm
   - lhci
   - libxmljs
+  - mcpjson
   - meilisearch
   - minimatch
   - mkcert
@@ -156,6 +157,7 @@ words:
   - trivy
   - tsgo
   - typegen
+  - typescriptlang
   - typesense
   - undici
   - upstash

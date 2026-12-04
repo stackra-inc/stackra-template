@@ -213,6 +213,7 @@ words:
   - tsgo
   - typecheck
   - typegen
+  - typescriptlang
   - typesense
   - udid
   - undici

@@ -103,7 +103,8 @@ profiles:
       - "assets/lang/**"
       - "assets/lang/.gitkeep"
     overlay:
-      # The app's own facts and dev ports only: no surfaces, mobile app or deploy settings (`internal` has its own).
+      # Every environment and the main settings with their defaults, no surfaces or mobile app; what needs an
+      # account, a region or a secret is commented out (`internal` has its own, with deploy settings active).
       runway.yaml: starter/minimal/root-runway.yaml
       # Written for the app, not for this template.
       README.md: starter/minimal/README.md
@@ -119,7 +120,8 @@ profiles:
       # Derived from the root files by .github/scripts/starter-overlays.mjs.
       package.json: starter/minimal/package.json
       pnpm-workspace.yaml: starter/minimal/pnpm-workspace.yaml
-      # The root pins without Pulumi: the app has no deploy settings, so `stackra doctor` does not ask for it.
+      # The root pins without Pulumi: the app's runway keeps `providers.aws` commented out, so `stackra doctor`
+      # does not ask for it.
       mise.toml: starter/minimal/mise.toml
       .mcp.yaml: starter/minimal/.mcp.yaml
       .claude/settings.json: starter/minimal/.claude/settings.json.overlay

@@ -5,8 +5,8 @@
  *          belongs to whoever creates it, so the root files that carry Figentra's own setup are replaced by clean
  *          copies under `starter/minimal/` (STA-2877). Most of them are derived here from their root file, so
  *          they never drift from it: package.json (no template-only layout allowances, release tooling or example
- *          drift check; UNLICENSED), pnpm-workspace.yaml (no Figentra scope), mise.toml (no Pulumi: the app has no
- *          deploy settings), .mcp.yaml (the Stackra
+ *          drift check; UNLICENSED), pnpm-workspace.yaml (no Figentra scope), mise.toml (no Pulumi: the app's
+ *          runway keeps its AWS block commented out), .mcp.yaml (the Stackra
  *          server only, its entry unchanged), .claude/settings.json (no bot identity, no Figentra permissions,
  *          no allow for a tool the app does not use, its own MCP server approved by name; every other guard kept,
  *          and only the hook that runs the agent guard),
@@ -511,8 +511,8 @@ function miseToml(source) {
   const text = edit("mise.toml", source, [
     [
       PULUMI_PIN,
-      "# No Pulumi: it deploys infrastructure, and this app's runway.yaml has no deploy settings, so `stackra doctor`\n" +
-        "# does not ask for it (it does once the runway names an AWS account). Pin it here with the deploy settings.\n",
+      "# No Pulumi: it deploys infrastructure, and this app's runway.yaml keeps `providers.aws` commented out, so\n" +
+        "# `stackra doctor` does not ask for it. Pin it here when you uncomment that block.\n",
     ],
   ]);
   return clean("mise.toml", refuse("mise.toml", text, ['"aqua:pulumi']));
@@ -1525,16 +1525,18 @@ function internalReadme(source) {
       /^\| `\.mcp\.yaml` .*\n/m,
       "| `.mcp.yaml` | the MCP servers for coding agents; `pnpm install` renders `.mcp.json` |\n",
     ],
-    // The minimal app's runway has no deploy settings; the internal app's own copy has them
-    // (starter/internal/root-runway.yaml), so its page keeps the row and the sentence that say where each runs.
+    // The minimal app's runway keeps what needs an account, a region or a secret commented out; the internal app's
+    // own copy has them active (starter/internal/root-runway.yaml), so its page keeps the row and the sentence that
+    // say where each runs.
     [
       /^\| `runway\.yaml` .*\n/m,
       "| `runway.yaml` | the product key, the environments and where each one runs |\n",
     ],
     [
-      "`runway.yaml` has no deploy settings yet, so this app runs on this machine only. A later Stackra version " +
-        "brings the deploy defaults; `runway.yaml` then names only what is this app's own (its region, domain " +
-        "and accounts). The",
+      "`runway.yaml` writes out how this app ships: the four environments (`dev`, `preview`, `staging`, " +
+        "`production`) and the main settings, each key marked must have or recommended, with its default. What " +
+        "needs an account, a region or a secret is commented out, so the app runs on this machine only until you " +
+        "uncomment it. The",
       "`runway.yaml` says where each environment runs. Set your own accounts there, then deploy with " +
         "`pnpm exec stackra deploy` (its `--help` lists the options); the",
     ],

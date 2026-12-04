@@ -19,7 +19,7 @@ replace or delete anything here.
 | Path                       | What it is                                                               |
 | -------------------------- | ------------------------------------------------------------------------ |
 | `services/example`         | the example service; its `notes` module is the pattern to copy           |
-| `runway.yaml`              | the app's name, product key and dev ports; no deploy settings yet        |
+| `runway.yaml`              | the app's name, product key, dev ports and how it ships, with defaults   |
 | `pnpm-workspace.yaml`      | the members and the catalogs: every version is pinned there              |
 | `mise.toml`                | the toolchain: node, pnpm and the tools the hooks and the gate run       |
 | `.mcp.yaml`                | the MCP server for coding agents; `pnpm install` renders `.mcp.json`     |

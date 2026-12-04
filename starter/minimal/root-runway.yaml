@@ -1,52 +1,164 @@
 # yaml-language-server: $schema=./node_modules/@stackra/runway/schema/root.json
 # Stackra file contract:
-# Purpose: the ROOT runway of this app. It holds only this app's own facts (its name and product
-#          key) and the values that differ from Runway's defaults; a default is never repeated
-#          here. `stackra validate` checks the whole file against the schema above, `stackra gen`
-#          reads the engine app key and `stackra dev` reads the worktree port step.
-# Boundary: no deploy settings yet: no destinations, accounts, regions, domains, shared servers,
-#           topology, release policy or CI secret names, so this app runs on this machine only.
-#           A later Stackra version brings those defaults in Runway itself; this file then gains
-#           only the deploy facts that are this app's own, such as its region, its domain and
-#           its cloud accounts. No member fact (a member's port, secret names and config are in
-#           its own runway.yaml) and no secret value (Stackra ADR 0173).
-#           In the Stackra template this file serves the default `minimal` starter profile. The
-#           `internal` profile has its own runway.yaml with deploy settings: edit the one you mean.
+# Purpose: the ROOT runway of this app: how it runs on this machine and how it ships. It writes out
+#          the main settings and all four environments (dev, preview, staging, production), each
+#          key marked "must have" (the schema or `stackra validate` requires it) or "recommended"
+#          (optional), with its default value. `stackra validate` checks the file against the
+#          schema above, `stackra gen` reads the engine app key and `stackra dev` the dev ports.
+# Boundary: active keys are the ones the pinned CLI accepts with no account, tool or secret. A key
+#           that would make it ask for one (a cloud account, Pulumi in `stackra doctor`, a region,
+#           a CI secret) is a commented block: uncomment it when this app ships. No member fact (a
+#           member's port, secret names and config are in its own runway.yaml) and no secret
+#           value (Stackra ADR 0173). In the Stackra template this file serves the default
+#           `minimal` starter profile; the `internal` profile has its own runway.yaml.
 # Runtime: node
 # Governing contract: Stackra ADR 0296 (runway format 3), 0170 (the environment names), 0173,
 #                     0349 (member names from the product key), 0515 (decisions 5 and 6: the
 #                     minimal profile and its app member)
-# The same schema as the editor line above, as the package path the Stackra CLI ships.
+# Must have. The same schema as the editor line above, as the package path the Stackra CLI ships.
 $schema: "@stackra/runway/schema/root.json"
-# Runway file format 3, the only one the pinned CLI reads.
+# Must have. Runway file format 3, the only one the pinned CLI reads.
 version: 3
-# This app's name: the prefix of its stacks, images and tags once it deploys.
+# Must have. This app's name: the prefix of its stacks, images and tags once it deploys.
 project: acme-platform
 
-# The product this repository is (ADR 0335 decision 2). `stackra create` named the example members
-# `@<scope>/<name>`; give `stackra new` the same `--scope @<scope>`, or it names a member
-# `@figentra/<key>-<name>` after this key. A service adds `service-` before its name (ADR 0349
-# decision 2).
+# Recommended. The product this repository is (ADR 0335 decision 2). `stackra create` named the
+# example members `@<scope>/<name>`; give `stackra new` the same `--scope @<scope>`, or it names a
+# member `@figentra/<key>-<name>` after this key. A service adds `service-` before its name (ADR
+# 0349 decision 2).
 product:
+  # Must have when `product` is present: the product's registry key.
   key: acme
 
-# Vendors and accounts: only the key the pinned CLI asks for. Accounts come with deploy settings.
+# Vendors and accounts, each named once. Values are public ids or `ref:<path>`, never a secret.
 providers:
+  # Uncomment when this app ships to AWS. Must have for that: `account: true` (default false), the
+  # app's one AWS account. Once `providers.aws` is here, `stackra doctor` asks for the Pulumi CLI:
+  # pin it in mise.toml first. `budgets.monthlyUsd` is recommended (default 300, US dollars).
+  #   aws:
+  #     account: true
+  #     budgets:
+  #       monthlyUsd: 300
+  # Uncomment when the app's GitHub settings are kept here. Must have for that: `org` and `repo`;
+  # `visibility` is recommended (private, public or internal; no default).
+  #   github:
+  #     org: <your GitHub organisation>
+  #     repo: acme-platform
+  #     visibility: private
+  # Uncomment when the app has a domain on Cloudflare. Must have for that: the account id and each
+  # zone, as `ref:` paths resolved at deploy.
+  #   cloudflare:
+  #     accountId: ref:cloudflare.accountId
+  #     zones:
+  #       <your domain>: ref:cloudflare.zones.main
   encore:
     # Required by the pinned CLI's `stackra gen`; empty is enough. A later version drops it.
     app: ""
 
-# Only `dev` for now: this machine. preview, staging and production come with deploy settings.
+# Must have. Exactly these four names (ADR 0170). `dev` is this machine; `preview` is one short-lived
+# environment per pull request; `staging` follows `main`; `production` takes promoted builds.
 environments:
   dev:
-    # The port `stackra dev` serves every service on (4000), and a second local port its dev tools
-    # hold (9400), kept so the port check can report a clash. `stackra validate` checks that no
-    # member's dev port takes one of them.
+    # Must have for `stackra dev`. The port it serves every service on (4000), and a second local
+    # port its dev tools hold (9400), kept so the port check can report a clash. `stackra validate`
+    # checks that no member's dev port takes one of them.
     infra:
       gateway:
         port: 4000
         dashboard: 9400
-    # Worktree N adds N*100 to every member dev port, so worktrees run side by side. Without
-    # this the step is 0 and two worktrees of the app collide.
     lanes:
+      # Recommended. Lanes on (default true: only `false` turns them off).
+      enabled: true
+      # Recommended. Worktree N adds N*100 to every member dev port, so worktrees run side by side.
+      # Without it the step is 0 and two worktrees of the app collide.
       portStep: 100
+
+  preview:
+    # Recommended. The size it runs at (default staging for every environment but production).
+    tier: staging
+    # Recommended. One process for every service (no default; `grouped` and `split` also exist).
+    topology:
+      mode: monolith
+    # Recommended. How long one preview lives (not read by the pinned CLI yet) and which data it
+    # gets (synthetic: never a copy of production).
+    ttl: 7d
+    data: synthetic
+    # Recommended. A preview deploys for each pull request.
+    deploy:
+      on: pull-request
+    # Must have to deploy: where the services run. The pinned CLI has no self-hosted destination
+    # yet, so this stays out until a later Stackra version adds one (no default: with no
+    # destination the environment deploys nothing).
+    #   destinations:
+    #     services: <a destination of a later Stackra version>
+
+  # Uncomment when this app ships. `stackra validate` refuses a staging or production block of a
+  # product without `region`, and a region places the app in a cloud account, so the block stays
+  # commented until you choose one.
+  #   staging:
+  #     # Must have: the region this environment lives in, one of me, eu or ksa (no default; ksa
+  #     # also needs `providers.gcp.project: true`).
+  #     region: <me, eu or ksa>
+  #     # Recommended: the defaults below, as in preview.
+  #     tier: staging
+  #     topology:
+  #       mode: monolith
+  #     # Recommended: staging deploys each merge to main.
+  #     deploy:
+  #       on: merge-to-main
+  #     # Recommended: a monthly cost cap in US dollars (no default: without one the plan warns).
+  #     limits:
+  #       monthly: <US dollars>
+  #     # Must have to deploy, as in preview.
+  #     destinations:
+  #       services: <a destination of a later Stackra version>
+
+  # Uncomment when this app ships, with the same must-have `region` as staging.
+  #   production:
+  #     region: <me, eu or ksa>
+  #     # Recommended: the default size of production (launch; staging and growth also exist).
+  #     tier: launch
+  #     topology:
+  #       mode: monolith
+  #     # Recommended: production takes a build staging has run, after an approval in the GitHub
+  #     # environment of the same name.
+  #     deploy:
+  #       on: promote
+  #       approval: github-environment
+  #     limits:
+  #       monthly: <US dollars>
+  #     destinations:
+  #       services: <a destination of a later Stackra version>
+
+# Recommended. The edge in front of the app's domain, read when the app deploys with a domain. The
+# values are the defaults: every DNS record proxied, the managed firewall on, bot challenge off,
+# TLS 1.2 at least, no HSTS until the domain is settled.
+edge:
+  proxy: all
+  waf: managed
+  bots:
+    mode: "off"
+  tls:
+    minVersion: "1.2"
+    hsts: false
+
+# Recommended. Log retention, read when the app deploys: searchable for 30 days, then archived for
+# 13 months (the defaults).
+observability:
+  logs:
+    hotDays: 30
+    coldMonths: 13
+
+# Recommended. The release policy, read when the app deploys. A release is promoted by its commit
+# SHA (no default; `digest` is the other choice).
+release:
+  promote:
+    unit: sha
+
+# Uncomment when a deploy needs secrets. Must have for that: the NAMES of the CI-only secrets the
+# release workflows read (never a value). `sync: on-deploy` (the one choice) copies each secret into
+# the runtime on every deploy.
+#   secrets:
+#     sync: on-deploy
+#     ci:
+#       - <SECRET_NAME>

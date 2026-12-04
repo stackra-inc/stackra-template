@@ -5,8 +5,9 @@
  *          writes beside the settings hook that runs it) and none of the on-demand files
  *          (ON_DEMAND, which `full` writes), no file it writes names a file it left out, its permission settings keep
  *          every ask and deny guard of the root except the named Figentra ones and allow exactly the named rules, its launch files are what gen renders
- *          from its own runways (as `internal`'s are), its runway holds what the pinned CLI needs and no deploy
- *          setting, the `internal` runway (its own copy) equals the root runway but for named lines, with the same
+ *          from its own runways (as `internal`'s are), its runway writes out all four environments and the main
+ *          settings with nothing active that needs an account, the `internal` runway (its own copy) equals the
+ *          root runway but for named lines, with the same
  *          driver choices in every environment, and its derived overlays match their root files; the docs app and
  *          the console are gone, no profile writes an `apps/` folder, `full` writes every other tracked path a
  *          profile may write, and no minimal file names the docs app; the opt-in
@@ -26,7 +27,7 @@
  *          its launch files name only its dev servers, `full`'s release workflow has no job that publishes this
  *          template, no Markdown table a profile writes holds a name the rename list changes, every transform
  *          throws when an anchor it edits is gone, and every hand-written minimal overlay has a test (the runway
- *          names no deploy setting, the dependency scan ignores nothing). Each created app's README
+ *          needs no account, the dependency scan ignores nothing). Each created app's README
  *          opens with its title and a small Built with Stackra block whose images and links exist in that app, and
  *          its folder READMEs (services, packages, assets) come from short starter sources about the app. No
  *          profile writes `apps/` (owner, 2026-12-04): a minimal or internal app is services only, and its front
@@ -673,7 +674,7 @@ const HAND_WRITTEN = {
   "AGENTS.md": "the agent entry points at the docs and the MCP server",
   ".npmrc": "the Stackra scopes only",
   "osv-scanner.toml": "a new app ignores no advisory",
-  "runway.yaml": "the keys the pinned CLI needs and no deploy setting",
+  "runway.yaml": "every environment and the main settings, and nothing that needs an account",
   "services/README.md": "the folder READMEs are short, about the app, and name only what it has",
   "assets/README.md": "the folder READMEs are short, about the app, and name only what it has",
 };
@@ -832,7 +833,7 @@ test("the internal runway's driver choices equal the root runway's in every envi
   assert.deepEqual(copy, root);
 });
 
-test("the minimal runway holds what the pinned CLI needs and no deploy setting", () => {
+test("the minimal runway writes out every environment and the main settings, and nothing that needs an account", () => {
   assert.equal(minimal.get("runway.yaml"), "starter/minimal/root-runway.yaml", "its own copy");
   const yaml = text("runway.yaml");
   // It parses, with the keys the pinned CLI reads: the format, the name, the product key `stackra new` names members
@@ -845,15 +846,39 @@ test("the minimal runway holds what the pinned CLI needs and no deploy setting",
   // The dev values the app's pages and launch files state: the gateway and dashboard ports, 100 ports per worktree.
   assert.deepEqual(runway.environments?.dev?.infra?.gateway, { port: 4000, dashboard: 9400 });
   assert.equal(runway.environments?.dev?.lanes?.portStep, 100);
-  // No deploy setting yet: no destination, target block, build order or deploy-only secret name.
+  // All four environments are in the file (owner, 2026-12-04). dev and preview are active; staging and production are
+  // commented blocks, since the pinned CLI's validate refuses either without a `region`, and a region places the app
+  // in a cloud account.
+  assert.deepEqual(Object.keys(runway.environments), ["dev", "preview"]);
+  for (const environment of ["staging", "production"])
+    assert.match(
+      yaml,
+      new RegExp(`^ {2}# {3}${environment}:$`, "m"),
+      `${environment} is a commented block`,
+    );
+  // The main settings with their defaults, each key marked must have or recommended.
+  assert.equal(runway.edge?.tls?.minVersion, "1.2");
+  assert.equal(runway.observability?.logs?.hotDays, 30);
+  assert.equal(runway.release?.promote?.unit, "sha");
+  assert.match(yaml, /^# Must have\./m);
+  assert.match(yaml, /^# Recommended\./m);
+  // Nothing active needs an account, a region, a tool or a secret: the only provider is the engine key, and no active
+  // line names a destination, target block, region, build order or secret list.
+  assert.deepEqual(Object.keys(runway.providers), ["encore"]);
+  const active = runwayLines(yaml).join("\n");
   for (const refused of [
     /^\s*destinations:/m,
     /^targets:/m,
+    /^\s*region:/m,
+    /^secrets:/m,
     /\bbuildOrder\b/,
-    /ENCORE_AUTH_KEY/,
-    /encore-cloud/,
   ])
+    assert.doesNotMatch(active, refused);
+  // And no line at all names the engine's cloud, a deploy-only secret, an account id or a Figentra region.
+  for (const refused of [/encore-cloud/, /ENCORE_AUTH_KEY/, /\b\d{12}\b/, /\b(me|eu)-central-\d\b/])
     assert.doesNotMatch(yaml, refused);
+  const lines = yaml.split("\n").length - 1;
+  assert.ok(lines >= 120 && lines <= 220, `complete but not bloated: ${lines} lines`);
   assert.match(yaml, /^# Purpose: .*\n(?:#.*\n)*# Governing contract: /m, "the four-field header");
   // Nothing in the app would read deploy settings: the Quality Gate is its only workflow.
   assert.deepEqual(

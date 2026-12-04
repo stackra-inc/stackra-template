@@ -122,6 +122,7 @@ words:
   - frontmatter
   - getenv
   - gorhom
+  - hsts
   - infisical
   - inplace
   - isbot

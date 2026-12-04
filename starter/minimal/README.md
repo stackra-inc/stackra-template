@@ -68,15 +68,15 @@ version. Until then `pnpm dev` serves the API: every service behind <http://loca
 
 ## What is here
 
-| Path                       | What it is                                                            |
-| -------------------------- | --------------------------------------------------------------------- |
-| `services/example`         | the example service; its `notes` module is the pattern to copy        |
-| `runway.yaml`              | the app's name, product key and dev ports; no deploy settings yet     |
-| `pnpm-workspace.yaml`      | the members and the catalogs: every version is pinned there           |
-| `mise.toml`                | the toolchain: node, pnpm and the tools the hooks and the gate run    |
-| `AGENTS.md`                | what a coding agent reads first: this app's facts, commands and rules |
-| `.mcp.yaml`                | the Stackra MCP server for coding agents                              |
-| `.github/workflows/ci.yml` | the Quality Gate, on every pull request and every push to `main`      |
+| Path                       | What it is                                                             |
+| -------------------------- | ---------------------------------------------------------------------- |
+| `services/example`         | the example service; its `notes` module is the pattern to copy         |
+| `runway.yaml`              | the app's name, product key, dev ports and how it ships, with defaults |
+| `pnpm-workspace.yaml`      | the members and the catalogs: every version is pinned there            |
+| `mise.toml`                | the toolchain: node, pnpm and the tools the hooks and the gate run     |
+| `AGENTS.md`                | what a coding agent reads first: this app's facts, commands and rules  |
+| `.mcp.yaml`                | the Stackra MCP server for coding agents                               |
+| `.github/workflows/ci.yml` | the Quality Gate, on every pull request and every push to `main`       |
 
 ## Commands
 
@@ -142,11 +142,12 @@ Every script in `package.json`, by what it is for. Run each from the repository 
 
 ## Deploy
 
-`runway.yaml` has no deploy settings yet, so this app runs on this machine only. A later Stackra
-version brings the deploy defaults; `runway.yaml` then names only what is this app's own (its
-region, domain and accounts). The [Stackra docs](https://docs.stackra.figentra.com) cover each
-target. Add a deploy workflow under `.github/workflows` once you have chosen one; the Quality Gate
-needs no secret.
+`runway.yaml` writes out how this app ships: the four environments (`dev`, `preview`, `staging`,
+`production`) and the main settings, each key marked must have or recommended, with its default.
+What needs an account, a region or a secret is commented out, so the app runs on this machine only
+until you uncomment it. The [Stackra docs](https://docs.stackra.figentra.com) cover each target. Add
+a deploy workflow under `.github/workflows` once you have chosen one; the Quality Gate needs no
+secret.
 
 ## Licence
 

@@ -1349,8 +1349,8 @@ test("no file a profile writes names this repository's own tooling or the starte
  * the engine needs as written (a file name, a key, a pin, an import, a generated name), and a permission rule of the
  * agent guard and the settings it sits beside, which this repository does not reword. An entry may be removed only
  * when its literal is gone from every shipped file: a later Stackra version drops each "required" one (its CLI stops
- * reading the name), the permission rules go when core's guard and settings stop naming the CLI, and the README entry
- * goes when the README change that removes that sentence lands. Each entry is checked to be still needed.
+ * reading the name), and the permission rules go when core's guard and settings stop naming the CLI. Each entry is
+ * checked to be still needed.
  */
 const ENGINE_NAME_ALLOWED = [
   ...[
@@ -1381,11 +1381,6 @@ const ENGINE_NAME_ALLOWED = [
     "required: the service dependency `stackra validate` holds to the root pin",
   ],
   ["AGENTS.md", "`stackra.encore`", "required: the root package.json key the pinned CLI reads"],
-  [
-    "README.md",
-    "Encore dev dashboard",
-    "temporary: the README change on feat/readme-brand-2026-12-04 removes this sentence",
-  ],
   ["cspell.config.yaml", "- encore", "required: the spelling word the lines allowed here use"],
   [
     "mise.toml",

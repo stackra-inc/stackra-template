@@ -19,12 +19,13 @@ resource (`notes`) through the actions pipeline. Read the README for what each f
   A tenant-owned table is declared with `BelongsToTenant` and `t.belongsToTenant()`; never hand-write its policy.
 - Keep `@stackra/tenancy` (and `@stackra/database`, `@stackra/testing`) in `package.json`: without it gen refuses the
   `BelongsToTenant` model and writes no tenant-isolation test.
-- The forced row policy is what isolates the rows. Gen does not yet bind the pipeline's `CallIsolation`,
-  `TenancyCheck` or `UnitOfWork` in a server, so a deployed call runs with no tenant and the policy fails
-  closed: no note is shown or written. Never work around it by setting `app.tenant_id` yourself or by a session-level
-  `SET`; keep `note-wiring.test.ts` and drop each `.fails` once the core pin binds the port.
+- The forced row policy is what isolates the rows. Since core 0.34.0 gen binds the pipeline's `CallIsolation` and
+  `UnitOfWork` in a server, so a deployed call runs under its tenant; it still does not bind `TenancyCheck` here (it
+  needs a placement map other than the empty `memory` one). Never work around a missing port by setting
+  `app.tenant_id` yourself or by a session-level `SET`; keep `note-wiring.test.ts` and drop its `.fails` once the core
+  pin binds `TenancyCheck` for this service.
 - Every read and write of a note goes through `NoteService` inside an action or query, so it runs in the pipeline's
-  isolation transaction once `CallIsolation` is bound.
+  isolation transaction, which `CallIsolation` opens.
 - A write is at least L2 and declares its `idempotency`; a create is `Idempotency.Required`. A refusal is a class in
   `errors/` with a stable code.
 - Events are recorded on the model (`note.record(...)`) and carry ids only, never a title or a text.
@@ -36,7 +37,7 @@ resource (`notes`) through the actions pipeline. Read the README for what each f
   call's actor, never from input.
 - Keep the `compliance` drivers (legal holds, subject salts): without them nothing is held. A host that runs a
   compliance service replaces the hold registry with that service's driver.
-- Bind no `AuditTrail` while the catalog's `@stackra/access-log` is 0.33.0: the pipeline awaits the trail inside each
+- Bind no `AuditTrail` while the catalog's `@stackra/access-log` is 0.34.0: the pipeline awaits the trail inside each
   call's transaction, and that release cannot append on Postgres, so every write would roll back. The
   catalog bump to the release with the fix adds the driver and its integration case.
 

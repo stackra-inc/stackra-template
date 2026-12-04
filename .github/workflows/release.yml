@@ -303,8 +303,9 @@ jobs:
       # was installed (node_modules); `--ignore-npm-errors` is needed because it shells out to
       # `npm ls`, which reports the devDependency-only peer graphs of transitive tools as errors even
       # though pnpm installed fine.
+      # npm runs it: pnpm 12's `pnpm sbom` is its own command, and cyclonedx-npm refuses pnpm as runner.
       - name: Generate SBOM (CycloneDX)
-        run: pnpm sbom
+        run: npm run sbom
 
       - name: Upload SBOM as release artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

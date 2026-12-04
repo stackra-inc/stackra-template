@@ -216,10 +216,10 @@ folder.
   `.agents/` holds the rules, skills and sub-agents it points to.
 - **Stackra MCP** ([`.mcp.yaml`](../.mcp.yaml)): a local server that answers from this project's
   generated facts (kinds, manifests, routes, wiring). It is also the one path to the service
-  runtime's local tools (`encore_*`, a prefix the pinned CLI sets, with the app id from
-  `runway.yaml`), so `.mcp.yaml` has no separate server for them. The other servers in the file are
-  docs and tool servers for the stack (HeroUI, Uniwind, Expo, Cloudflare, AWS, PostHog, Playwright,
-  Context7, Sentry) and a read-only Linear.
+  runtime's local tools (`encore_*`, a prefix the pinned CLI sets; the runtime runs with no hosted
+  app link, so `runway.yaml` holds no app id), so `.mcp.yaml` has no separate server for them. The
+  other servers in the file are docs and tool servers for the stack (HeroUI, Uniwind, Expo,
+  Cloudflare, AWS, PostHog, Playwright, Context7, Sentry) and a read-only Linear.
 - **Quality tooling**: oxlint and oxfmt, Vitest, knip, cspell (enforced in the hook and the gate),
   lefthook, commitlint, changesets and gitleaks, all pinned through pnpm catalogs and `mise.toml`;
   Renovate (`renovate.json5`) proposes the updates.
@@ -537,7 +537,7 @@ The example domain, a reserved one: `acme.example`.
 
 | Value                                                     | Where                                                                                                               | Put                                                                           |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| the root package `name`                                   | `package.json`, `runway.yaml` (`project`, `providers.encore.app`, GitHub), `stackra.lock.yaml`                      | your project name and hosting app id                                          |
+| the root package `name`                                   | `package.json`, `runway.yaml` (`project`, GitHub), `stackra.lock.yaml`                                              | your project name                                                             |
 | the product key                                           | `runway.yaml` (`product.key`); the examples' package names follow it, so regenerate or delete them after the change | your product key                                                              |
 | the organisation                                          | `runway.yaml` (GitHub, Sentry), `.github/ISSUE_TEMPLATE/config.yml` (security advisory URL)                         | your GitHub and Sentry organisations                                          |
 | the platform team handle                                  | `.github/CODEOWNERS`, `runway.yaml` (production reviewers), `CONTRIBUTING.md` (conduct reports)                     | your GitHub team                                                              |

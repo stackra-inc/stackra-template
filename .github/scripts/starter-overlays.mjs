@@ -8,8 +8,8 @@
  *          drift check; UNLICENSED), pnpm-workspace.yaml (no Figentra scope), mise.toml (no Pulumi: the app has no
  *          deploy settings), .mcp.yaml (the Stackra
  *          server only, its entry unchanged), .claude/settings.json (no bot identity, no Figentra permissions,
- *          no allow for a tool the app does not use; every other guard kept, and only the hook that runs the agent
- *          guard),
+ *          no allow for a tool the app does not use, its own MCP server approved by name; every other guard kept,
+ *          and only the hook that runs the agent guard),
  *          lefthook.yml (no build box), .github/workflows/ci.yml (no Figentra registry token, so the gate reads no
  *          credential; its two test steps stay as the root has them; no ruleset file or example drift check),
  *          CLAUDE.md (the one line that points at AGENTS.md), the oxfmt, oxlint and cspell configs (only the members
@@ -602,7 +602,11 @@ function guardHooks(hooks) {
 
 /**
  * The root's allow rules for tools a minimal app neither ships nor uses: Cloudflare's and Expo's CLIs, Infisical (its
- * CLI and docs), Swift's Mint runner and OpenCode's docs. Their ask and deny guards stay.
+ * CLI and docs), Swift's Mint runner and OpenCode's docs. Their ask and deny guards stay. Also (permissions audit,
+ * 2026-12-04, owner's approval): `docker build` (the app has no Dockerfile), the Encore CLI (Encore is the hidden
+ * engine; the app's agents run `pnpm dev`, `pnpm test` and `pnpm db:*`, and `encore db conn-uri` prints a database
+ * password; Encore's docs stay, for the engine's own errors), Expo's and the AI SDK's docs (no mobile app and no AI
+ * SDK in the app) and shfmt (not in the app's toolchain, and the app has no shell scripts). The root keeps all five.
  */
 const UNUSED_ALLOWS = [
   "Bash(mint *)",
@@ -611,6 +615,12 @@ const UNUSED_ALLOWS = [
   "Bash(infisical *)",
   "Bash(wrangler *)",
   "Bash(eas *)",
+  // Permissions audit, 2026-12-04: the five allows below are the root's, unused by a minimal app (see above).
+  "Bash(docker build *)",
+  "Bash(encore *)",
+  "WebFetch(domain:docs.expo.dev)",
+  "WebFetch(domain:ai-sdk.dev)",
+  "Bash(shfmt *)",
 ];
 
 /** An allow of Figentra's own setup: its CLI, the bot and its scripts, Linear through its script, Flow. */
@@ -630,7 +640,9 @@ const GUARDS = new Set(["ask", "deny"]);
  * Figentra's own setup (FIGENTRA_RULE, but for DOCS_ALLOW), of tools the app does not use (UNUSED_ALLOWS) or of MCP
  * servers it does not ship (only OUTSIDE_MCP's are allowed). Every ask and deny rule of the root stays, Figentra's
  * bot, Linear and secrets import guards included: a guard on a tool the app has not installed costs nothing, it must
- * be there on the day the app adds the tool, and only the owner drops one.
+ * be there on the day the app adds the tool, and only the owner drops one. In place of the root's approval of every
+ * project MCP server, the app approves its own servers by name (`enabledMcpjsonServers`: OUTSIDE_MCP), so the first
+ * session does not stop on the server approval prompt; Claude Code applies it only once the folder is trusted.
  * @param source - the root .claude/settings.json.
  * @returns the app's settings.
  * @throws Error when the root has none of the rules a drop names, or when Figentra's name is left outside the guards.
@@ -656,6 +668,8 @@ function claudeSettings(source) {
   value.hooks = guardHooks(value.hooks);
   if (value.hooks === undefined) delete value.hooks;
   delete value.enableAllProjectMcpServers;
+  // The app's own MCP servers by name: what its `.mcp.yaml` ships (mcpYaml keeps OUTSIDE_MCP only).
+  value.enabledMcpjsonServers = [...OUTSIDE_MCP];
   for (const key of identity) Reflect.deleteProperty(value.env, key);
   // An unused allow the root has already dropped is done, not an error: the app must not allow it either way.
   if (Array.isArray(value.permissions?.allow))

@@ -209,6 +209,7 @@ words:
   - tsgo
   - typecheck
   - typegen
+  - typescriptlang
   - typesense
   - undici
   - upstash

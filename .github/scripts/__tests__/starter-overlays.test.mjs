@@ -925,31 +925,47 @@ const MINIMAL_ALLOWS = [
   "Bash(docker ps*)",
   "Bash(docker logs *)",
   "Bash(docker compose *)",
-  "Bash(docker build *)",
   "Bash(lefthook *)",
   "Bash(gitleaks *)",
   "Bash(oxfmt *)",
   "Bash(oxlint *)",
-  "Bash(shfmt *)",
   "Bash(jq *)",
+  "Bash(mkdir *)",
+  // The app's own MCP server (`stackra mcp`): the tools that run what `pnpm *` already allows, not its Encore proxy.
+  "mcp__stackra__manifest",
+  "mcp__stackra__validate",
+  "mcp__stackra__gen",
+  "mcp__stackra__new",
+  "mcp__stackra__verify",
   "WebFetch(domain:code.claude.com)",
   "WebFetch(domain:docs.anthropic.com)",
   "WebFetch(domain:turborepo.com)",
   "WebFetch(domain:pnpm.io)",
   "WebFetch(domain:heroui.com)",
   "WebFetch(domain:encore.dev)",
-  "WebFetch(domain:docs.expo.dev)",
   "WebFetch(domain:developers.cloudflare.com)",
   "WebFetch(domain:vitest.dev)",
   "WebFetch(domain:github.com)",
   "WebFetch(domain:raw.githubusercontent.com)",
-  "WebFetch(domain:ai-sdk.dev)",
+  // The docs of the app's stack (permissions audit, 2026-12-04): Vite, React and Tailwind for a web app, Zod,
+  // Postgres and Testcontainers for the service, oxc, mise, TypeScript and Node for the toolchain, and the web
+  // platform.
+  "WebFetch(domain:vite.dev)",
+  "WebFetch(domain:react.dev)",
+  "WebFetch(domain:tailwindcss.com)",
+  "WebFetch(domain:zod.dev)",
+  "WebFetch(domain:oxc.rs)",
+  "WebFetch(domain:mise.jdx.dev)",
+  "WebFetch(domain:www.typescriptlang.org)",
+  "WebFetch(domain:nodejs.org)",
+  "WebFetch(domain:developer.mozilla.org)",
+  "WebFetch(domain:www.postgresql.org)",
+  "WebFetch(domain:node.testcontainers.org)",
   DOCS_ALLOW,
   "Bash(pnpm *)",
   "Bash(mise *)",
   "Bash(git *)",
   "Bash(cd *)",
-  "Bash(encore *)",
 ];
 
 test("the minimal app allows exactly the named rules, none for a tool it does not use", () => {
@@ -1444,7 +1460,7 @@ const ENGINE_NAME_ALLOWED = [
   ]),
   ...[
     "domain:encore.dev",
-    "Bash(encore *)",
+    // No `Bash(encore *)` here: the minimal app drops that allow (UNUSED_ALLOWS, permissions audit 2026-12-04).
     "Bash(encore env delete*)",
     "Bash(encore db reset*)",
     "mcp__encore-cloud__",
@@ -2121,10 +2137,12 @@ test("a transform drops what it names and refuses a Figentra token it cannot pla
     hooks: { PreToolUse: [] },
     enableAllProjectMcpServers: true,
   };
-  // Only allows leave: every ask and deny guard stays, Figentra's bot and Linear ones included.
+  // Only allows leave: every ask and deny guard stays, Figentra's bot and Linear ones included. The approval of every
+  // project MCP server becomes the approval of the app's own servers by name.
   assert.deepEqual(JSON.parse(transforms.claudeSettings(JSON.stringify(rootSettings))), {
     env: { GIT_EDITOR: "true" },
     permissions: { allow: ["mcp__stackra", "Bash(jq *)"], ...guards },
+    enabledMcpjsonServers: ["stackra"],
   });
   // An unused allow the root has already dropped is done: the app still allows none of them.
   const withoutUnused = {

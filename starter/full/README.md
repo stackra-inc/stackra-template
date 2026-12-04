@@ -100,9 +100,7 @@ Every change that ships carries a changeset in `.changeset/`.
 
 Merging the version pull request that Changesets opens cuts the release.
 
-The notes are in [Releases][releases] and in each package's `CHANGELOG.md`.
-
-[releases]: https://github.com/stackra-inc/stackra-template/releases
+The notes are in each package's `CHANGELOG.md` and in this repository's GitHub releases.
 
 ## Security
 
@@ -113,7 +111,3 @@ Never report one in a public issue or pull request.
 ## Licence
 
 Released under the MIT licence. See [LICENSE](LICENSE).
-
----
-
-<p align="center"><sub>acme-platform is made by Figentra Technologies L.L.C · <a href="https://figentra.com">figentra.com</a></sub></p>

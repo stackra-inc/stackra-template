@@ -1147,7 +1147,9 @@ const FULL_README_HEAD = [
 /**
  * README.md for a full app: its own head (FULL_README_HEAD) in place of the template's banner, title, tagline, badges
  * and introduction, then the root sections a full app keeps (FULL_SECTIONS; the "Quick start" on creating an app is
- * dropped), without the console (a full app has no `apps/`), the starter profiles and their files.
+ * dropped), without the console (a full app has no `apps/`), the starter profiles and their files. An app's page
+ * points at nothing of the template's repository (its releases link goes; the security link is the relative
+ * SECURITY.md the app ships) and credits no author (the template's footer goes).
  * @param source - the root README.md.
  * @returns the full app's README.md.
  */
@@ -1170,7 +1172,13 @@ function fullReadme(source) {
       "To work on the template itself, clone this repository, then run:",
       "In this repository, or a fresh clone of it, run:",
     ],
-    ["<sub>Stackra template is made by", "<sub>acme-platform is made by"],
+    // An app's page never points at the template's repository: its releases are the app's own.
+    [
+      /The notes are in \[Releases\]\[releases\] and in each package's `CHANGELOG\.md`\.\n\n\[releases\]: \S+\n/,
+      "The notes are in each package's `CHANGELOG.md` and in this repository's GitHub releases.\n",
+    ],
+    // The template's footer credits Figentra as its maker; an app names no author on its front page.
+    [/\n---\n\n<p align="center"><sub>Stackra template is made by [^\n]*<\/p>\n$/, ""],
     [CONSOLE_SENTENCE, ""],
     [CONSOLE_ROW, ""],
     [STARTER_ROW, ""],
@@ -1184,6 +1192,9 @@ function fullReadme(source) {
     "Stackra template",
     "the template itself",
     "badge",
+    // The template's repository (its releases, security policy, CI) and an author credit.
+    "stackra-template",
+    "is made by",
   ]);
 }
 

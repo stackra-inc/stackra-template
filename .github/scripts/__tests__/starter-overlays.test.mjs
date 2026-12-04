@@ -1370,6 +1370,14 @@ test("the internal and full front pages describe the app they ship, not the temp
   // A full app is made from the lean starter; it is not the starter.
   const readme = read(full.get("README.md"));
   assert.doesNotMatch(readme, /the \*\*lean starter\*\*|: the lean starter;|D16/);
+  // Every created app's front page is the app's own: it points at nothing of the template's repository (its
+  // releases, security policy or CI) and credits no author, so a full app's security link is the SECURITY.md it ships.
+  for (const [name, files] of PROFILES) {
+    const page = read(files.get("README.md"));
+    assert.doesNotMatch(page, /stackra-template|is made by/, `${name} README.md`);
+  }
+  assert.match(readme, /\[security policy\]\(SECURITY\.md\)/);
+  assert.equal(full.get("SECURITY.md"), "SECURITY.md", "full ships the policy its README links");
 });
 
 test("the internal profile has no licence, brand images, changesets or package release", () => {

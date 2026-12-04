@@ -516,9 +516,9 @@ scope (`@stackra/loyalty-kit`) or `<service>/<module>` for a consumed service mo
 there shadows the owner's file at the same path: no keyword, no `.override.tsx` suffix.
 
 ```text
-apps/mobile/src/overrides/commerce/orders/assets/lang/ar/orders.json                         keys merged over the owner's
-apps/console/src/overrides/@stackra/loyalty-kit/src/react/points-balance/points-balance.tsx  renderer shadow
-apps/console/src/overrides/@stackra/loyalty-kit/src/node/resources/loyalty-account/points-balance.widget.ts
+<member>/src/overrides/commerce/orders/assets/lang/ar/orders.json                        keys merged over the owner's
+<member>/src/overrides/@stackra/loyalty-kit/src/react/points-balance/points-balance.tsx  renderer shadow
+<member>/src/overrides/@stackra/loyalty-kit/src/node/resources/loyalty-account/points-balance.widget.ts
 ```
 
 A shadow keeps its base's name and imports the base under a `Base` alias; there are no

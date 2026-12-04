@@ -1127,6 +1127,35 @@ test("every spelling list holds only words its tree's checked files use, each gr
   }
 });
 
+/**
+ * The files that may still name the removed console's folder: core's skills (copied as core ships them; a stale
+ * mention there is a core change), the agent guard's test fixtures (commands the guard must refuse whatever folder
+ * they name), and the overlay script and its test, which name it only to refuse it in a derived page.
+ */
+const CONSOLE_FOLDER_ALLOWED = [
+  ".agents/skills/**",
+  ".github/scripts/__tests__/agent-guard.test.mjs",
+  ".github/scripts/__tests__/agent-guard-corpus.mjs",
+  ".github/scripts/starter-overlays.mjs",
+  ".github/scripts/__tests__/starter-overlays.test.mjs",
+];
+
+test("no file the template tracks or a profile ships names the removed console's folder", () => {
+  const folder = ["apps", "console"].join("/");
+  for (const [name, files] of [
+    ["the template", new Map(tracked.map((path) => [path, path]))],
+    ...PROFILES,
+  ])
+    assert.deepEqual(
+      [...files]
+        .filter(([target]) => !matchesAny(target, CONSOLE_FOLDER_ALLOWED))
+        .filter(([, source]) => existsSync(source) && read(source).includes(folder))
+        .map(([target]) => target),
+      [],
+      `${name}: no file names ${folder}`,
+    );
+});
+
 test("no app member is left: no profile has an apps/ folder and no minimal file names the docs app", () => {
   // The docs app went first; the console followed (owner, 2026-12-04): Stackra will serve it from a published
   // shell, so the template tracks nothing under apps/ and its workspace has no apps/* glob.

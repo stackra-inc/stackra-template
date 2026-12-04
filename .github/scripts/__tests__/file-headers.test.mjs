@@ -85,8 +85,6 @@ const ALLOWED = new Map([
   ["services/example/AGENTS.md", "not given a header yet"],
   ["packages/application/example/README.md", "not given a header yet"],
   ["packages/application/example/AGENTS.md", "not given a header yet"],
-  ["apps/console/README.md", "not given a header yet"],
-  ["apps/console/AGENTS.md", "not given a header yet"],
   [".changeset/README.md", "not given a header yet"],
   ["opencode.jsonc", "not given a header yet"],
   [".github/CODEOWNERS", "not given a header yet"],

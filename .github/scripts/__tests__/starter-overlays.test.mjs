@@ -38,6 +38,7 @@ import { test } from "node:test";
 import { STARTER_OVERLAYS } from "../starter-overlays.mjs";
 
 const {
+  BRAND_MARKS,
   FURNITURE,
   INTERNAL_LEFT_OUT,
   LATER_AGENT_PATHS,
@@ -47,10 +48,12 @@ const {
   OVERLAY_SUFFIX,
   DERIVED,
   SPELLING_GROUPS,
+  TEMPLATE_BRAND_IMAGES,
   TEMPLATE_TOOLING,
   UNUSED_ALLOWS,
   deriveOverlays,
   edit,
+  htmlTargets,
   matchesAny,
   overlaySource,
   profileFiles,
@@ -1380,6 +1383,79 @@ test("the internal and full front pages describe the app they ship, not the temp
   assert.equal(full.get("SECURITY.md"), "SECURITY.md", "full ships the policy its README links");
 });
 
+/** The markers around a created app's Built with Stackra block (`builtWithStackra` in the overlay script). */
+const STRIP_START = "<!-- Built with Stackra: start";
+const STRIP_END = "<!-- Built with Stackra: end -->";
+
+/** A page's Built with Stackra block, from its start marker to its end marker. */
+const strip = (page) => page.slice(page.indexOf(STRIP_START), page.indexOf(STRIP_END));
+
+test("every relative image, source and link of each created app's README is a file that app has", () => {
+  // Backticked paths and Markdown links are `namedPaths`' job (minimal); an HTML `src`, `srcset` or `href` to a
+  // missing file would ship a broken image and fail nothing else, so each is held to the profile's own files.
+  for (const [name, files] of PROFILES) {
+    const missing = htmlTargets(read(files.get("README.md"))).filter((path) => !files.has(path));
+    assert.deepEqual(missing, [], `${name} README.md`);
+  }
+});
+
+test("a created app's README opens with its own title, then a small Built with Stackra block", () => {
+  for (const [name, files] of [
+    ["minimal", minimal],
+    ["full", full],
+  ]) {
+    const page = read(files.get("README.md"));
+    const [title, start, end] = ["# acme-platform\n", STRIP_START, STRIP_END].map((piece) =>
+      page.indexOf(piece),
+    );
+    const firstSection = page.search(/^## /m);
+    assert.ok(title >= 0 && title < start, `${name}: the app's title comes first`);
+    assert.ok(
+      start < end && end < firstSection,
+      `${name}: the block sits before the first section`,
+    );
+    const block = page.slice(start, end);
+    // A strip, not a banner: the mark at a small height, no template banner or social preview.
+    assert.match(
+      block,
+      /<img src="\.github\/assets\/brand\/stackra-horizontal\.light\.en\.svg" [^>]*height="32"/,
+    );
+    assert.doesNotMatch(block, /readme-banner|social-preview|<h1/);
+    assert.match(block, /One backend, every surface\./, `${name}: the tagline`);
+    assert.match(block, /Delete it, or put your own brand here/, `${name}: the owner may drop it`);
+  }
+  // `full` shows the same block as `minimal`, with the licence it has.
+  const fullBlock = strip(read(full.get("README.md"))).replace(/^ *<a href="LICENSE">.*\n/m, "");
+  assert.equal(fullBlock.replaceAll(/\s+/g, " "), strip(text("README.md")).replaceAll(/\s+/g, " "));
+});
+
+test("a profile that shows the Stackra mark ships the mark and its notice, and no template banner", () => {
+  for (const path of BRAND_MARKS) assert.ok(tracked.includes(path), `${path} is in the template`);
+  for (const [name, files] of PROFILES) {
+    const shows = read(files.get("README.md")).includes(STRIP_START);
+    for (const path of BRAND_MARKS)
+      assert.equal(
+        files.has(path),
+        shows,
+        `${name} writes ${path} exactly when its README shows the mark`,
+      );
+  }
+  // The template's own banners, social preview and lockups stay Figentra's furniture.
+  for (const glob of TEMPLATE_BRAND_IMAGES) {
+    const matched = tracked.filter((path) => matchesAny(path, [glob]));
+    assert.ok(matched.length > 0, `${glob} matches a tracked file`);
+    for (const path of matched) assert.ok(!minimal.has(path), `minimal never writes ${path}`);
+  }
+  // The notice's wording is what allows the block: shown unmodified, to say a project is built with Stackra.
+  assert.match(
+    read(".github/assets/NOTICE"),
+    /may be shown unmodified to say that a project is built with Stackra/,
+  );
+  // Neither app without a licence gets the MIT licence or the root NOTICE with the marks.
+  for (const path of ["LICENSE", "NOTICE"])
+    assert.ok(!minimal.has(path), `minimal never writes ${path}`);
+});
+
 test("the internal profile has no licence, brand images, changesets or package release", () => {
   for (const path of [
     "LICENSE",
@@ -1503,11 +1579,13 @@ const reshaped = ({ path, json }) =>
 
 test("every transform throws when its root file lacks an anchor it edits", async (t) => {
   for (const overlay of DERIVED) {
-    const { profile = "minimal", path, from = path, derive } = overlay;
+    const { profile = "minimal", path, from = path, derive, withReader = false } = overlay;
+    // A `withReader` transform reads other files too (deriveOverlays passes the reader the same way).
+    const run = (source) => (withReader ? derive(source, read) : derive(source));
     await t.test(`${profile} ${path}`, () => {
-      assert.doesNotThrow(() => derive(read(from)), "the root file as it is derives");
+      assert.doesNotThrow(() => run(read(from)), "the root file as it is derives");
       assert.throws(
-        () => derive(reshaped(overlay)),
+        () => run(reshaped(overlay)),
         /changed shape and has no|: no /,
         "a root file without the anchors fails",
       );

@@ -1,6 +1,6 @@
 <!--
 Stackra file contract:
-Purpose: the front page of an app made by `stackra create`: what it holds, how to start it and the commands.
+Purpose: the front page of an app made by `stackra create`: its name and description, a small block saying it is built with Stackra (the unmodified mark from .github/assets/brand/, its versions and an introduction; the app's owner may delete it), what it holds, how to start it and the commands.
 Boundary: orientation only; the rules are AGENTS.md and the framework is the Stackra docs.
 Runtime: none (documentation)
 Governing contract: Stackra ADR 0515 (the starter's minimal profile)
@@ -10,6 +10,35 @@ Governing contract: Stackra ADR 0515 (the starter's minimal profile)
 
 A [Stackra](https://docs.stackra.figentra.com) app: a web console and one service with two modules.
 It is yours: rename, replace or delete anything here.
+
+<!-- Built with Stackra: start. Delete from here to the end marker to drop this block. -->
+
+<p>
+  <a href="https://docs.stackra.figentra.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset=".github/assets/brand/stackra-horizontal.dark.en.svg" />
+      <img src=".github/assets/brand/stackra-horizontal.light.en.svg" alt="Stackra" height="32" />
+    </picture>
+  </a>
+</p>
+
+<p>
+  <a href="https://docs.stackra.figentra.com"><img alt="Built with Stackra" src="https://img.shields.io/badge/built%20with-Stackra-1A2026" /></a>
+  <a href="pnpm-workspace.yaml"><img alt="Stackra CLI 0.33.0" src="https://img.shields.io/badge/Stackra%20CLI-0.33.0-647282" /></a>
+  <a href="mise.toml"><img alt="Node 24" src="https://img.shields.io/badge/Node-24-647282" /></a>
+  <a href="mise.toml"><img alt="pnpm 12" src="https://img.shields.io/badge/pnpm-12-647282" /></a>
+  <a href="pnpm-workspace.yaml"><img alt="TypeScript 7" src="https://img.shields.io/badge/TypeScript-7-647282" /></a>
+</p>
+
+**About Stackra.** One backend, every surface. Stackra is a TypeScript framework for products that
+ship one backend to many surfaces: you write the behaviour once, in services, and `stackra gen`
+derives the endpoints, the wiring and a typed client for each surface. Learn it in the
+[Stackra docs](https://docs.stackra.figentra.com).
+
+<sub>This block says the app is built with Stackra. Delete it, or put your own brand here, when you
+like; the Stackra mark may be shown only unmodified (see `.github/assets/NOTICE`).</sub>
+
+<!-- Built with Stackra: end -->
 
 ## Start
 

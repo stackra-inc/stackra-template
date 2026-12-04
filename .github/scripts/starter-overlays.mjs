@@ -135,6 +135,30 @@ const INTERNAL_LEFT_OUT = [
 ];
 
 /**
+ * The Stackra marks a created app's README shows in its "Built with Stackra" block, and the notice that comes with
+ * them: the brand kit's horizontal logo (light and dark, outlined, byte for byte as the kit has it) and
+ * .github/assets/NOTICE, whose wording allows showing them unmodified to say a project is built with Stackra. They
+ * live in `.github/assets/`, the one folder whose NOTICE (and the root NOTICE's MIT exclusion) already covers the
+ * Stackra brand images, so the same files reach every profile that shows the block with the notice beside them.
+ */
+const BRAND_MARKS = [
+  ".github/assets/NOTICE",
+  ".github/assets/brand/stackra-horizontal.light.en.svg",
+  ".github/assets/brand/stackra-horizontal.dark.en.svg",
+];
+
+/**
+ * The template's own brand images, which no created app's README shows: the banners of the template's front page,
+ * the social preview GitHub shows for this repository, and the endorsed lockups. Figentra's furniture: only `full`,
+ * the whole template, writes them.
+ */
+const TEMPLATE_BRAND_IMAGES = [
+  ".github/assets/social-preview.png",
+  ".github/assets/brand/readme-banner-*.png",
+  ".github/assets/brand/stackra-endorsed-*.svg",
+];
+
+/**
  * Figentra's furniture: the paths a minimal app never gets. Only `internal` and `full` write them. `.claude/settings.json`
  * is not here: the minimal profile writes its clean overlay instead.
  */
@@ -142,7 +166,8 @@ const FURNITURE = [
   "opencode.jsonc",
   ".github/CODEOWNERS",
   ".github/actions/**",
-  ".github/assets/**",
+  // The template's own brand images; a minimal app gets only BRAND_MARKS of `.github/assets/`.
+  ...TEMPLATE_BRAND_IMAGES,
   // The catalog bump opens its pull request as Figentra's bot, with Figentra's registry token.
   ".github/workflows/catalog-latest.yml",
   ".github/workflows/deploy.yml",
@@ -1145,18 +1170,56 @@ const FULL_README_HEAD = [
 ].join("\n");
 
 /**
- * README.md for a full app: its own head (FULL_README_HEAD) in place of the template's banner, title, tagline, badges
- * and introduction, then the root sections a full app keeps (FULL_SECTIONS; the "Quick start" on creating an app is
+ * The "Built with Stackra" block of a created app's README, from its start marker to its end marker: the unmodified
+ * Stackra mark (BRAND_MARKS) linked to the docs, a row of static badges (built with Stackra and the versions the app
+ * pins), a short introduction to Stackra with the docs link, and one line telling the app's owner the block may go.
+ * A small strip under the app's own title, not a banner, so the page still reads as the app's.
+ */
+const BUILT_WITH_STACKRA =
+  /^<!-- Built with Stackra: start[\s\S]*?<!-- Built with Stackra: end -->\n/m;
+
+/** The badge-row line of the block that states the TypeScript major; the licence badge follows it. */
+const TYPESCRIPT_BADGE = /^ *<a href="pnpm-workspace\.yaml"><img alt="TypeScript [^\n]*\n/m;
+
+/**
+ * The Built with Stackra block as a profile's README shows it: the minimal README's own block (the one hand-written
+ * source, whose versions the README badge test holds to their pins), plus a licence badge when the profile is
+ * licensed. A badge never states a licence the app does not have: `minimal` and `internal` are `UNLICENSED`.
+ * @param minimal - the minimal app's README.md (starter/minimal/README.md).
+ * @param licence - the profile's package.json `license`.
+ * @returns the block, its end marker's newline included.
+ * @throws Error when the minimal README has no block or no TypeScript badge to place the licence after.
+ * @example
+ * builtWithStackra(read("starter/minimal/README.md"), "MIT"); // the block with a "licence MIT" badge
+ */
+function builtWithStackra(minimal, licence) {
+  const block = BUILT_WITH_STACKRA.exec(minimal)?.[0];
+  anchored(MINIMAL_README, block === undefined ? ["Built with Stackra block"] : []);
+  if (licence === undefined || licence === "UNLICENSED") return block;
+  anchored(MINIMAL_README, TYPESCRIPT_BADGE.test(block) ? [] : ["TypeScript badge"]);
+  const badge =
+    `  <a href="LICENSE"><img alt="Licence ${licence}" ` +
+    `src="https://img.shields.io/badge/licence-${encodeURIComponent(licence).replaceAll("-", "--")}-647282" /></a>\n`;
+  return block.replace(TYPESCRIPT_BADGE, (line) => `${line}${badge}`);
+}
+
+/**
+ * README.md for a full app: its own head (FULL_README_HEAD) and the Built with Stackra block (`builtWithStackra`, with
+ * the MIT licence badge) in place of the template's banner, title, tagline, badges and introduction, then the root
+ * sections a full app keeps (FULL_SECTIONS; the "Quick start" on creating an app is
  * dropped), without the console (a full app has no `apps/`), the starter profiles and their files. An app's page
  * points at nothing of the template's repository (its releases link goes; the security link is the relative
  * SECURITY.md the app ships) and credits no author (the template's footer goes).
  * @param source - the root README.md.
+ * @param read - returns a file's text by path from the repository root (the minimal README, the root package.json).
  * @returns the full app's README.md.
  */
-function fullReadme(source) {
+function fullReadme(source, read) {
   const sections = readmeSections(source);
   const body = FULL_SECTIONS.map((title) => sections.get(title)).join("");
-  const text = edit("README.md", `${FULL_README_HEAD}${body}`, [
+  // The same strip as a minimal app's, with the licence a full app has (the root package.json's, MIT).
+  const strip = builtWithStackra(read(MINIMAL_README), JSON.parse(read("package.json")).license);
+  const text = edit("README.md", `${FULL_README_HEAD}${strip}\n${body}`, [
     // The app is made from the lean starter; it is not the starter itself.
     [
       "This repository is the **lean starter** for a product repository",
@@ -1191,7 +1254,8 @@ function fullReadme(source) {
     "Use this template",
     "Stackra template",
     "the template itself",
-    "badge",
+    // Not "badge": the Built with Stackra block has badges. What the ban guarded, the template's own badge row
+    // (its CI and releases), is the template's repository, refused below.
     // The template's repository (its releases, security policy, CI) and an author credit.
     "stackra-template",
     "is made by",
@@ -1375,12 +1439,15 @@ const MINIMAL_README = `${OVERLAY_DIR}/README.md`;
  * README.md for an internal app: the minimal app's front page, plus what Figentra's setup adds (the MCP servers,
  * the deploy workflow, the agent setup). It starts from the minimal app's page, not the root one, because an
  * internal app has the minimal app's members and, like it, no licence, brand images or template guide
- * (INTERNAL_LEFT_OUT): its licence section stays the minimal app's `UNLICENSED` one.
+ * (INTERNAL_LEFT_OUT): its licence section stays the minimal app's `UNLICENSED` one, and the Built with Stackra
+ * block goes, since the marks it shows are under `.github/assets/`, which an internal app leaves out.
  * @param source - the minimal app's README.md (starter/minimal/README.md).
  * @returns the internal app's README.md.
  */
 function internalReadme(source) {
   const text = edit(MINIMAL_README, source, [
+    // The marks it shows are under `.github/assets/`, which an internal app leaves out (INTERNAL_LEFT_OUT).
+    [BUILT_WITH_STACKRA, ""],
     [
       "Governing contract: Stackra ADR 0515 (the starter's minimal profile)",
       "Governing contract: Stackra ADR 0515 (the starter's internal profile)",
@@ -1569,7 +1636,8 @@ function productRelease(source) {
  * Each derived overlay: the profile it belongs to (`minimal` when unnamed), its target path, the file it comes from
  * (`from`, the root file at the target path when unnamed) and its transform. `json` overlays are compared parsed,
  * `markdown` ones with their layout dropped (see `sameOverlay`), the rest byte for byte. A `guarded` minimal overlay
- * keeps guard lists that name Figentra's tools, so its transform runs the Figentra token check on the rest itself.
+ * keeps guard lists that name Figentra's tools, so its transform runs the Figentra token check on the rest itself. A
+ * `withReader` transform gets the file reader as its second argument, to read files besides its source.
  */
 const DERIVED = [
   { path: "package.json", derive: packageJson, json: true },
@@ -1629,7 +1697,7 @@ const DERIVED = [
     derive: (source) => productPackageJson(source, "full"),
     json: true,
   },
-  { profile: "full", path: "README.md", derive: fullReadme, markdown: true },
+  { profile: "full", path: "README.md", derive: fullReadme, markdown: true, withReader: true },
   { profile: "full", path: "AGENTS.md", derive: fullAgents },
   {
     profile: "full",
@@ -1676,8 +1744,11 @@ function deriveOverlays(read) {
       json = false,
       markdown = false,
       guarded = false,
+      withReader = false,
     }) => {
-      const text = derive(read(from));
+      // A `withReader` transform also reads other files (the full README takes the minimal README's Built with
+      // Stackra block and the root package.json's licence); the rest take a second argument of their own.
+      const text = withReader ? derive(read(from), read) : derive(read(from));
       return {
         profile,
         path,
@@ -2075,6 +2146,7 @@ function spellingOverlays(read, tracked, manifest) {
 
 /** What the tests reach. */
 export const STARTER_OVERLAYS = {
+  BRAND_MARKS,
   DEV_SERVERS,
   FIGENTRA_TOKENS,
   FURNITURE,
@@ -2086,6 +2158,7 @@ export const STARTER_OVERLAYS = {
   OVERLAY_SUFFIX,
   DERIVED,
   SPELLING_GROUPS,
+  TEMPLATE_BRAND_IMAGES,
   TEMPLATE_PIECES,
   TEMPLATE_TOOLING,
   UNUSED_ALLOWS,

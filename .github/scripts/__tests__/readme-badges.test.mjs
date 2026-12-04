@@ -140,6 +140,16 @@ test("the template's front page has each versioned badge and the CI badge", () =
   assert.ok(tracked.includes(".github/workflows/ci.yml"), "the CI badge's workflow exists");
 });
 
+test("each created app's Built with Stackra block states the versions the app pins", () => {
+  for (const [name, files] of PAGES.slice(1)) {
+    const page = read(files.get("README.md"));
+    if (!page.includes("<!-- Built with Stackra: start")) continue;
+    const labels = new Set(badges(page).map(({ label }) => label));
+    for (const label of ["built with", "Stackra CLI", "Node", "pnpm", "TypeScript"])
+      assert.ok(labels.has(label), `${name} README has the ${label} badge`);
+  }
+});
+
 test("every relative image, source and link of the template's front page is a tracked file", () => {
   // Markdown links are checked by the starter test's `namedPaths`; an `<img src>` to a missing file would otherwise
   // render as a broken image and fail nothing.

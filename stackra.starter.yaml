@@ -10,7 +10,9 @@
 #          but no licence, brand images, changesets or package release. `full` is this whole template but
 #          `apps/`, the Figentra product shape with that setup (surfaces in runway.yaml, no app member, ADR 0515
 #          decision 6). Each carries a root runway.yaml Runway reads the same way, and none ships a file that works
-#          only inside this repository. Every profile writes the agent guard (.agents/hooks/guard.mjs) that the hook
+#          only inside this repository. `minimal` and `full` show a small "Built with Stackra" block in their
+#          README, so they write the unmodified Stackra mark and .github/assets/NOTICE (the script's BRAND_MARKS),
+#          never the template's banners. Every profile writes the agent guard (.agents/hooks/guard.mjs) that the hook
 #          in its .claude/settings.json runs: minimal's one `.agents/` file.
 # Boundary: data only; `create` implements it. It writes only the git-tracked files a profile's `include` globs
 #           match (POSIX globs from the repository root, Node `path.matchesGlob` semantics on paths whose segments'
@@ -84,6 +86,11 @@ profiles:
       # corpus of this repository's commands, which is TEMPLATE_TOOLING.
       - ".agents/hooks/guard.mjs"
       - ".github/scripts/__tests__/agent-guard.test.mjs"
+      # The Stackra mark the README's "Built with Stackra" block shows, unmodified, and the notice that allows it
+      # (BRAND_MARKS in the script); not the template's banners, social preview or lockups.
+      - ".github/assets/NOTICE"
+      - ".github/assets/brand/stackra-horizontal.light.en.svg"
+      - ".github/assets/brand/stackra-horizontal.dark.en.svg"
       # The web console and the one service with its notes module.
       - "apps/README.md"
       - "apps/console/**"

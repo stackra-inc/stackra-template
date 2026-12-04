@@ -11,6 +11,36 @@ Governing contract: Stackra ADR 0515 (the starter's full profile); ADR 0441 (the
 A Stackra product repository made by `stackra create --profile full`: services and packages, whose
 web and mobile surfaces Runway builds from the root `runway.yaml`.
 
+<!-- Built with Stackra: start. Delete from here to the end marker to drop this block. -->
+
+<p>
+  <a href="https://docs.stackra.figentra.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset=".github/assets/brand/stackra-horizontal.dark.en.svg" />
+      <img src=".github/assets/brand/stackra-horizontal.light.en.svg" alt="Stackra" height="32" />
+    </picture>
+  </a>
+</p>
+
+<p>
+  <a href="https://docs.stackra.figentra.com"><img alt="Built with Stackra" src="https://img.shields.io/badge/built%20with-Stackra-1A2026" /></a>
+  <a href="pnpm-workspace.yaml"><img alt="Stackra CLI 0.33.0" src="https://img.shields.io/badge/Stackra%20CLI-0.33.0-647282" /></a>
+  <a href="mise.toml"><img alt="Node 24" src="https://img.shields.io/badge/Node-24-647282" /></a>
+  <a href="mise.toml"><img alt="pnpm 12" src="https://img.shields.io/badge/pnpm-12-647282" /></a>
+  <a href="pnpm-workspace.yaml"><img alt="TypeScript 7" src="https://img.shields.io/badge/TypeScript-7-647282" /></a>
+  <a href="LICENSE"><img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-647282" /></a>
+</p>
+
+**About Stackra.** One backend, every surface. Stackra is a TypeScript framework for products that
+ship one backend to many surfaces: you write the behaviour once, in services, and `stackra gen`
+derives the endpoints, the wiring and a typed client for each surface. Learn it in the
+[Stackra docs](https://docs.stackra.figentra.com).
+
+<sub>This block says the app is built with Stackra. Delete it, or put your own brand here, when you
+like; the Stackra mark may be shown only unmodified (see `.github/assets/NOTICE`).</sub>
+
+<!-- Built with Stackra: end -->
+
 ## What it is
 
 You declare behaviour as kind classes (actions, queries, models, events, routes), each extending the

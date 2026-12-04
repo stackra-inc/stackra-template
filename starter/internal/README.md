@@ -1,6 +1,6 @@
 <!--
 Stackra file contract:
-Purpose: the front page of an app made by `stackra create`: what it holds, how to start it and the commands.
+Purpose: the front page of an app made by `stackra create`: its name and description, a small block saying it is built with Stackra (the unmodified mark from .github/assets/brand/, its versions and an introduction; the app's owner may delete it), what it holds, how to start it and the commands.
 Boundary: orientation only; the rules are AGENTS.md and the framework is the Stackra docs.
 Runtime: none (documentation)
 Governing contract: Stackra ADR 0515 (the starter's internal profile)

@@ -1,6 +1,6 @@
 <!--
 Stackra file contract:
-Purpose: the security policy: how to report a vulnerability, what to expect and what is supported.
+Purpose: the security policy: how to report a vulnerability, what to expect, what is supported and how to ignore a dependency advisory whose fix must wait.
 Boundary: policy only; the repository setting that turns private reporting on is a maintainer step.
 Runtime: none (documentation)
 Governing contract: Stackra ADR 0019 (supply-chain hardening), ADR 0007 (documentation standard)
@@ -35,6 +35,10 @@ reproduce, and the impact you see. Never put a secret value in a report; name th
 
 The apps, services and packages in this repository, its CI workflows and its configuration. Issues
 in a third-party dependency go to that project; tell us too if this repository is affected.
+
+CI scans the dependencies with OSV-Scanner. To ignore an advisory whose fix must wait, add an
+`[[IgnoredVulns]]` entry (`id`, `ignoreUntil` as a date, `reason`) to `osv-scanner.toml` next to
+`pnpm-lock.yaml`, creating the file if it is not there.
 
 ## For maintainers
 

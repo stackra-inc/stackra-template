@@ -1,6 +1,6 @@
 <!--
 Stackra file contract:
-Purpose: the front page of an app made by `stackra create`: its name and description, a small block saying it is built with Stackra (the unmodified mark from .github/assets/brand/, its versions and an introduction; the app's owner may delete it), what it holds, how to start it, and every package.json script by group (a test holds the two equal).
+Purpose: the front page of an app made by `stackra create`: its name and description, a block saying it is built with Stackra (the unmodified Stackra banner from .github/assets/brand/, its versions and an introduction; the app's owner may delete it), what it holds, how to start it, and every package.json script by group (a test holds the two equal).
 Boundary: orientation only; the rules are AGENTS.md and the framework is the Stackra docs.
 Runtime: none (documentation)
 Governing contract: Stackra ADR 0515 (the starter's internal profile)
@@ -14,13 +14,11 @@ rename, replace or delete anything here.
 
 <!-- Built with Stackra: start. Delete from here to the end marker to drop this block. -->
 
-<p>
-  <a href="https://docs.stackra.figentra.com">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset=".github/assets/brand/stackra-horizontal.dark.en.svg" />
-      <img src=".github/assets/brand/stackra-horizontal.light.en.svg" alt="Stackra" height="32" />
-    </picture>
-  </a>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/brand/readme-banner-dark.png" />
+    <img src=".github/assets/brand/readme-banner-light.png" alt="Stackra. One backend, every surface." width="100%" />
+  </picture>
 </p>
 
 <p>
@@ -117,6 +115,17 @@ Every script in `package.json`, by what it is for. Run each from the repository 
 | `pnpm format:check` | lists the files that are not formatted and changes none                                      |
 | `pnpm spell`        | spell-checks the docs, code and config; add real words to `cspell.config.yaml`               |
 | `pnpm secrets:scan` | scans the whole git history for secrets; run it before you share the repository              |
+
+CI also scans the dependencies with OSV-Scanner. A new app ignores no advisory, so it has no
+`osv-scanner.toml`; fix an advisory first (a catalog bump or an override in `pnpm-workspace.yaml`),
+and when one must wait, create that file next to `pnpm-lock.yaml` with one entry per advisory:
+
+```toml
+[[IgnoredVulns]]
+id = "<advisory id>"
+ignoreUntil = <YYYY-MM-DD>
+reason = "<the package that pulls it in, and why the fix waits>"
+```
 
 ### Tests
 

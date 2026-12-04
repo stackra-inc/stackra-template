@@ -13,13 +13,11 @@ web and mobile surfaces Runway builds from the root `runway.yaml`.
 
 <!-- Built with Stackra: start. Delete from here to the end marker to drop this block. -->
 
-<p>
-  <a href="https://docs.stackra.figentra.com">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset=".github/assets/brand/stackra-horizontal.dark.en.svg" />
-      <img src=".github/assets/brand/stackra-horizontal.light.en.svg" alt="Stackra" height="32" />
-    </picture>
-  </a>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/brand/readme-banner-dark.png" />
+    <img src=".github/assets/brand/readme-banner-light.png" alt="Stackra. One backend, every surface." width="100%" />
+  </picture>
 </p>
 
 <p>

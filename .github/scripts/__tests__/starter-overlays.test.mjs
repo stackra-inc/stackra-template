@@ -5,12 +5,13 @@
  *          writes beside the settings hook that runs it) and none of the on-demand files
  *          (ON_DEMAND, which `full` writes), no file it writes names a file it left out, its permission settings keep
  *          every ask and deny guard of the root except the named Figentra ones and allow exactly the named rules, its launch files are what gen renders
- *          from its own runways (as `internal`'s are), its runway holds what the pinned CLI needs and no deploy
- *          setting, the `internal` runway (its own copy) equals the root runway but for named lines, with the same
+ *          from its own runways (as `internal`'s are), its runway writes out all four environments and the main
+ *          settings with nothing active that needs an account, the `internal` runway (its own copy) equals the
+ *          root runway but for named lines, with the same
  *          driver choices in every environment, and its derived overlays match their root files; the docs app and
  *          the console are gone, no profile writes an `apps/` folder, `full` writes every other tracked path a
  *          profile may write, and no minimal file names the docs app; the opt-in
- *          `internal` profile keeps that setup but no licence, template brand images (only the Stackra mark and its
+ *          `internal` profile keeps that setup but no licence, template brand images (only the Stackra banner and its
  *          notice, for the README's Built with Stackra block, owner 2026-12-04), changesets or package release
  *          (INTERNAL_LEFT_OUT), every root and tooling path is a deliberate choice, each
  *          transform removes what it names even from a reshaped file or refuses it, every profile's spelling
@@ -26,8 +27,8 @@
  *          its launch files name only its dev servers, `full`'s release workflow has no job that publishes this
  *          template, no Markdown table a profile writes holds a name the rename list changes, every transform
  *          throws when an anchor it edits is gone, and every hand-written minimal overlay has a test (the runway
- *          names no deploy setting, the dependency scan ignores nothing). Each created app's README
- *          opens with its title and a small Built with Stackra block whose images and links exist in that app, and
+ *          needs no account); no profile ships a file that is only a header. Each created app's README
+ *          opens with its title and a Built with Stackra block whose images and links exist in that app, and
  *          its folder READMEs (services, packages, assets) come from short starter sources about the app. No
  *          profile writes `apps/` (owner, 2026-12-04): a minimal or internal app is services only, and its front
  *          pages say there is no web console yet without naming the engine.
@@ -58,6 +59,7 @@ const {
   TEMPLATE_BRAND_IMAGES,
   TEMPLATE_TOOLING,
   UNUSED_ALLOWS,
+  UNUSED_IN_APPS,
   deriveOverlays,
   edit,
   htmlTargets,
@@ -138,7 +140,13 @@ const OUTSIDE_REFUSED = [
 const text = (path) => read(minimal.get(path));
 
 /** What an install or `stackra gen` writes in an app: named in its pages, carried by no profile. */
-const GENERATED = new Set([".stackra", ".mcp.json"]);
+const GENERATED = new Set([".stackra", ".mcp.json", "pnpm-lock.yaml"]);
+
+/**
+ * What the app's pages tell its developer to create when it is needed, so no profile ships it: the dependency scan's
+ * ignore file, written once an advisory must wait (UNUSED_IN_APPS).
+ */
+const ADDED_WHEN_NEEDED = new Set(["osv-scanner.toml"]);
 
 /**
  * The repository paths a Markdown page names: a backticked token shaped like a path (a dot file, a path with a
@@ -158,11 +166,12 @@ function namedPaths(markdown) {
 
 /**
  * Whether a minimal app has the path: a file it writes, a folder of one (from the root, or a group folder inside a
- * member such as `actions/`), a file name one of its members has, or something an install or gen writes.
+ * member such as `actions/`), a file name one of its members has, something an install or gen writes, or a file the
+ * pages say to add when it is needed.
  */
 function inApp(named) {
   const path = named.replace(/\/$/, "");
-  if (GENERATED.has(path)) return true;
+  if (GENERATED.has(path) || ADDED_WHEN_NEEDED.has(path)) return true;
   return [...minimal.keys()].some(
     (file) =>
       file === path ||
@@ -239,7 +248,6 @@ test("the minimal profile replaces each root file that carries Figentra's setup 
     "lefthook.yml",
     ".github/workflows/ci.yml",
     "README.md",
-    "osv-scanner.toml",
   ])
     assert.equal(
       minimal.get(path),
@@ -492,12 +500,13 @@ test("the derived overlays match their root files (run node .github/scripts/star
     );
 });
 
-test("every root and tooling path is a choice: written by minimal, Figentra's furniture, on demand or template-only", () => {
+test("every root and tooling path is a choice: written by minimal, furniture, on demand, unused or template-only", () => {
   const undecided = toolingPaths.filter(
     (path) =>
       !minimal.has(path) &&
       !matchesAny(path, FURNITURE) &&
       !matchesAny(path, ON_DEMAND) &&
+      !matchesAny(path, UNUSED_IN_APPS) &&
       !TEMPLATE_ONLY.has(path),
   );
   assert.deepEqual(undecided, []);
@@ -619,6 +628,12 @@ test("the minimal app's launch files are the dev servers of the members it has, 
     configurations: [],
   });
   assert.deepEqual(devTasks(text(".vscode/tasks.json")), []);
+  // gen at the pinned CLI rewrites a hand-written entry to this empty list (`gen --check` fails on it), so the agent
+  // entry says how an agent starts the API and where it answers instead (owner, 2026-12-04).
+  assert.match(
+    text("AGENTS.md"),
+    /An agent starts the app with `pnpm dev` and calls the API at <http:\/\/localhost:4000>/,
+  );
   // Nothing in either file filters a member: no build or dev command for a package the app lacks.
   for (const path of [".claude/launch.json", ".vscode/tasks.json"])
     assert.doesNotMatch(text(path), /--filter[= ]/, `${path} filters no member`);
@@ -672,8 +687,7 @@ const HAND_WRITTEN = {
   "README.md": "the front pages pass the app's checks and name only paths it has",
   "AGENTS.md": "the agent entry points at the docs and the MCP server",
   ".npmrc": "the Stackra scopes only",
-  "osv-scanner.toml": "a new app ignores no advisory",
-  "runway.yaml": "the keys the pinned CLI needs and no deploy setting",
+  "runway.yaml": "every environment and the main settings, and nothing that needs an account",
   "services/README.md": "the folder READMEs are short, about the app, and name only what it has",
   "assets/README.md": "the folder READMEs are short, about the app, and name only what it has",
 };
@@ -783,10 +797,42 @@ test("every hand-written overlay of the minimal profile has a test", () => {
   assert.deepEqual(handWritten.toSorted(), Object.keys(HAND_WRITTEN).toSorted());
 });
 
-test("a new app's dependency scan ignores no advisory", () => {
-  const toml = text("osv-scanner.toml");
-  assert.doesNotMatch(toml, /^\s*\[\[/m, "no ignore table");
-  assert.match(toml, /^# Purpose: .*\n(?:#.*\n)*# Governing contract: /m, "the four-field header");
+test("no profile ships a file that is only a header, and the docs say how to add the scan's ignore file", () => {
+  // Owner, 2026-12-04: no file that is only a header. Every TOML or YAML file a profile writes has a line besides its
+  // comments; the template's osv-scanner.toml has none, so no profile writes it (UNUSED_IN_APPS). The scanner reads
+  // the file next to the lockfile only when it exists, and CI's scan names no config, so it runs the same without it.
+  for (const [name, files] of PROFILES)
+    for (const [target, source] of files)
+      if (/\.(toml|ya?ml)$/.test(target))
+        assert.ok(
+          read(source)
+            .split("\n")
+            .some((line) => line.trim() !== "" && !/^\s*#/.test(line)),
+          `${name}: ${target} is more than a header`,
+        );
+  assert.doesNotMatch(
+    read("osv-scanner.toml"),
+    /^\s*\[\[/m,
+    "the template ignores no advisory either",
+  );
+  for (const [name, files] of PROFILES)
+    assert.ok(!files.has("osv-scanner.toml"), `${name}: no empty ignore file`);
+  assert.match(
+    text(".github/workflows/ci.yml"),
+    /osv-scanner scan source --lockfile=pnpm-lock\.yaml$/m,
+  );
+  // Where a developer looks for it: the README of a minimal or internal app, and SECURITY.md where a profile ships it.
+  for (const [name, files] of [
+    ["minimal", minimal],
+    ["internal", internal],
+  ])
+    assert.match(
+      read(files.get("README.md")),
+      /\[\[IgnoredVulns\]\]\nid = .*\nignoreUntil = .*\nreason = /,
+      name,
+    );
+  for (const files of [internal, full])
+    assert.match(read(files.get("SECURITY.md")), /`ignoreUntil` as a date/);
 });
 
 /** The lines of a runway without comments, blank lines and the given top-level blocks. */
@@ -832,7 +878,7 @@ test("the internal runway's driver choices equal the root runway's in every envi
   assert.deepEqual(copy, root);
 });
 
-test("the minimal runway holds what the pinned CLI needs and no deploy setting", () => {
+test("the minimal runway writes out every environment and the main settings, and nothing that needs an account", () => {
   assert.equal(minimal.get("runway.yaml"), "starter/minimal/root-runway.yaml", "its own copy");
   const yaml = text("runway.yaml");
   // It parses, with the keys the pinned CLI reads: the format, the name, the product key `stackra new` names members
@@ -845,15 +891,39 @@ test("the minimal runway holds what the pinned CLI needs and no deploy setting",
   // The dev values the app's pages and launch files state: the gateway and dashboard ports, 100 ports per worktree.
   assert.deepEqual(runway.environments?.dev?.infra?.gateway, { port: 4000, dashboard: 9400 });
   assert.equal(runway.environments?.dev?.lanes?.portStep, 100);
-  // No deploy setting yet: no destination, target block, build order or deploy-only secret name.
+  // All four environments are in the file (owner, 2026-12-04). dev and preview are active; staging and production are
+  // commented blocks, since the pinned CLI's validate refuses either without a `region`, and a region places the app
+  // in a cloud account.
+  assert.deepEqual(Object.keys(runway.environments), ["dev", "preview"]);
+  for (const environment of ["staging", "production"])
+    assert.match(
+      yaml,
+      new RegExp(`^ {2}# {3}${environment}:$`, "m"),
+      `${environment} is a commented block`,
+    );
+  // The main settings with their defaults, each key marked must have or recommended.
+  assert.equal(runway.edge?.tls?.minVersion, "1.2");
+  assert.equal(runway.observability?.logs?.hotDays, 30);
+  assert.equal(runway.release?.promote?.unit, "sha");
+  assert.match(yaml, /^# Must have\./m);
+  assert.match(yaml, /^# Recommended\./m);
+  // Nothing active needs an account, a region, a tool or a secret: the only provider is the engine key, and no active
+  // line names a destination, target block, region, build order or secret list.
+  assert.deepEqual(Object.keys(runway.providers), ["encore"]);
+  const active = runwayLines(yaml).join("\n");
   for (const refused of [
     /^\s*destinations:/m,
     /^targets:/m,
+    /^\s*region:/m,
+    /^secrets:/m,
     /\bbuildOrder\b/,
-    /ENCORE_AUTH_KEY/,
-    /encore-cloud/,
   ])
+    assert.doesNotMatch(active, refused);
+  // And no line at all names the engine's cloud, a deploy-only secret, an account id or a Figentra region.
+  for (const refused of [/encore-cloud/, /ENCORE_AUTH_KEY/, /\b\d{12}\b/, /\b(me|eu)-central-\d\b/])
     assert.doesNotMatch(yaml, refused);
+  const lines = yaml.split("\n").length - 1;
+  assert.ok(lines >= 120 && lines <= 220, `complete but not bloated: ${lines} lines`);
   assert.match(yaml, /^# Purpose: .*\n(?:#.*\n)*# Governing contract: /m, "the four-field header");
   // Nothing in the app would read deploy settings: the Quality Gate is its only workflow.
   assert.deepEqual(
@@ -1203,6 +1273,7 @@ test("no app member is left: no profile has an apps/ folder and no minimal file 
         !path.startsWith("starter/") &&
         !TEMPLATE_ONLY.has(path) &&
         !matchesAny(path, TEMPLATE_TOOLING) &&
+        !matchesAny(path, UNUSED_IN_APPS) &&
         !full.has(path),
     ),
     [],
@@ -1284,7 +1355,11 @@ test("no profile writes what belongs to this repository alone", () => {
   }
   // `internal` and `full` take whole folders, so each excludes exactly that tooling (then `internal` what it leaves
   // out besides), and each entry is still there.
-  assert.deepEqual(manifest.profiles.full.exclude, TEMPLATE_TOOLING, "full excludes it");
+  assert.deepEqual(
+    manifest.profiles.full.exclude,
+    [...TEMPLATE_TOOLING, ...UNUSED_IN_APPS],
+    "full excludes it, then what no app uses",
+  );
   assert.deepEqual(
     manifest.profiles.internal.exclude,
     [...TEMPLATE_TOOLING, ...INTERNAL_LEFT_OUT],
@@ -1809,7 +1884,7 @@ test("every relative image, source and link of each created app's README is a fi
   }
 });
 
-test("a created app's README opens with its own title, then a small Built with Stackra block", () => {
+test("a created app's README opens with its own title, then a Built with Stackra block with the banner", () => {
   for (const [name, files] of PROFILES) {
     const page = read(files.get("README.md"));
     const [title, start, end] = ["# acme-platform\n", STRIP_START, STRIP_END].map((piece) =>
@@ -1822,12 +1897,22 @@ test("a created app's README opens with its own title, then a small Built with S
       `${name}: the block sits before the first section`,
     );
     const block = page.slice(start, end);
-    // A strip, not a banner: the mark at a small height, no template banner or social preview.
+    // The Stackra banner in the template front page's light and dark markup (owner, 2026-12-04), below the app's own
+    // title: no second heading, no social preview and no horizontal mark.
+    const picture =
+      /<picture>\s*<source media="\(prefers-color-scheme: dark\)" srcset="([^"]+)" \/>\s*<img src="([^"]+)"/;
+    assert.deepEqual(
+      picture.exec(block)?.slice(1),
+      picture.exec(read("README.md"))?.slice(1),
+      name,
+    );
     assert.match(
       block,
-      /<img src="\.github\/assets\/brand\/stackra-horizontal\.light\.en\.svg" [^>]*height="32"/,
+      /alt="Stackra\. One backend, every surface\." width="100%"/,
+      `${name}: the banner`,
     );
-    assert.doesNotMatch(block, /readme-banner|social-preview|<h1/);
+    assert.doesNotMatch(block, /stackra-horizontal|social-preview|<h1/);
+    assert.match(block, /may be shown only unmodified/, `${name}: the notice sentence`);
     assert.match(block, /One backend, every surface\./, `${name}: the tagline`);
     assert.match(block, /Delete it, or put your own brand here/, `${name}: the owner may drop it`);
   }
@@ -1836,7 +1921,7 @@ test("a created app's README opens with its own title, then a small Built with S
   assert.equal(fullBlock.replaceAll(/\s+/g, " "), strip(text("README.md")).replaceAll(/\s+/g, " "));
 });
 
-test("a profile that shows the Stackra mark ships the mark and its notice, and no template banner", () => {
+test("a profile that shows the Stackra banner ships it and its notice, and no unused mark", () => {
   for (const path of BRAND_MARKS) assert.ok(tracked.includes(path), `${path} is in the template`);
   for (const [name, files] of PROFILES) {
     const shows = read(files.get("README.md")).includes(STRIP_START);
@@ -1844,10 +1929,22 @@ test("a profile that shows the Stackra mark ships the mark and its notice, and n
       assert.equal(
         files.has(path),
         shows,
-        `${name} writes ${path} exactly when its README shows the mark`,
+        `${name} writes ${path} exactly when its README shows the banner`,
       );
+    // What no app uses is written by no profile, and the horizontal mark the block showed before is named by none.
+    for (const path of UNUSED_IN_APPS) {
+      assert.ok(tracked.includes(path), `${path} is still in the template`);
+      assert.ok(!files.has(path), `${name} never writes ${path}`);
+      if (path.startsWith(".github/assets/"))
+        for (const [target, source] of files)
+          if (!/\.(png|svg)$/.test(target))
+            assert.ok(
+              !read(source).includes(path.split("/").pop()),
+              `${name}: ${target} names ${path}`,
+            );
+    }
   }
-  // The template's own banners, social preview and lockups stay Figentra's furniture.
+  // The template's own social preview and lockups stay Figentra's furniture.
   for (const glob of TEMPLATE_BRAND_IMAGES) {
     const matched = tracked.filter((path) => matchesAny(path, [glob]));
     assert.ok(matched.length > 0, `${glob} matches a tracked file`);
@@ -1868,7 +1965,7 @@ test("the internal profile has no licence, template brand images, changesets or 
     "LICENSE",
     "NOTICE",
     ".github/assets/social-preview.png",
-    ".github/assets/brand/readme-banner-light.png",
+    ".github/assets/brand/stackra-horizontal.light.en.svg",
     ".changeset/config.json",
     ".github/workflows/release.yml",
     ".github/scripts/publish-service-contracts.sh",
@@ -1882,7 +1979,7 @@ test("the internal profile has no licence, template brand images, changesets or 
     [],
   );
   // The owner amended STA-2877 on 2026-12-04: of `.github/assets/`, an internal app ships exactly the unmodified
-  // Stackra mark and its notice (BRAND_MARKS), which its README's Built with Stackra block shows; never the MIT
+  // Stackra banner and its notice (BRAND_MARKS), which its README's Built with Stackra block shows; never the MIT
   // LICENSE or the root NOTICE.
   assert.deepEqual(
     [...internal.keys()].filter((path) => path.startsWith(".github/assets/")).toSorted(),

@@ -29,8 +29,8 @@
 #           This root runway has no surfaces, no mobile app and no app member: the services are the
 #           one destination, and Runway reads it exactly as it reads one with surfaces.
 #           This file is written for apps of the `internal` starter profile, whose deploy workflow
-#           reads it. The default `minimal` profile writes its own, shorter runway.yaml with no
-#           deploy settings, so a change meant for both profiles goes into both files.
+#           reads it. The default `minimal` profile writes its own runway.yaml, with its deploy
+#           settings commented out, so a change meant for both profiles goes into both files.
 # Runtime: node
 # Governing contract: Stackra ADR 0296 (root topology groups and defaults), Stackra ADR 0168 and
 #                     0169 (as amended by 0296), 0170, 0171, 0173, 0175, 0179, 0180, 0184, 0238,

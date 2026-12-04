@@ -19,7 +19,7 @@ replace or delete anything here.
 | Path                       | What it is                                                               |
 | -------------------------- | ------------------------------------------------------------------------ |
 | `services/example`         | the example service; its `notes` module is the pattern to copy           |
-| `runway.yaml`              | the app's name, product key and dev ports; no deploy settings yet        |
+| `runway.yaml`              | the app's name, product key, dev ports and how it ships, with defaults   |
 | `pnpm-workspace.yaml`      | the members and the catalogs: every version is pinned there              |
 | `mise.toml`                | the toolchain: node, pnpm and the tools the hooks and the gate run       |
 | `.mcp.yaml`                | the MCP server for coding agents; `pnpm install` renders `.mcp.json`     |
@@ -55,6 +55,10 @@ wiring, the HTTP and MCP endpoints, the typed clients and the tool configs.
 
 `@<scope>` is the scope of this app's package names (see `services/example/package.json`). Without
 `--scope`, `stackra new` names the member after the product key in `runway.yaml`, in another scope.
+
+An agent starts the app with `pnpm dev` and calls the API at <http://localhost:4000> (`runway.yaml`,
+`environments.dev.infra.gateway.port`). `.claude/launch.json` lists no dev server yet: `stackra gen`
+writes it from the runways and, at the pinned CLI, leaves services out of it.
 
 ## Rules
 

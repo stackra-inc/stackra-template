@@ -5,8 +5,8 @@
  *          belongs to whoever creates it, so the root files that carry Figentra's own setup are replaced by clean
  *          copies under `starter/minimal/` (STA-2877). Most of them are derived here from their root file, so
  *          they never drift from it: package.json (no template-only layout allowances, release tooling or example
- *          drift check; UNLICENSED), pnpm-workspace.yaml (no Figentra scope), mise.toml (no Pulumi: the app has no
- *          deploy settings), .mcp.yaml (the Stackra
+ *          drift check; UNLICENSED), pnpm-workspace.yaml (no Figentra scope), mise.toml (no Pulumi: the app's
+ *          runway keeps its AWS block commented out), .mcp.yaml (the Stackra
  *          server only, its entry unchanged), .claude/settings.json (no bot identity, no Figentra permissions,
  *          no allow for a tool the app does not use, its own MCP server approved by name; every other guard kept,
  *          and only the hook that runs the agent guard),
@@ -28,7 +28,7 @@
  *          the workflows' README.md and ci.yml (no smoke test, catalog bump or drift check), the oxfmt config, in
  *          `full` release.yml (no job that publishes this template) and the launch files (its two surfaces). An
  *          internal app also has no template brand images, root NOTICE, licence, changesets or package release
- *          (INTERNAL_LEFT_OUT; it does ship the Stackra mark and its notice, BRAND_MARKS, for its README), so its
+ *          (INTERNAL_LEFT_OUT; it does ship the Stackra banner and its notice, BRAND_MARKS, for its README), so its
  *          package.json is `UNLICENSED` and its CONTRIBUTING.md, pull request template and .gitattributes drop what
  *          names them. Every profile's spelling list (cspell.config.yaml) is written from the root one by
  *          `spellingOverlays`, after the other overlays: the app's own header, the root settings, the Stackra
@@ -40,7 +40,7 @@
  *           to flag under `starter/`. Every transform finds each anchor it edits or throws (`edit`, `anchored`), so
  *           a reshaped root file fails loudly instead of shipping its root text; then a minimal transform refuses any
  *           Figentra token left over (FIGENTRA_TOKENS) and an opt-in one any mention of the template's own tooling. The hand-written overlays (README.md, AGENTS.md,
- *           .npmrc, osv-scanner.toml, runway.yaml) are listed in stackra.starter.yaml, not derived. JSON is compared
+ *           .npmrc, runway.yaml) are listed in stackra.starter.yaml, not derived. JSON is compared
  *           parsed and Markdown without its layout, since oxfmt owns both layouts and the format check holds them; a
  *           write formats them through oxfmt under the target's name, with the workspace's oxfmt, or the
  *           mise-pinned one where no install has it. The root AGENTS.md is one `prettier-ignore` block, so its
@@ -91,6 +91,9 @@ const OUTSIDE_MCP = ["stackra"];
  * dev server there: its root runway has no `surfaces:`, it has no app member (no profile has `apps/`; owner,
  * 2026-12-04), and gen at the pinned CLI leaves services out of the launch files, so its launch file lists none
  * (`internal` has the same members and writes the same two files); a full app has its root runway's two surfaces.
+ * A hand-written entry would not survive: gen rewrites the file from the runways and `gen --check` fails on a
+ * difference, so the minimal AGENTS.md says how an agent starts the API (`pnpm dev`, port 4000) instead, until gen
+ * writes a services entry itself.
  */
 const DEV_SERVERS = {
   minimal: [],
@@ -123,40 +126,55 @@ const TEMPLATE_TOOLING = [
 ];
 
 /**
- * The Stackra marks a created app's README shows in its "Built with Stackra" block, and the notice that comes with
- * them: the brand kit's horizontal logo (light and dark, outlined, byte for byte as the kit has it) and
- * .github/assets/NOTICE, whose wording allows showing them unmodified to say a project is built with Stackra. They
- * live in `.github/assets/`, the one folder whose NOTICE (and the root NOTICE's MIT exclusion) already covers the
- * Stackra brand images, so the same files reach every profile that shows the block with the notice beside them.
+ * The Stackra images a created app's README shows in its "Built with Stackra" block, and the notice that comes with
+ * them: the Stackra banner of the template's front page (light and dark, rendered unmodified from the brand kit, in
+ * the same `<picture>` markup; owner, 2026-12-04) and .github/assets/NOTICE, whose wording allows showing them
+ * unmodified to say a project is built with Stackra. They live in `.github/assets/`, the one folder whose NOTICE
+ * (and the root NOTICE's MIT exclusion) covers the Stackra brand images, so the same files reach every profile that
+ * shows the block with the notice beside them.
  */
 const BRAND_MARKS = [
   ".github/assets/NOTICE",
-  ".github/assets/brand/stackra-horizontal.light.en.svg",
-  ".github/assets/brand/stackra-horizontal.dark.en.svg",
+  ".github/assets/brand/readme-banner-light.png",
+  ".github/assets/brand/readme-banner-dark.png",
 ];
 
 /**
- * The template's own brand images, which no created app's README shows: the banners of the template's front page,
- * the social preview GitHub shows for this repository, and the endorsed lockups. Figentra's furniture: only `full`,
- * the whole template, writes them.
+ * The template's own brand images, which no created app's README shows: the social preview GitHub shows for this
+ * repository and the endorsed lockups. Figentra's furniture: only `full`, the whole template, writes them.
  */
 const TEMPLATE_BRAND_IMAGES = [
   ".github/assets/social-preview.png",
-  ".github/assets/brand/readme-banner-*.png",
   ".github/assets/brand/stackra-endorsed-*.svg",
 ];
 
 /**
+ * Tracked files no created app uses, so no profile writes them (owner, 2026-12-04: no file that is only a header).
+ * The small horizontal Stackra mark, which the Built with Stackra block showed before the banner replaced it and no
+ * other file of any profile names. osv-scanner.toml, the dependency scan's ignore list, which has no entry: the
+ * scanner reads the file next to the lockfile only when it exists and runs the same without it, and an app's README
+ * (minimal, internal) and SECURITY.md (internal, full) say how to add it when an advisory must be ignored. The
+ * template keeps both. `minimal` does not include them, and `internal` and `full` exclude them (the test holds
+ * `full`'s `exclude` equal to TEMPLATE_TOOLING followed by this list).
+ */
+const UNUSED_IN_APPS = [
+  ".github/assets/brand/stackra-horizontal.light.en.svg",
+  ".github/assets/brand/stackra-horizontal.dark.en.svg",
+  "osv-scanner.toml",
+];
+
+/**
  * What `internal` leaves out besides TEMPLATE_TOOLING (owner's ruling, STA-2877): the template's own brand images
- * (TEMPLATE_BRAND_IMAGES), the root NOTICE that excludes the brand images from the MIT licence, the licence itself
+ * (TEMPLATE_BRAND_IMAGES) and the files no app uses (UNUSED_IN_APPS), the root NOTICE that excludes the brand images from the MIT licence, the licence itself
  * (an internal app is `UNLICENSED`), and the package release (the release workflow, the script its contracts job
  * runs; `.changeset/` is not in its `include`). It keeps the policies, the GitHub templates, the ruleset and the
- * code owners. The owner amended the ruling on 2026-12-04: an internal app ships the unmodified Stackra mark and
+ * code owners. The owner amended the ruling on 2026-12-04: an internal app ships the unmodified Stackra banner and
  * .github/assets/NOTICE (BRAND_MARKS), for its README's Built with Stackra block, and nothing else of
  * `.github/assets/`. The test holds its `exclude` equal to TEMPLATE_TOOLING followed by this list.
  */
 const INTERNAL_LEFT_OUT = [
   ...TEMPLATE_BRAND_IMAGES,
+  ...UNUSED_IN_APPS,
   "NOTICE",
   "LICENSE",
   ".github/workflows/release.yml",
@@ -171,7 +189,8 @@ const FURNITURE = [
   "opencode.jsonc",
   ".github/CODEOWNERS",
   ".github/actions/**",
-  // The template's own brand images; a minimal or internal app gets only BRAND_MARKS of `.github/assets/`.
+  // The template's own brand images; a minimal or internal app gets only BRAND_MARKS of `.github/assets/` (and no
+  // app gets UNUSED_IN_APPS, which `minimal` does not include).
   ...TEMPLATE_BRAND_IMAGES,
   // The catalog bump opens its pull request as Figentra's bot, with Figentra's registry token.
   ".github/workflows/catalog-latest.yml",
@@ -511,8 +530,8 @@ function miseToml(source) {
   const text = edit("mise.toml", source, [
     [
       PULUMI_PIN,
-      "# No Pulumi: it deploys infrastructure, and this app's runway.yaml has no deploy settings, so `stackra doctor`\n" +
-        "# does not ask for it (it does once the runway names an AWS account). Pin it here with the deploy settings.\n",
+      "# No Pulumi: it deploys infrastructure, and this app's runway.yaml keeps `providers.aws` commented out, so\n" +
+        "# `stackra doctor` does not ask for it. Pin it here when you uncomment that block.\n",
     ],
   ]);
   return clean("mise.toml", refuse("mise.toml", text, ['"aqua:pulumi']));
@@ -1231,9 +1250,10 @@ const FULL_README_HEAD = [
 
 /**
  * The "Built with Stackra" block of a created app's README, from its start marker to its end marker: the unmodified
- * Stackra mark (BRAND_MARKS) linked to the docs, a row of static badges (built with Stackra and the versions the app
- * pins), a short introduction to Stackra with the docs link, and one line telling the app's owner the block may go.
- * A small strip under the app's own title, not a banner, so the page still reads as the app's.
+ * Stackra banner (BRAND_MARKS) in the template front page's light and dark `<picture>` markup, a row of static badges
+ * (built with Stackra and the versions the app pins), a short introduction to Stackra with the docs link, and one
+ * line telling the app's owner the block may go. It sits under the app's own title, so the page still reads as the
+ * app's.
  */
 const BUILT_WITH_STACKRA =
   /^<!-- Built with Stackra: start[\s\S]*?<!-- Built with Stackra: end -->\n/m;
@@ -1506,7 +1526,7 @@ const MINIMAL_README = `${OVERLAY_DIR}/README.md`;
  * the deploy workflow, the agent setup). It starts from the minimal app's page, not the root one, because an
  * internal app has the minimal app's members and, like it, no licence, template brand images or template guide
  * (INTERNAL_LEFT_OUT): its licence section stays the minimal app's `UNLICENSED` one, and it keeps the minimal app's
- * Built with Stackra block unchanged, since it ships the same marks and notice (BRAND_MARKS).
+ * Built with Stackra block unchanged, since it ships the same banner and notice (BRAND_MARKS).
  * @param source - the minimal app's README.md (starter/minimal/README.md).
  * @returns the internal app's README.md.
  */
@@ -1525,16 +1545,18 @@ function internalReadme(source) {
       /^\| `\.mcp\.yaml` .*\n/m,
       "| `.mcp.yaml` | the MCP servers for coding agents; `pnpm install` renders `.mcp.json` |\n",
     ],
-    // The minimal app's runway has no deploy settings; the internal app's own copy has them
-    // (starter/internal/root-runway.yaml), so its page keeps the row and the sentence that say where each runs.
+    // The minimal app's runway keeps what needs an account, a region or a secret commented out; the internal app's
+    // own copy has them active (starter/internal/root-runway.yaml), so its page keeps the row and the sentence that
+    // say where each runs.
     [
       /^\| `runway\.yaml` .*\n/m,
       "| `runway.yaml` | the product key, the environments and where each one runs |\n",
     ],
     [
-      "`runway.yaml` has no deploy settings yet, so this app runs on this machine only. A later Stackra version " +
-        "brings the deploy defaults; `runway.yaml` then names only what is this app's own (its region, domain " +
-        "and accounts). The",
+      "`runway.yaml` writes out how this app ships: the four environments (`dev`, `preview`, `staging`, " +
+        "`production`) and the main settings, each key marked must have or recommended, with its default. What " +
+        "needs an account, a region or a secret is commented out, so the app runs on this machine only until you " +
+        "uncomment it. The",
       "`runway.yaml` says where each environment runs. Set your own accounts there, then deploy with " +
         "`pnpm exec stackra deploy` (its `--help` lists the options); the",
     ],
@@ -2237,6 +2259,7 @@ export const STARTER_OVERLAYS = {
   TEMPLATE_PIECES,
   TEMPLATE_TOOLING,
   UNUSED_ALLOWS,
+  UNUSED_IN_APPS,
   deriveOverlays,
   edit,
   htmlTargets,

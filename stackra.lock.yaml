@@ -19,3 +19,7 @@ repository: acme-platform
 # stackra.manifest.json with `pin: stackra.lock.yaml#<key>`, and the key gets its SHA here when the
 # producer's repository publishes its manifest. A revision is never invented.
 producers: {}
+# An example entry, for when a member pins its first producer: replace `producers: {}` above with
+# the key the member's manifest names and the producer's revision.
+# producers:
+#   <producer key>: <the full 40-character commit SHA of the producer's committed manifest>

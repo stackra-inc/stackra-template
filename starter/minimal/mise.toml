@@ -27,7 +27,7 @@ gitleaks = "8.30.1"
 # pinned CLI needs it under this name; a later Stackra version drops it. Its GitHub releases carry
 # no binaries, so the aqua backend installs it from the runtime's own release host.
 "aqua:encoredev/encore" = "1.58.10"
-# No Pulumi: it deploys infrastructure, and this app's runway.yaml has no deploy settings, so `stackra doctor`
-# does not ask for it (it does once the runway names an AWS account). Pin it here with the deploy settings.
+# No Pulumi: it deploys infrastructure, and this app's runway.yaml keeps `providers.aws` commented out, so
+# `stackra doctor` does not ask for it. Pin it here when you uncomment that block.
 # EAS CLI for mobile builds, submissions and over-the-air updates.
 "npm:eas-cli" = "25.3.0"

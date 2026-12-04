@@ -97,7 +97,7 @@ profiles:
       - "assets/lang/**"
       - "assets/lang/.gitkeep"
     overlay:
-      # No surfaces or mobile app; the console's `web` destinations instead.
+      # The app's own facts and dev ports only: no surfaces, mobile app or deploy settings (`internal` has its own).
       runway.yaml: starter/minimal/root-runway.yaml
       # Written for the app, not for this template.
       README.md: starter/minimal/README.md

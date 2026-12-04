@@ -25,10 +25,10 @@ product key in the root `runway.yaml` (ADR 0349 decision 2). It writes package.j
 `stackra.config.ts` (`defineService({ area })`), `runway.yaml` (what it needs, per environment),
 tsconfig.json, turbo.jsonc, `assets/`, README.md, AGENTS.md and CHANGELOG.md, and nothing under
 `src/`: feature modules go in `src/modules/<key>/<group>/<name>.<kind>.ts`. Nobody writes `main.ts`
-or a root module that only lists what gen can derive: gen writes `.stackra/entry/server.ts`. Every
-service is placed in a group of the root runway's production topology
-(`environments.production.topology.groups`) before `stackra validate` passes; the example sits in
-the `example` group. A service with tenant-owned tables depends on `@stackra/tenancy` and ships its
-isolation tests in `test:int`, as the example does. Its forced row policy isolates the rows; gen
-does not yet bind the pipeline's call isolation and tenancy check in a server, so until it does a
-deployed call fails closed (no row shown or written), as the example's README explains.
+or a root module that only lists what gen can derive: gen writes `.stackra/entry/server.ts`. Where
+the root runway has a production topology (`environments.production.topology.groups`), every service
+is placed in one of its groups before `stackra validate` passes; the example sits in the `example`
+group. A service with tenant-owned tables depends on `@stackra/tenancy` and ships its isolation
+tests in `test:int`, as the example does. Its forced row policy isolates the rows; gen does not yet
+bind the pipeline's call isolation and tenancy check in a server, so until it does a deployed call
+fails closed (no row shown or written), as the example's README explains.

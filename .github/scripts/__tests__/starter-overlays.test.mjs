@@ -5,8 +5,9 @@
  *          writes beside the settings hook that runs it) and none of the on-demand files
  *          (ON_DEMAND, which `full` writes), no file it writes names a file it left out, its permission settings keep
  *          every ask and deny guard of the root except the named Figentra ones and allow exactly the named rules, its launch files are what gen renders
- *          from its own runways (as `internal`'s are), its runway's driver choices equal the root runway's in every
- *          environment, and its derived overlays match their root files; the docs app is gone, the `full` profile
+ *          from its own runways (as `internal`'s are), its runway holds what the pinned CLI needs and no deploy
+ *          setting, the `internal` runway (its own copy) equals the root runway but for named lines, with the same
+ *          driver choices in every environment, and its derived overlays match their root files; the docs app is gone, the `full` profile
  *          writes no `apps/` folder (and every other tracked path a profile may write) and no minimal file names
  *          the docs app; the opt-in
  *          `internal` profile keeps that setup but no licence, brand images, changesets or package release
@@ -18,7 +19,7 @@
  *          its launch files name only its dev servers, `full`'s release workflow has no job that publishes this
  *          template, no Markdown table a profile writes holds a name the rename list changes, every transform
  *          throws when an anchor it edits is gone, and every hand-written minimal overlay has a test (the runway
- *          equals the root's but for named lines, the dependency scan ignores nothing).
+ *          names no deploy setting, the dependency scan ignores nothing).
  * Boundary: reads this checkout (git ls-files, stackra.starter.yaml, the root files and starter/); writes
  *           nothing. `stackra create` itself is covered by the CLI's own tests; the glob semantics here are the ones
  *           its `starterFiles` applies (Node `path.matchesGlob` on dot-stripped paths).
@@ -653,7 +654,7 @@ const HAND_WRITTEN = {
   "AGENTS.md": "the agent entry points at the docs and the MCP server",
   ".npmrc": "the Stackra scopes only",
   "osv-scanner.toml": "a new app ignores no advisory",
-  "runway.yaml": "equal to the root runway but for the named differences",
+  "runway.yaml": "the keys the pinned CLI needs and no deploy setting",
 };
 
 test("every hand-written overlay of the minimal profile has a test", () => {
@@ -694,41 +695,68 @@ const linesOnlyIn = (a, b) => {
   });
 };
 
-/** The profiles whose runway is a hand-kept copy of the root runway, each from its own file. */
-const RUNWAY_COPIES = { minimal, internal };
+// The internal runway is the hand-kept copy of the root runway: its deploy workflow reads the deploy settings, so the
+// drift guard sits on it. The minimal runway holds only the app's own facts (the next tests).
+test("the internal runway equals the root runway, comments aside, but for the named differences", () => {
+  // The root's surfaces and mobile app are the full product shape; this app has its console member instead.
+  assert.equal(internal.get("runway.yaml"), "starter/internal/root-runway.yaml", "its own copy");
+  const root = runwayLines(read("runway.yaml"), ["surfaces", "mobile"]);
+  const app = runwayLines(read(internal.get("runway.yaml")));
+  assert.deepEqual(linesOnlyIn(root, app), [
+    "    app: acme-platform",
+    '  records: [github-deployments, linear-release, "slack:#deploys"]',
+    "  buildOrder: [npm, encore-cloud]",
+  ]);
+  assert.deepEqual(linesOnlyIn(app, root), [
+    '    app: ""',
+    "      web: cloudflare-workers",
+    "      web: cloudflare-workers",
+    "      web: cloudflare-workers",
+    "  cloudflare-workers:",
+    "    members:",
+    "      console:",
+    "        path: apps/console",
+    "  records: [github-deployments]",
+    "  buildOrder: [npm, encore-cloud, cloudflare-workers]",
+  ]);
+});
 
-for (const [profile, files] of Object.entries(RUNWAY_COPIES)) {
-  test(`the ${profile} runway equals the root runway, comments aside, but for the named differences`, () => {
-    // The root's surfaces and mobile app are the full product shape; this app has its console member instead.
-    assert.equal(files.get("runway.yaml"), `starter/${profile}/root-runway.yaml`, "its own copy");
-    const root = runwayLines(read("runway.yaml"), ["surfaces", "mobile"]);
-    const app = runwayLines(read(files.get("runway.yaml")));
-    assert.deepEqual(linesOnlyIn(root, app), [
-      "    app: acme-platform",
-      '  records: [github-deployments, linear-release, "slack:#deploys"]',
-      "  buildOrder: [npm, encore-cloud]",
-    ]);
-    assert.deepEqual(linesOnlyIn(app, root), [
-      '    app: ""',
-      "      web: cloudflare-workers",
-      "      web: cloudflare-workers",
-      "      web: cloudflare-workers",
-      "  cloudflare-workers:",
-      "    members:",
-      "      console:",
-      "        path: apps/console",
-      "  records: [github-deployments]",
-      "  buildOrder: [npm, encore-cloud, cloudflare-workers]",
-    ]);
-  });
+test("the internal runway's driver choices equal the root runway's in every environment", () => {
+  const root = serviceConfigs(read("runway.yaml"));
+  const copy = serviceConfigs(read(internal.get("runway.yaml")));
+  assert.deepEqual(Object.keys(copy), ["dev", "preview", "staging", "production"]);
+  assert.deepEqual(copy, root);
+});
 
-  test(`the ${profile} runway's driver choices equal the root runway's in every environment`, () => {
-    const root = serviceConfigs(read("runway.yaml"));
-    const copy = serviceConfigs(read(files.get("runway.yaml")));
-    assert.deepEqual(Object.keys(copy), ["dev", "preview", "staging", "production"]);
-    assert.deepEqual(copy, root);
-  });
-}
+test("the minimal runway holds what the pinned CLI needs and no deploy setting", () => {
+  assert.equal(minimal.get("runway.yaml"), "starter/minimal/root-runway.yaml", "its own copy");
+  const yaml = text("runway.yaml");
+  // It parses, with the keys the pinned CLI reads: the format, the name, the product key `stackra new` names members
+  // after, and the engine app key `stackra gen` refuses a service without (empty is enough on this machine).
+  const runway = readYamlSubset(yaml);
+  assert.equal(runway.version, 3);
+  assert.equal(runway.project, "acme-platform");
+  assert.equal(runway.product?.key, "acme");
+  assert.equal(runway.providers?.encore?.app, "");
+  // The dev values the app's pages and launch files state: the gateway and dashboard ports, 100 ports per worktree.
+  assert.deepEqual(runway.environments?.dev?.infra?.gateway, { port: 4000, dashboard: 9400 });
+  assert.equal(runway.environments?.dev?.lanes?.portStep, 100);
+  // No deploy setting yet: no destination, target block, build order or deploy-only secret name.
+  for (const refused of [
+    /^\s*destinations:/m,
+    /^targets:/m,
+    /\bbuildOrder\b/,
+    /ENCORE_AUTH_KEY/,
+    /encore-cloud/,
+  ])
+    assert.doesNotMatch(yaml, refused);
+  assert.match(yaml, /^# Purpose: .*\n(?:#.*\n)*# Governing contract: /m, "the four-field header");
+  // Nothing in the app would read deploy settings: the Quality Gate is its only workflow.
+  assert.deepEqual(
+    [...minimal.keys()].filter((path) => path.startsWith(".github/workflows/")),
+    [".github/workflows/ci.yml"],
+  );
+});
 
 test("the minimal app keeps every ask and deny guard of the root, whatever tool it names", () => {
   const root = JSON.parse(read(".claude/settings.json")).permissions;

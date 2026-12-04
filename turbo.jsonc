@@ -17,7 +17,8 @@
   "$schema": "https://turborepo.dev/schema.json",
 
   // Remote cache: active when TURBO_TOKEN/TURBO_TEAM are present; a no-op otherwise. `signature: true`
-  // HMAC-signs every artefact with TURBO_REMOTE_CACHE_SIGNATURE_KEY (runway.yaml `secrets.ci`).
+  // HMAC-signs every artefact with TURBO_REMOTE_CACHE_SIGNATURE_KEY (a CI secret: runway.yaml
+  // `secrets.ci` lists it once the app has deploy settings).
   "remoteCache": { "enabled": true, "signature": true },
   "ui": "tui",
   // Strict env mode: a task only sees the environment variables it declares below.

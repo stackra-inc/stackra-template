@@ -19,7 +19,7 @@ It is yours: rename, replace or delete anything here.
 | -------------------------- | ------------------------------------------------------------------------ |
 | `apps/console`             | the web console: the panel shell that renders what the services declare  |
 | `services/example`         | the example service; its `notes` module is the pattern to copy           |
-| `runway.yaml`              | the product key, the environments and where each one runs                |
+| `runway.yaml`              | the app's name, product key and dev ports; no deploy settings yet        |
 | `pnpm-workspace.yaml`      | the members and the catalogs: every version is pinned there              |
 | `mise.toml`                | the toolchain: node, pnpm and the tools the hooks and the gate run       |
 | `.mcp.yaml`                | the MCP server for coding agents; `pnpm install` renders `.mcp.json`     |

@@ -1266,6 +1266,19 @@ function internalReadme(source) {
       /^\| `\.mcp\.yaml` .*\n/m,
       "| `.mcp.yaml` | the MCP servers for coding agents; `pnpm install` renders `.mcp.json` |\n",
     ],
+    // The minimal app's runway has no deploy settings; the internal app's own copy has them
+    // (starter/internal/root-runway.yaml), so its page keeps the row and the sentence that say where each runs.
+    [
+      /^\| `runway\.yaml` .*\n/m,
+      "| `runway.yaml` | the product key, the environments and where each one runs |\n",
+    ],
+    [
+      "`runway.yaml` has no deploy settings yet, so this app runs on this machine only. A later Stackra version " +
+        "brings the deploy defaults; `runway.yaml` then names only what is this app's own (its region, domain " +
+        "and accounts). The",
+      "`runway.yaml` says where each environment runs. Set your own accounts there, then deploy with " +
+        "`pnpm exec stackra deploy` (its `--help` lists the options); the",
+    ],
     [
       /^\| `\.github\/workflows\/ci\.yml` .*\n/m,
       "| `.github/workflows/ci.yml` | the Quality Gate, on every pull request and every push to `main` |\n" +

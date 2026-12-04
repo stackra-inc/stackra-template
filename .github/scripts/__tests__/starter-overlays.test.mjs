@@ -413,6 +413,17 @@ test("the app's front pages pass its own checks and name only paths the app has"
     for (const path of namedPaths(text(page)))
       assert.ok(inApp(path), `${page} names ${path}, which a minimal app does not have`);
   }
+  // The engine stays hidden from a created app (owner's ruling, 2026-12-04): its README names the API's address
+  // only, never the engine or its dev dashboard (the runway's `dashboard` port is the engine's setting, not a page).
+  for (const [name, files] of [
+    ["minimal", minimal],
+    ["internal", internal],
+  ])
+    assert.doesNotMatch(
+      read(files.get("README.md")),
+      /Encore|dashboard|:9400/,
+      `${name} README.md`,
+    );
   assert.deepEqual(
     namedPaths("`a/b.ts` `--no-verify` `pnpm x` [l](docs/x.md#y) [e](https://x.y/z)"),
     ["a/b.ts", "docs/x.md"],

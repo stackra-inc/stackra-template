@@ -63,9 +63,9 @@ In a fresh clone of this repository, run `pnpm install` instead of the lefthook 
 the dependencies, the git hooks and `.mcp.json`.
 
 `pnpm dev` serves the console at <http://localhost:3710> (`apps/console/runway.yaml`) and every
-service behind <http://localhost:4000>, with the Encore dev dashboard at <http://localhost:9400>
-(`runway.yaml`, `environments.dev.infra.gateway`). The pinned Stackra CLI has no local sign-in yet:
-`services/example/README.md` says what that means for calling the `notes` routes.
+service behind <http://localhost:4000> (`runway.yaml`, `environments.dev.infra.gateway`). The pinned
+Stackra CLI has no local sign-in yet: `services/example/README.md` says what that means for calling
+the `notes` routes.
 
 ## What is here
 

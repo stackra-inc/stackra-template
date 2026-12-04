@@ -119,10 +119,9 @@ providers:
       stopNonProdAt: 100
     # Tags every resource carries, for cost allocation and access policies.
     requiredTags: [env, service, tenant]
-  encore:
-    # The managed hosting app id (public, not a secret). The pinned CLI reads it under this key; a
-    # later Stackra version drops the key.
-    app: acme-platform
+  # No engine block here: the managed hosting app id is no longer a runway key (removed in Stackra
+  # 0.34.0, and a root runway that still holds `providers.encore` is refused). A deploy reads the id
+  # from `STACKRA_RUNWAY_ENCORE_APP` in the job's environment.
   cloudflare:
     accountId: ref:cloudflare.accountId
     # Zone → zone id; member runways name hosts under these zones. `acme.example` is a reserved

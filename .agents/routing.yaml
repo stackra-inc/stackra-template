@@ -2,15 +2,20 @@
 # Stackra file contract:
 # Purpose: who does what — maps a task type to an executor (claude = the lead, opencode = Kimi K3 on Bedrock),
 #          model and agent, plus the daily OpenCode spend cap. Read by `pnpm delegate` and `pnpm ai:spend`.
-# Scope: delegation (`figentra delegate`, `figentra ai spend`)
-# Owner: the lead (ADR 0258)
-# Secrets: forbidden
-# Override: `--executor claude|opencode` on the command line, or STACKRA_EXECUTOR in the environment.
-# Format: one block mapping per task (a small parser reads it; no flow maps, no deeper nesting).
+# Boundary: delegation only (`figentra delegate`, `figentra ai spend`); no key, token or secret value.
+#           Override: `--executor claude|opencode` on the command line, or STACKRA_EXECUTOR in the
+#           environment. Format: one block mapping per task (a small parser reads it; no flow maps,
+#           no deeper nesting).
+# Runtime: node (the delegate command)
+# Governing contract: Stackra ADR 0258 (the lead owns this file)
+# The daily OpenCode spend cap in US dollars, and the share of it (0.8, so 80 %) at which a
+# warning is given.
 budget:
   dailyUsd: 150
   warnAt: 0.8
 
+# One block per task type: the executor that runs it, the model, and the agent it runs as (a
+# persona in .agents/agents/, or an assistant's built-in agent such as `build` or `plan`). The groups below say why a task goes where it goes.
 tasks:
   # --- OpenCode / Kimi K3: mechanical, machine-verifiable, low/medium risk ---
   tests:

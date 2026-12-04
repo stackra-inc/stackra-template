@@ -1,4 +1,12 @@
 # cspell:disable
+# Stackra file contract:
+# Purpose: the model each coding assistant runs for each agent tier. An agent names a tier, so a
+#          model change is one line here and no agent file changes.
+# Boundary: tier and model names only; no key, token, account or secret value. Nothing in this
+#           repository reads it: the agent sync command named below does.
+# Runtime: node (the agent sync command)
+# Governing contract: Stackra ADR 0121 (decision 10), ADR 0193 (decision 3), ADR 0258
+#
 # Model tiers. Agents in .agents/agents/*.md declare `tier:`, never a model; this file says which model each
 # assistant runs for that tier. `null` means the assistant default.
 # claude: aliases (haiku, sonnet, opus) or full ids. opencode: provider/model.
@@ -9,13 +17,17 @@
 # Ordered cheapest → strongest: the order a failing output escalates in.
 tiers: [steward, executor, reviewer, guardian, lead]
 
+# One mapping per assistant, from tier to model. A tier missing under an assistant means that
+# assistant never runs agents of that tier.
 assistants:
+  # Claude Code: model aliases, cheapest for stewards, strongest for guardians and leads.
   claude:
     steward: haiku
     executor: sonnet
     reviewer: sonnet
     guardian: opus
     lead: opus
+  # OpenCode: `provider/model` ids, and only the two cheapest tiers (see the notes at the top).
   opencode:
     steward: amazon-bedrock/global.moonshotai.kimi-k3
     executor: amazon-bedrock/global.moonshotai.kimi-k3

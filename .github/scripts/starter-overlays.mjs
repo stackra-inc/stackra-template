@@ -740,10 +740,16 @@ function vscodeTasks(source, names = DEV_SERVERS.minimal) {
   return `${[...lines.slice(0, body), JSON.stringify(document, null, 2)].join("\n")}\n`;
 }
 
-/** CLAUDE.md as the one line that points at AGENTS.md, without the root's spelling and formatter guards. */
+/**
+ * CLAUDE.md as the root's file header, then the one line that points at AGENTS.md, without the root's spelling and
+ * formatter guards.
+ */
 function claudeMd(source) {
   if (!/^@AGENTS\.md$/m.test(source)) throw new Error("CLAUDE.md: no @AGENTS.md line");
-  return "@AGENTS.md\n";
+  // The header comment keeps the file's explanation in the app (the owner's docblock rule).
+  const header = /^<!--\nStackra file contract:\n[\s\S]*?\n-->\n/.exec(source)?.[0];
+  if (header === undefined) throw new Error("CLAUDE.md: no file header comment");
+  return clean("CLAUDE.md", `${header}\n@AGENTS.md\n`);
 }
 
 /** An ignore-list line that names an `.agents/` path: `"x",` in JSONC, `- "x"` or `- x` in YAML. */

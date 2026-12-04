@@ -387,7 +387,9 @@ test("the minimal app's agent entry is its own AGENTS.md, pointing at the docs a
   assert.match(agents, /Stackra MCP server/);
   assert.doesNotMatch(agents, /^## Grammar$|^## How work flows$|owner decision|\.agents\//m);
   assert.ok(agents.split("\n").length < 120, "AGENTS.md stays short");
-  assert.equal(text("CLAUDE.md"), "@AGENTS.md\n");
+  // The root's file header, then the import line; no spelling or formatter guard.
+  assert.match(text("CLAUDE.md"), /^<!--\nStackra file contract:\n[\s\S]*\n-->\n\n@AGENTS\.md\n$/);
+  assert.doesNotMatch(text("CLAUDE.md"), /cspell|prettier-ignore/);
 });
 
 test("the app's front pages pass its own checks and name only paths the app has", () => {

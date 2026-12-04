@@ -22,7 +22,7 @@
  *          profiles keep Figentra's setup but none of this repository's own tooling (TEMPLATE_TOOLING, which they
  *          exclude), so their copies under `starter/internal/` and `starter/full/` drop the template's own text:
  *          package.json (the app's description, no drift check, no starter allowance), README.md and AGENTS.md (no
- *          starter profiles, no console in `full`; `internal` starts from the minimal app's README.md, `full` takes
+ *          starter profiles; `internal` starts from the minimal app's README.md, `full` takes
  *          the root README's sections one by one under its own head),
  *          the workflows' README.md and ci.yml (no smoke test, catalog bump or drift check), the oxfmt config, in
  *          `full` release.yml (no job that publishes this template) and the launch files (its two surfaces). An
@@ -86,12 +86,13 @@ const OUTSIDE_MCP = ["stackra"];
 
 /**
  * The dev servers of each profile whose launch files are derived: what `stackra gen` renders into
- * .claude/launch.json and the `dev: ` tasks of .vscode/tasks.json from the profile's runways. A minimal app's root
- * runway has no `surfaces:`, and `apps/console` is its one app member (`internal` has the same members and writes
- * the same two files); a full app has no app member, and its root runway's two surfaces.
+ * .claude/launch.json and the `dev: ` tasks of .vscode/tasks.json from the profile's runways. A minimal app has no
+ * dev server there: its root runway has no `surfaces:`, it has no app member (no profile has `apps/`; owner,
+ * 2026-12-04), and gen at the pinned CLI leaves services out of the launch files, so its launch file lists none
+ * (`internal` has the same members and writes the same two files); a full app has its root runway's two surfaces.
  */
 const DEV_SERVERS = {
-  minimal: ["console"],
+  minimal: [],
   full: ["surface-console", "surface-landing"],
 };
 
@@ -423,7 +424,7 @@ const DRIFT_STEP = " && node .github/scripts/example-drift.mjs";
  * @returns the missing keys, named for the message.
  */
 const layoutKeys = (allow) =>
-  ["stackra.starter.yaml", "starter", "apps"]
+  ["stackra.starter.yaml", "starter"]
     .filter((key) => !(key in (allow ?? {})))
     .map((key) => `stackra.layout.allow.${key}`);
 
@@ -448,7 +449,8 @@ function clean(path, text) {
 
 /**
  * package.json for the app: its own description, UNLICENSED until it picks a licence, without the template-only
- * layout allowances, the release tooling (changesets, ON_DEMAND) and the example drift check.
+ * layout allowances (so with none: the app has no folder the layout check would refuse), the release tooling
+ * (changesets, ON_DEMAND) and the example drift check.
  */
 function packageJson(source) {
   const value = JSON.parse(source);
@@ -462,8 +464,7 @@ function packageJson(source) {
     ...devDependencies.filter((name) => !(name in (value.devDependencies ?? {}))),
     ...layoutKeys(allow),
   ]);
-  value.description =
-    "A Stackra app: one pnpm and Turborepo workspace with a web console and one service.";
+  value.description = APP_DESCRIPTION;
   value.license = "UNLICENSED";
   for (const name of scripts) Reflect.deleteProperty(value.scripts, name);
   // The drift check holds the template's examples equal to `stackra new`; an app's members are its own.
@@ -471,7 +472,8 @@ function packageJson(source) {
   for (const name of devDependencies) Reflect.deleteProperty(value.devDependencies, name);
   delete allow["stackra.starter.yaml"];
   delete allow.starter;
-  allow.apps = "apps/console, this app's web console (Stackra ADR 0515)";
+  if (Object.keys(allow).length === 0) delete value.stackra.layout.allow;
+  if (Object.keys(value.stackra.layout).length === 0) delete value.stackra.layout;
   const text = `${JSON.stringify(value, null, 2)}\n`;
   return clean("package.json", refuse("package.json", text, ["example-drift", "changeset"]));
 }
@@ -711,15 +713,18 @@ function ciWorkflow(source) {
 
 /**
  * .claude/launch.json as `stackra gen` renders it from the profile's own runways: the profile's dev servers
- * (DEV_SERVERS) only. The root's copy describes the whole template (its surfaces and its console), which
+ * (DEV_SERVERS) only. The root's copy describes the whole template (its two surfaces), which
  * `stackra validate` would report stale in the app.
  * @param source - the root .claude/launch.json.
  * @param names - the dev servers the profile has, in order.
  * @returns the app's launch file.
- * @throws Error when the root file has no configuration for one of the names.
+ * @throws Error when the root file has no `configurations` list, or no configuration for one of the names (a
+ *         profile with no dev server, as `minimal`, still needs the list gen writes).
  */
 function launchJson(source, names = DEV_SERVERS.minimal) {
   const value = JSON.parse(source);
+  if (!Array.isArray(value.configurations))
+    throw new Error(".claude/launch.json: no configurations list");
   const byName = new Map((value.configurations ?? []).map((entry) => [entry.name, entry]));
   const missing = names.filter((name) => !byName.has(name));
   if (missing.length > 0)
@@ -761,12 +766,13 @@ function vscodeExtensions(source) {
  * @param source - the root .vscode/tasks.json.
  * @param names - the dev servers the profile has.
  * @returns the app's tasks file.
- * @throws Error when the root file has no `dev: ` task for one of the names.
+ * @throws Error when the root file has no `tasks` list or no `dev: ` task for one of the names.
  */
 function vscodeTasks(source, names = DEV_SERVERS.minimal) {
   const lines = source.split("\n");
   const body = lines.findIndex((line) => !line.startsWith("//"));
   const document = JSON.parse(lines.slice(body).join("\n"));
+  if (!Array.isArray(document.tasks)) throw new Error(".vscode/tasks.json: no tasks list");
   const kept = new Set(names.map((name) => `dev: ${name}`));
   const labels = new Set((document.tasks ?? []).map((task) => task.label));
   const missing = [...kept].filter((label) => !labels.has(label));
@@ -1014,13 +1020,16 @@ const TEMPLATE_PIECES = [
   "stackra-catalog",
 ];
 
+/** The package.json description of a minimal or internal app: services only, no web console yet. */
+const APP_DESCRIPTION = "A Stackra app: one pnpm and Turborepo workspace with one service.";
+
 /** Whether a record has a key that `test` matches. */
 const has = (record, test) => Object.keys(record ?? {}).some((name) => test.test(name));
 
 /**
  * package.json for an `internal` or `full` app: the app's own description, `stackra validate` without the
- * template's drift check, and no layout allowance for the starter manifest or its overlays. `internal` keeps the
- * allowance for its console; a full app has no `apps/` folder, so no allowance at all. An internal app has no
+ * template's drift check, and no layout allowance for the starter manifest or its overlays, so none at all (no
+ * profile has an `apps/` folder, which is the one the layout check refuses unless allowed). An internal app has no
  * licence and no changesets (see INTERNAL_LEFT_OUT), so it is `UNLICENSED` and has no changeset script or
  * dependency.
  * @param source - the root package.json.
@@ -1045,13 +1054,11 @@ function productPackageJson(source, profile) {
       ? "A Stackra product repository in the programming model v3.1: one pnpm and Turborepo workspace with one " +
         "example service and one example package (both written by `stackra new`) and the core " +
         "@stackra/*-config presets from catalog:stackra."
-      : "A Stackra app: one pnpm and Turborepo workspace with a web console and one service.";
+      : APP_DESCRIPTION;
   value.scripts.validate = value.scripts.validate.replace(DRIFT_STEP, "");
   const layout = value.stackra.layout;
   delete layout.allow["stackra.starter.yaml"];
   delete layout.allow.starter;
-  if (profile === "full") delete layout.allow.apps;
-  else layout.allow.apps = "apps/console, this app's web console (Stackra ADR 0515)";
   if (Object.keys(layout.allow).length === 0) delete layout.allow;
   if (Object.keys(layout).length === 0) delete value.stackra.layout;
   if (internal) {
@@ -1068,13 +1075,7 @@ function productPackageJson(source, profile) {
   ]);
 }
 
-/** The root front pages' sentence on `apps/console`, which a full app does not have. */
-const CONSOLE_SENTENCE =
-  "`apps/console` is the web console of the minimal and internal starter profiles, kept until the console shell " +
-  "line ships (owner's decision, 2026-12-04; see below). ";
-
-/** The root front pages' architecture rows for the console and for the starter's own files. */
-const CONSOLE_ROW = /^\| `apps\/console` .*\n/m;
+/** The root front pages' architecture row for the starter's own files. */
 const STARTER_ROW = /^\| `stackra\.starter\.yaml`, `starter\/` .*\n/m;
 
 /** The root front pages' subsection on the starter profiles, which only this repository has. */
@@ -1210,7 +1211,7 @@ function builtWithStackra(minimal, licence) {
  * README.md for a full app: its own head (FULL_README_HEAD) and the Built with Stackra block (`builtWithStackra`, with
  * the MIT licence badge) in place of the template's banner, title, tagline, badges and introduction, then the root
  * sections a full app keeps (FULL_SECTIONS; the "Quick start" on creating an app is
- * dropped), without the console (a full app has no `apps/`), the starter profiles and their files. An app's page
+ * dropped), without the starter profiles and their files. An app's page
  * points at nothing of the template's repository (its releases link goes; the security link is the relative
  * SECURITY.md the app ships) and credits no author (the template's footer goes).
  * @param source - the root README.md.
@@ -1245,8 +1246,6 @@ function fullReadme(source, read) {
     ],
     // The template's footer credits Figentra as its maker; an app names no author on its front page.
     [/\n---\n\n<p align="center"><sub>Stackra template is made by [^\n]*<\/p>\n$/, ""],
-    [CONSOLE_SENTENCE, ""],
-    [CONSOLE_ROW, ""],
     [STARTER_ROW, ""],
     [STARTER_PROFILES, ""],
   ]);
@@ -1293,25 +1292,21 @@ const NEW_SCOPE_EDIT = [
     "examples' one)",
 ];
 
-/** The root AGENTS.md's clause on where `apps/console` stays. */
-const CONSOLE_CLAUSE =
-  "; `apps/console` stays in the minimal and internal starter profiles only until the console shell line ships " +
-  "(owner's decision, 2026-12-04)";
+/** The root AGENTS.md's clause on the starter profiles, which have no app member either: a full app has none. */
+const PROFILES_CLAUSE = ", and no starter profile has one either (owner's decision, 2026-12-04)";
 
 /**
- * AGENTS.md for a full app: the root file without the console, the starter profiles and their files, and the
- * example drift check.
+ * AGENTS.md for a full app: the root file without the starter profiles and their files, and the example drift
+ * check.
  * @param source - the root AGENTS.md.
  * @returns the full app's AGENTS.md.
  */
 function fullAgents(source) {
   const text = edit("AGENTS.md", source, [
-    [CONSOLE_SENTENCE, ""],
-    [CONSOLE_ROW, ""],
     [STARTER_ROW, ""],
     [STARTER_PROFILES, ""],
     ...DRIFT_EDITS,
-    [CONSOLE_CLAUSE, ""],
+    [PROFILES_CLAUSE, ""],
     // The example service is no longer only what `stackra new` writes: it carries the `notes` module.
     [
       "The service is exactly what `stackra new` writes for the product key in `runway.yaml` " +
@@ -1330,8 +1325,8 @@ function fullAgents(source) {
 
 /** The opening of the internal app's AGENTS.md, after its title. */
 const INTERNAL_INTRO = [
-  "This app is a Stackra app with Figentra's own setup, in the programming model v3.1: a web console",
-  "(`apps/console`) and one service (`services/example`). The example service holds two modules: `notes`,",
+  "This app is a Stackra app with Figentra's own setup, in the programming model v3.1: one service",
+  "(`services/example`) and no web console yet. The example service holds two modules: `notes`,",
   "a tenant-owned resource (create, get, list, update, delete) with its row-level policy, permissions, a",
   "required idempotency key on create and its isolation tests, the golden path to copy; and `compliance`,",
   "the legal hold, subject hold and subject salt drivers its privacy wiring needs. The tool presets",
@@ -1344,7 +1339,6 @@ const INTERNAL_INTRO = [
 /** The internal app's architecture table: no example package, no starter files. */
 const INTERNAL_TABLE = table([
   ["Path", "What it holds"],
-  ["`apps/console`", "the web console: the panel shell that renders what the services declare"],
   ["`services/example`", "the example service, with the `notes` module"],
   ["`assets/`", "brand and lang sources (ADR 0441)"],
   [
@@ -1356,8 +1350,8 @@ const INTERNAL_TABLE = table([
 
 /** The internal app's paragraph on this repository, in place of the template's lean-starter one. */
 const INTERNAL_REPOSITORY = [
-  "An app made by `stackra create --profile internal`: the web console (`apps/console`) and one service",
-  "(`services/example`). The example service started as what `stackra new` writes and now carries the `notes` module.",
+  "An app made by `stackra create --profile internal`: one service (`services/example`) and no web console",
+  "yet. The example service started as what `stackra new` writes and now carries the `notes` module.",
   "To start real work, create the app's own members with `stackra new --scope <the example's npm scope>` and delete the example,",
   "or write the first module under `services/example/src/modules/<key>/`. The tool presets are the core",
   "`@stackra/*-config` packages from `catalog:stackra`; there is no `packages/tooling`.",
@@ -1366,17 +1360,18 @@ const INTERNAL_REPOSITORY = [
 
 /**
  * The internal app's paragraph on its shape, in place of the template's one on the product shape: the app has no
- * package, no `surfaces:` or `mobile:` block and no mobile, store or landing assets (stackra.starter.yaml).
+ * package, no app member, no `surfaces:` or `mobile:` block and no mobile, store or landing assets
+ * (stackra.starter.yaml), so no web console until Stackra serves one from a published shell.
  */
 const INTERNAL_SHAPE = [
-  "This app has no package, no `surfaces:` or `mobile:` block in `runway.yaml` and no mobile, store or",
-  "landing assets: `apps/console` is its web console until the console shell line ships (owner's decision,",
-  "2026-12-04), and `assets/` holds only the brand and lang sources. A Stackra product ships packages",
+  "This app has no package, no app member, no `surfaces:` or `mobile:` block in `runway.yaml` and no",
+  "mobile, store or landing assets, so it has no web console yet: Stackra will serve the console from a",
+  "published shell in a later version (owner's decision, 2026-12-04). `assets/` holds only the brand and",
+  "lang sources. A Stackra product ships packages",
   "rather than app members (ADR 0441 decisions 2 and 3): its web surfaces and mobile apps are entries under",
   "`surfaces:` and `mobile:` in the root `runway.yaml`, each naming an OS shell or template line and the",
   "packages it loads, and Runway builds them. Never add `apps/web` or `apps/mobile`: a new screen is a",
-  "route, block or component in `apps/console`, or in a package's `react/` or `native/` entry once the app",
-  "has a package. The code below is illustrative: the paths it names (`orders`, `commerce`, an app's",
+  "route, block or component in a package's `react/` or `native/` entry once the app has a package. The code below is illustrative: the paths it names (`orders`, `commerce`, an app's",
   "`src/`) show where a file goes in a shell or a package, not files in this repository.",
   "",
 ].join("\n");
@@ -1392,7 +1387,7 @@ function internalAgents(source) {
   const text = edit("AGENTS.md", source, [
     [
       /^# Stackra template\n\nThe starting workspace for a new Stackra product \(services and packages\)\.\n/m,
-      "# acme-platform\n\nA Stackra app: a web console and one service with two modules, with Figentra's own setup.\n",
+      "# acme-platform\n\nA Stackra app: one service with two modules, with Figentra's own setup.\n",
     ],
     [
       /^This repository is the \*\*lean starter\*\*[\s\S]*?\(docs\/template-guide\.md\)\.\n/m,
@@ -1454,8 +1449,8 @@ function internalReadme(source) {
       "Governing contract: Stackra ADR 0515 (the starter's internal profile)",
     ],
     [
-      "app: a web console and one service with two modules.",
-      "app: a web console and one service with two modules, with Figentra's own setup: code owners, " +
+      "app: one service with two modules.",
+      "app: one service with two modules, with Figentra's own setup: code owners, " +
         "the product deploy workflow and the agent setup in `.agents/`.",
     ],
     [
@@ -1488,10 +1483,10 @@ function internalReadme(source) {
       "`.github/workflows/deploy.yml` does not deploy this app yet. It runs on each push to `main` (dev and " +
         "staging) and on a manual run approved in the `production` GitHub environment, but its two commands are " +
         "the product build and the product deploy (`--product`). Those publish only the web surfaces and mobile " +
-        "apps in the `surfaces:` and `mobile:` blocks of `runway.yaml`, and this app has neither, so neither the " +
-        "console nor the service ships. What is missing is a step that runs the deploy without `--product` " +
-        "(`--env <environment>`): it ships every target `runway.yaml` names for that environment (the service and " +
-        "the console). The workflow's header names the secrets it reads.",
+        "apps in the `surfaces:` and `mobile:` blocks of `runway.yaml`, and this app has neither, so the service " +
+        "does not ship. What is missing is a step that runs the deploy without `--product` " +
+        "(`--env <environment>`): it ships every target `runway.yaml` names for that environment (the service). " +
+        "The workflow's header names the secrets it reads.",
     ],
   ]);
   // "](NOTICE)" is a link to the root NOTICE, which an internal app does not have; the block's

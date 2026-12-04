@@ -10,14 +10,14 @@ Governing contract: Stackra ADR 0294 (as amended by programming model v3.1)
 
 # acme-platform
 
-A [Stackra](https://docs.stackra.figentra.com) app: a web console and one service with two modules.
-It is yours: rename, replace or delete anything here.
+A [Stackra](https://docs.stackra.figentra.com) app: one service with two modules, and no web console
+yet (Stackra will serve the console from a published shell in a later version). It is yours: rename,
+replace or delete anything here.
 
 ## Where things are
 
 | Path                       | What it is                                                               |
 | -------------------------- | ------------------------------------------------------------------------ |
-| `apps/console`             | the web console: the panel shell that renders what the services declare  |
 | `services/example`         | the example service; its `notes` module is the pattern to copy           |
 | `runway.yaml`              | the app's name, product key and dev ports; no deploy settings yet        |
 | `pnpm-workspace.yaml`      | the members and the catalogs: every version is pinned there              |
@@ -45,7 +45,7 @@ wiring, the HTTP and MCP endpoints, the typed clients and the tool configs.
 
 | Command                                   | What it does                                                                |
 | ----------------------------------------- | --------------------------------------------------------------------------- |
-| `pnpm dev`                                | runs the console and the API on this machine                                |
+| `pnpm dev`                                | runs the API on this machine                                                |
 | `pnpm new <kind> <name> --scope @<scope>` | adds a member named `@<scope>/<name>` (a service `@<scope>/service-<name>`) |
 | `pnpm gen`                                | regenerates `.stackra/`, the manifests and the clients after a change       |
 | `pnpm verify`                             | format, lint, typecheck, test, build, gen check and validate: the gate      |

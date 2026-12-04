@@ -40,8 +40,9 @@
   "globalPassThroughEnv": ["HOME", "PATH", "ENCORE_*", "TURBO_*", "DOCKER_HOST"],
 
   // tier:config — the core @stackra/*-config presets (catalog:stackra, no member here); tier:lib —
-  // packages/<category>/<name>; tier:app — apps/*, reach services over the wire only
-  // (#stackra/clients); tier:service — services/*, never another service.
+  // packages/<category>/<name>; tier:app — an app member, which reaches services over the wire only
+  // (#stackra/clients; none here: no starter profile has `apps/`); tier:service — services/*, never
+  // another service.
   "boundaries": {
     "tags": {
       "tier:config": { "dependencies": { "deny": ["tier:lib", "tier:app", "tier:service"] } },

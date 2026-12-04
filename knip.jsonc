@@ -22,19 +22,6 @@
       "entry": [".stackra/gen/*.ts", "src/node/*.module.ts", "stackra.config.ts"],
       "project": ["src/**/*.{ts,tsx}"]
     },
-    "apps/*": {
-      // App entries are generated (.stackra/entry/<target>.ts) and tool configs too; authored code
-      // starts at the root module, src/<key>.module.ts.
-      "entry": [
-        ".stackra/*.{ts,tsx}",
-        ".stackra/entry/*.{ts,tsx}",
-        ".stackra/gen/*.{ts,tsx}",
-        "stackra.config.ts",
-        "*.extend.ts",
-        "src/*.module.ts"
-      ],
-      "project": ["src/**/*.{ts,tsx}"]
-    },
     "services/*": {
       // The runtime entry is generated (.stackra/entry/server.ts); gen reaches every module through
       // the root module and #stackra/wiring.

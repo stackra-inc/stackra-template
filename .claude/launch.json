@@ -18,15 +18,6 @@
         "pnpm exec stackra build --product --surfaces-only && exec pnpm exec stackra preview serve --surface landing --port 4174"
       ],
       "port": 4174
-    },
-    {
-      "name": "console",
-      "runtimeExecutable": "sh",
-      "runtimeArgs": [
-        "-c",
-        "pnpm turbo run build --output-logs=errors-only --filter=@figentra/acme-console^... && exec pnpm --filter @figentra/acme-console run dev"
-      ],
-      "port": 3710
     }
   ]
 }

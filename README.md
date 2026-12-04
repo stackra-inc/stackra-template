@@ -69,11 +69,11 @@ next.
 
 Pick a profile with `--profile` (below, `stackra create` stands for the `npx` command above):
 
-| Profile             | Command                                    | For                                                                                                                         |
-| ------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `minimal` (default) | `stackra create my-app`                    | a team that owns its app: the web console, one service with its `notes` module, the toolchain and one Quality Gate workflow |
-| `internal`          | `stackra create my-app --profile internal` | an app Figentra builds and runs itself: the minimal app with Figentra's code owners, deploy workflow and agent setup        |
-| `full`              | `stackra create my-app --profile full`     | a Figentra product repository: this whole template but `apps/`                                                              |
+| Profile             | Command                                    | For                                                                                                                            |
+| ------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `minimal` (default) | `stackra create my-app`                    | a team that owns its app: one service with its `notes` module, the toolchain and one Quality Gate workflow; no web console yet |
+| `internal`          | `stackra create my-app --profile internal` | an app Figentra builds and runs itself: the minimal app with Figentra's code owners, deploy workflow and agent setup           |
+| `full`              | `stackra create my-app --profile full`     | a Figentra product repository: this whole template                                                                             |
 
 ## What you get
 
@@ -82,18 +82,15 @@ root config, one example service and one example package. It is a starting point
 product. The example service holds two modules: `notes`, a tenant-owned resource (create, get, list,
 update, delete) with its row-level policy, permissions, a required idempotency key on create and its
 isolation tests, the golden path to copy; and `compliance`, the legal hold, subject hold and subject
-salt drivers its privacy wiring needs. `apps/console` is the web console of the minimal and internal
-starter profiles, kept until the console shell line ships (owner's decision, 2026-12-04; see below).
-The tool presets are the core `@stackra/*-config` packages, from `catalog:stackra`. Products ship
-packages and add apps only when they need one (ADR 0441). Nothing generated is committed:
-`.stackra/` is gitignored and `stackra gen` writes it. The placeholder product is **Acme**
-(`product.key: acme` in `runway.yaml`).
+salt drivers its privacy wiring needs. The tool presets are the core `@stackra/*-config` packages,
+from `catalog:stackra`. Products ship packages and add apps only when they need one (ADR 0441).
+Nothing generated is committed: `.stackra/` is gitignored and `stackra gen` writes it. The
+placeholder product is **Acme** (`product.key: acme` in `runway.yaml`).
 
 | Path                               | What it holds                                                                   |
 | ---------------------------------- | ------------------------------------------------------------------------------- |
 | `services/example`                 | the example service, with the `notes` module                                    |
 | `packages/application/example`     | the example package, with console, native and landing entries                   |
-| `apps/console`                     | the web console of the minimal and internal profiles                            |
 | `assets/`                          | brand, mobile, store, landing and lang sources (ADR 0441)                       |
 | `runway.yaml`, `stackra.lock.yaml` | product key, infrastructure and topology; pinned external producer manifests    |
 | `stackra.starter.yaml`, `starter/` | the starter profiles `stackra create` reads, and the minimal profile's overlays |
@@ -109,20 +106,20 @@ the examples (see
 as `@stackra/starter` at the `@stackra/*` version it pins. `stackra.starter.yaml` names three
 profiles, all filters over this one tree:
 
-- **minimal** (the default): an app that belongs to whoever creates it. The web console
-  (`apps/console`), the example service with its `notes` module, the root toolchain and one Quality
-  Gate workflow; no example package, mobile or store assets, and none of Figentra's own setup (code
-  owners, the deploy, release and catalog workflows, the registry-token action, the agent personas
-  and process rules, Figentra's registry scopes and MCP servers). The profile also leaves out what a
-  project adds when it needs it: a licence, the contribution and security policies, changesets, the
-  issue and pull request templates, the branch ruleset and the lock of external manifests. Its root
-  `runway.yaml`, `README.md`, `package.json` and the other replaced root files come from
-  `starter/minimal/`; `node .github/scripts/starter-overlays.mjs` derives most of them from their
-  root file.
+- **minimal** (the default): an app that belongs to whoever creates it. The example service with its
+  `notes` module and no web console yet (Stackra will serve the console from a published shell in a
+  later version), the root toolchain and one Quality Gate workflow; no example package, mobile or
+  store assets, and none of Figentra's own setup (code owners, the deploy, release and catalog
+  workflows, the registry-token action, the agent personas and process rules, Figentra's registry
+  scopes and MCP servers). The profile also leaves out what a project adds when it needs it: a
+  licence, the contribution and security policies, changesets, the issue and pull request templates,
+  the branch ruleset and the lock of external manifests. Its root `runway.yaml`, `README.md`,
+  `package.json` and the other replaced root files come from `starter/minimal/`;
+  `node .github/scripts/starter-overlays.mjs` derives most of them from their root file.
 - **internal** (opt in: `stackra create --profile internal`): the minimal app with Figentra's own
   setup kept, for an app Figentra builds and runs itself.
-- **full**: the whole template but `apps/`, the Figentra product shape with that setup. It has no
-  app member: its web and mobile surfaces come from the `surfaces` and `mobile` blocks of the root
+- **full**: the whole template, the Figentra product shape with that setup. It has no app member:
+  its web and mobile surfaces come from the `surfaces` and `mobile` blocks of the root
   `runway.yaml`.
 
 Each carries a root `runway.yaml` that Runway reads the same way. `create` renames `acme` and the

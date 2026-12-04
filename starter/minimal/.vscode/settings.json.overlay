@@ -117,11 +117,7 @@
   "tailwindCSS.classAttributes": ["class", "className", "classNames"],
 
   // ── i18n: assets/lang/<locale>/<namespace>.json in every member (BCP 47 tags: `en`, `ar-SA`) ─────
-  "i18n-ally.localesPaths": [
-    "apps/*/assets/lang",
-    "services/*/assets/lang",
-    "packages/*/*/assets/lang"
-  ],
+  "i18n-ally.localesPaths": ["services/*/assets/lang", "packages/*/*/assets/lang"],
   "i18n-ally.pathMatcher": "{locale}/{namespaces}.json",
   "i18n-ally.namespace": true,
   "i18n-ally.keystyle": "nested",

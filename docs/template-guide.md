@@ -269,8 +269,6 @@ folder.
 ├── .claude/launch.json           dev-server launch configuration for the assistant's preview
 ├── CLAUDE.md · CONTRIBUTING.md · SECURITY.md · LICENSE · NOTICE
 ├── assets/                       brand, mobile, store, landing and lang sources (ADR 0441)
-├── apps/                         tier:app (apps/README.md)
-│   └── console/                  the web console of the minimal and internal starter profiles
 ├── packages/                     tier:lib, packages/<category>/<name> (packages/README.md)
 │   └── application/example/      @figentra/acme-example: `stackra new package example
 │                                 --category application`; package.json, stackra.config.ts

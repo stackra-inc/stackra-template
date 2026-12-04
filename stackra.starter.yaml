@@ -1,20 +1,21 @@
 # Stackra file contract:
 # Purpose: the starter profile file `stackra create` reads from the published @stackra/starter (ADR 0515
 #          decision 5): the names it rewrites and, per profile, which tracked files it writes. `minimal` (the
-#          default) is the standalone app that belongs to whoever creates it (STA-2877): the web console, one service
-#          with two modules, the root toolchain and one Quality Gate workflow, with none of Figentra's own setup, no
+#          default) is the standalone app that belongs to whoever creates it (STA-2877): one service with two
+#          modules, the root toolchain and one Quality Gate workflow, with none of Figentra's own setup, no
 #          `.agents/` setup, and none of what a project adds when it needs it (a licence, the contribution and
 #          security policies, changesets, the GitHub templates and ruleset, the lock of external manifests: the
 #          script's ON_DEMAND list). `internal` (opt in) is the same app with Figentra's setup kept: code owners, the
 #          deploy workflow, the policies, the GitHub templates and ruleset, the agent setup and the full MCP list,
 #          but no licence, changesets or package release, and of the brand images only the Stackra mark and its
-#          notice (owner, 2026-12-04, amending STA-2877). `full` is this whole template but
-#          `apps/`, the Figentra product shape with that setup (surfaces in runway.yaml, no app member, ADR 0515
-#          decision 6). Each carries a root runway.yaml Runway reads the same way, and none ships a file that works
-#          only inside this repository. Every profile shows a small "Built with Stackra" block in its README, so
-#          each writes the unmodified Stackra mark and .github/assets/NOTICE (the script's BRAND_MARKS); only
-#          `full`, the whole template, also writes the template's banners. Every profile writes the agent guard (.agents/hooks/guard.mjs) that the hook
-#          in its .claude/settings.json runs: minimal's one `.agents/` file.
+#          notice (owner, 2026-12-04, amending STA-2877). `full` is this whole template, the Figentra product shape
+#          with that setup (surfaces in runway.yaml, no app member, ADR 0515 decision 6). No profile has an `apps/`
+#          folder (owner, 2026-12-04): a minimal or internal app is services only until Stackra serves the console
+#          from a published shell. Each carries a root runway.yaml Runway reads the same way, and none ships a file
+#          that works only inside this repository. Every profile shows a small "Built with Stackra" block in its
+#          README, so each writes the unmodified Stackra mark and .github/assets/NOTICE (the script's BRAND_MARKS);
+#          only `full`, the whole template, also writes the template's banners. Every profile writes the agent guard
+#          (.agents/hooks/guard.mjs) that the hook in its .claude/settings.json runs: minimal's one `.agents/` file.
 # Boundary: data only; `create` implements it. It writes only the git-tracked files a profile's `include` globs
 #           match (POSIX globs from the repository root, Node `path.matchesGlob` semantics on paths whose segments'
 #           leading dots are dropped, so `*` also matches a dot file and `!(…)` excludes) and its `exclude` globs do
@@ -44,7 +45,7 @@ version: 1
 # bundle ids, organisations, the cspell word) into the key, so no placeholder value is left behind. Display text
 # ("Acme") is prose and stays.
 rename:
-  # Member packages: @figentra/acme-service-example, @figentra/acme-console, @figentra/acme-example.
+  # Member packages: @figentra/acme-service-example, @figentra/acme-example.
   - from: "@figentra/acme-"
     to: "{scope}/"
   # GitHub team handles (`@acme/platform-team`).
@@ -92,9 +93,7 @@ profiles:
       - ".github/assets/NOTICE"
       - ".github/assets/brand/stackra-horizontal.light.en.svg"
       - ".github/assets/brand/stackra-horizontal.dark.en.svg"
-      # The web console and the one service with its notes module.
-      - "apps/README.md"
-      - "apps/console/**"
+      # The one service with its notes module; no app member, so no `apps/` folder.
       - "services/**"
       - "services/**/.*"
       # The brand and language sources; no mobile, store or landing assets.
@@ -111,7 +110,6 @@ profiles:
       README.md: starter/minimal/README.md
       # The folder READMEs a person lands on: short and about this app (what the folder holds, how the pinned CLI
       # adds to it, the docs), not the template's own text on the programming model.
-      apps/README.md: starter/minimal/apps/README.md
       services/README.md: starter/minimal/services/README.md
       assets/README.md: starter/minimal/assets/README.md
       AGENTS.md: starter/minimal/AGENTS.md
@@ -130,7 +128,8 @@ profiles:
       .oxfmtrc.jsonc: starter/minimal/.oxfmtrc.jsonc.overlay
       .oxlintrc.jsonc: starter/minimal/.oxlintrc.jsonc.overlay
       cspell.config.yaml: starter/minimal/cspell.config.yaml
-      # The dev servers gen renders from this profile's runways: the console only, no surface.
+      # The dev servers gen renders from this profile's runways: none (no surface and no app member; gen leaves
+      # services out of the launch files).
       .claude/launch.json: starter/minimal/.claude/launch.json.overlay
       .vscode/tasks.json: starter/minimal/.vscode/tasks.json.overlay
       # No OpenCode nesting and no Expo extension: the app has neither.
@@ -149,9 +148,7 @@ profiles:
       - ".github/**"
       - ".opencode/**"
       - ".vscode/**"
-      # The web console and the one service with its notes module.
-      - "apps/README.md"
-      - "apps/console/**"
+      # The one service with its notes module; no app member, so no `apps/` folder.
       - "services/**"
       - "services/**/.*"
       # The brand and language sources; no mobile, store or landing assets.
@@ -190,11 +187,10 @@ profiles:
       - ".github/workflows/release.yml"
       - ".github/scripts/publish-service-contracts.sh"
     overlay:
-      # No surfaces or mobile app; the console's `web` destinations instead. Its own copy, with the deploy
+      # No surfaces, mobile app or app member: the services are its one destination. Its own copy, with the deploy
       # settings deploy.yml reads; the minimal profile's runway is a separate file.
       runway.yaml: starter/internal/root-runway.yaml
       # The minimal app's folder READMEs: an internal app has the same members and assets.
-      apps/README.md: starter/minimal/apps/README.md
       services/README.md: starter/minimal/services/README.md
       assets/README.md: starter/minimal/assets/README.md
       # The dev servers of the members this profile has (gen renders them from its runways), as in `minimal`.
@@ -215,9 +211,9 @@ profiles:
       # The Stackra vocabulary and the words this profile's own files use (spellingOverlays).
       cspell.config.yaml: starter/internal/cspell.config.yaml
   full:
-    # Everything tracked but `apps/` (ADR 0515 decision 6: no app member here, so no `apps/` folder; the surfaces
-    # and the mobile app come from the root runway), with Figentra's setup, as `internal`. The dot folders are named
-    # one by one: dots are dropped before matching, so `.*/**` would match every nested path, `apps/` included.
+    # Everything tracked (ADR 0515 decision 6: no app member; the surfaces and the mobile app come from the root
+    # runway), with Figentra's setup, as `internal`. The top folders are named one by one, the dot folders too:
+    # dots are dropped before matching, so `.*/**` would match every nested path, `starter/` included.
     include:
       - "*"
       - ".*"
@@ -250,8 +246,8 @@ profiles:
       - ".github/scripts/__tests__/agent-guard-corpus.mjs"
       - ".github/scripts/__tests__/readme-badges.test.mjs"
     overlay:
-      # Derived from the root files by .github/scripts/starter-overlays.mjs: without the console (no `apps/`), the
-      # starter, the drift check and the job that publishes this template; the launch files name the surfaces.
+      # Derived from the root files by .github/scripts/starter-overlays.mjs: without the starter, the drift check
+      # and the job that publishes this template; the launch files name the surfaces.
       package.json: starter/full/package.json
       README.md: starter/full/README.md
       AGENTS.md: starter/full/AGENTS.md

@@ -3,7 +3,7 @@
 <!-- prettier-ignore-start -->
 # acme-platform
 
-A Stackra app: a web console and one service with two modules, with Figentra's own setup.
+A Stackra app: one service with two modules, with Figentra's own setup.
 
 ## What it is
 
@@ -13,20 +13,19 @@ kind in the folder of its kind, and `stackra gen` derives the rest: the identiti
 wiring, the HTTP and MCP endpoints, typed clients for every consumer, the runtime entries and the
 tool configs for web, PWA, desktop and mobile.
 
-This app is a Stackra app with Figentra's own setup, in the programming model v3.1: a web console
-(`apps/console`) and one service (`services/example`). The example service holds two modules:
-`notes`, a tenant-owned resource (create, get, list, update, delete) with its row-level policy,
-permissions, a required idempotency key on create and its isolation tests, the golden path to copy;
-and `compliance`, the legal hold, subject hold and subject salt drivers its privacy wiring needs.
-The tool presets are the core `@stackra/*-config` packages, from `catalog:stackra`. The product key
-is in `runway.yaml` (`product.key: acme`). Nothing generated is committed: `.stackra/` is gitignored
+This app is a Stackra app with Figentra's own setup, in the programming model v3.1: one service
+(`services/example`) and no web console yet. The example service holds two modules: `notes`, a
+tenant-owned resource (create, get, list, update, delete) with its row-level policy, permissions, a
+required idempotency key on create and its isolation tests, the golden path to copy; and
+`compliance`, the legal hold, subject hold and subject salt drivers its privacy wiring needs. The
+tool presets are the core `@stackra/*-config` packages, from `catalog:stackra`. The product key is
+in `runway.yaml` (`product.key: acme`). Nothing generated is committed: `.stackra/` is gitignored
 and `stackra gen` writes it.
 
 ## Architecture
 
 | Path                               | What it holds                                                                |
 | ---------------------------------- | ---------------------------------------------------------------------------- |
-| `apps/console`                     | the web console: the panel shell that renders what the services declare      |
 | `services/example`                 | the example service, with the `notes` module                                 |
 | `assets/`                          | brand and lang sources (ADR 0441)                                            |
 | `runway.yaml`, `stackra.lock.yaml` | product key, infrastructure and topology; pinned external producer manifests |
@@ -64,23 +63,23 @@ name or a derived name already says it, write no decorator).
 
 ## This repository
 
-An app made by `stackra create --profile internal`: the web console (`apps/console`) and one service
-(`services/example`). The example service started as what `stackra new` writes and now carries the
-`notes` module. To start real work, create the app's own members with
+An app made by `stackra create --profile internal`: one service (`services/example`) and no web
+console yet. The example service started as what `stackra new` writes and now carries the `notes`
+module. To start real work, create the app's own members with
 `stackra new --scope <the example's npm scope>` and delete the example, or write the first module
 under `services/example/src/modules/<key>/`. The tool presets are the core `@stackra/*-config`
 packages from `catalog:stackra`; there is no `packages/tooling`.
 
-This app has no package, no `surfaces:` or `mobile:` block in `runway.yaml` and no mobile, store or
-landing assets: `apps/console` is its web console until the console shell line ships (owner's
-decision, 2026-12-04), and `assets/` holds only the brand and lang sources. A Stackra product ships
-packages rather than app members (ADR 0441 decisions 2 and 3): its web surfaces and mobile apps are
-entries under `surfaces:` and `mobile:` in the root `runway.yaml`, each naming an OS shell or
-template line and the packages it loads, and Runway builds them. Never add `apps/web` or
-`apps/mobile`: a new screen is a route, block or component in `apps/console`, or in a package's
-`react/` or `native/` entry once the app has a package. The code below is illustrative: the paths it
-names (`orders`, `commerce`, an app's `src/`) show where a file goes in a shell or a package, not
-files in this repository.
+This app has no package, no app member, no `surfaces:` or `mobile:` block in `runway.yaml` and no
+mobile, store or landing assets, so it has no web console yet: Stackra will serve the console from a
+published shell in a later version (owner's decision, 2026-12-04). `assets/` holds only the brand
+and lang sources. A Stackra product ships packages rather than app members (ADR 0441 decisions 2 and
+3): its web surfaces and mobile apps are entries under `surfaces:` and `mobile:` in the root
+`runway.yaml`, each naming an OS shell or template line and the packages it loads, and Runway builds
+them. Never add `apps/web` or `apps/mobile`: a new screen is a route, block or component in a
+package's `react/` or `native/` entry once the app has a package. The code below is illustrative:
+the paths it names (`orders`, `commerce`, an app's `src/`) show where a file goes in a shell or a
+package, not files in this repository.
 
 ## Grammar
 

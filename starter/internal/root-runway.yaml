@@ -26,15 +26,15 @@
 #           and production; `search.driver`, `media.disk` and `webhooks.driver` are the defaults of
 #           the `@stackra/search`, `@stackra/media` and `@stackra/webhooks` ports). A member
 #           runway's `config` overrides one key per environment.
-#           This root runway has no surfaces and no mobile app; it carries the console app member's
-#           `web` destinations instead, and Runway reads it exactly as it reads one with surfaces.
+#           This root runway has no surfaces, no mobile app and no app member: the services are the
+#           one destination, and Runway reads it exactly as it reads one with surfaces.
 #           This file is written for apps of the `internal` starter profile, whose deploy workflow
 #           reads it. The default `minimal` profile writes its own, shorter runway.yaml with no
 #           deploy settings, so a change meant for both profiles goes into both files.
 # Runtime: node
 # Governing contract: Stackra ADR 0296 (root topology groups and defaults), Stackra ADR 0168 and
 #                     0169 (as amended by 0296), 0170, 0171, 0173, 0175, 0179, 0180, 0184, 0238,
-#                     0254, 0515 (decisions 5 and 6: the internal profile and its app member), 0525
+#                     0254, 0515 (decisions 5 and 6: the internal profile), 0525
 #                     (secrets in SOPS)
 $schema: "@stackra/runway/schema/root.json"
 version: 3
@@ -120,8 +120,8 @@ environments:
     # Hosts resolve under the same zone in every environment.
     domains:
       zone: acme.example
-    # No destinations: dev runs locally (`stackra dev` = gen --watch + `encore run` + the infra
-    # below, the console app member on the Vite dev server); no driver ships it.
+    # No destinations: dev runs locally (`stackra dev` = gen --watch, the services and the infra
+    # below); no driver ships it.
     # The shared containers `stackra dev` brings. A driver's own container (Valkey, object storage,
     # mail capture, antivirus) comes from the package that ships the driver and starts only when a
     # member selects it; the identity provider comes with the identity member.
@@ -199,8 +199,6 @@ environments:
     regions: [me]
     destinations:
       services: encore-cloud
-      # The console app member, on Cloudflare Workers (targets.cloudflare-workers).
-      web: cloudflare-workers
     # One Encore environment per pull request.
     encore:
       env: "preview-${pr}"
@@ -277,8 +275,6 @@ environments:
     regions: [me]
     destinations:
       services: encore-cloud
-      # The console app member, on Cloudflare Workers (targets.cloudflare-workers).
-      web: cloudflare-workers
     # Encore Cloud process allocation = the groups of `topology` below.
     encore:
       env: staging
@@ -383,8 +379,6 @@ environments:
   production:
     destinations:
       services: encore-cloud
-      # The console app member, on Cloudflare Workers (targets.cloudflare-workers).
-      web: cloudflare-workers
     region: me
     regions: [me]
     encore:
@@ -494,12 +488,6 @@ targets:
   # Managed hosting; sizes come from `shared` and the groups of each environment's `topology`.
   encore-cloud:
     cloud: aws
-  # The console app member's static build and its Worker (Stackra ADR 0284); hosts follow each
-  # environment's `domains` pattern. The account is `providers.cloudflare.accountId`.
-  cloudflare-workers:
-    members:
-      console:
-        path: apps/console
 
 # ── Edge (Stackra ADR 0175, 0237 layer 1) ─────────────────────────────────────────────────────────
 edge:
@@ -566,7 +554,7 @@ release:
   # Where every release is recorded; add your tracker or chat channel here.
   records: [github-deployments]
   # Build and publish order across destinations.
-  buildOrder: [npm, encore-cloud, cloudflare-workers]
+  buildOrder: [npm, encore-cloud]
   # On-premises upgrades (Stackra ADR 0179).
   onPrem:
     upgrades: sequential-minor

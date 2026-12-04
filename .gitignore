@@ -38,19 +38,6 @@ maestro-report/
 .stackra/
 # The root shims gen writes for the tools that read only the member root; each re-exports or copies
 # its `.stackra/` file, and tsconfig.build.json is a package's declaration build.
-/apps/*/vitest.config.ts
-/apps/*/vite.config.ts
-# Until gen writes an app's Vite and Vitest configs, the console authors both (`stackra new app:console`).
-!/apps/console/vitest.config.ts
-!/apps/console/vite.config.ts
-/apps/*/react-router.config.ts
-/apps/*/playwright.config.ts
-/apps/*/wrangler.jsonc
-/apps/*/lighthouserc.yaml
-/apps/*/app.config.ts
-/apps/*/eas.json
-/apps/*/metro.config.js
-/apps/*/babel.config.js
 /services/*/vitest.config.ts
 # The Encore app file gen writes at a service's root, so the member is the Encore app root (ADR 0091).
 /services/*/encore.app

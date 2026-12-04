@@ -11,7 +11,6 @@
 #                     Stackra ADR 0019 (supply-chain hardening), Stackra ADR 0294 (decisions 23 and
 #                     26: package names, the zod pin)
 packages:
-  - apps/*
   - packages/*/*
   - services/*
 

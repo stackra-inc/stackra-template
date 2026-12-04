@@ -8,9 +8,9 @@ Governing contract: Stackra ADR 0515 (the starter's internal profile)
 
 # acme-platform
 
-A [Stackra](https://docs.stackra.figentra.com) app: a web console and one service with two modules,
-with Figentra's own setup: code owners, the product deploy workflow and the agent setup in
-`.agents/`. It is yours: rename, replace or delete anything here.
+A [Stackra](https://docs.stackra.figentra.com) app: one service with two modules, with Figentra's
+own setup: code owners, the product deploy workflow and the agent setup in `.agents/`. It is yours:
+rename, replace or delete anything here.
 
 <!-- Built with Stackra: start. Delete from here to the end marker to drop this block. -->
 
@@ -56,22 +56,21 @@ there yet. Then:
 mise trust && mise install   # node, pnpm and the tools mise.toml pins
 pnpm exec lefthook install   # once: the git hooks (secret scan, format, spelling, commit message)
 pnpm run doctor              # checks this machine for what the app needs
-pnpm dev                     # the console and the API on this machine
+pnpm dev                     # the API on this machine
 ```
 
 In a fresh clone of this repository, run `pnpm install` instead of the lefthook line: it installs
 the dependencies, the git hooks and `.mcp.json`.
 
-`pnpm dev` serves the console at <http://localhost:3710> (`apps/console/runway.yaml`) and every
-service behind <http://localhost:4000> (`runway.yaml`, `environments.dev.infra.gateway`). The pinned
-Stackra CLI has no local sign-in yet: `services/example/README.md` says what that means for calling
-the `notes` routes.
+This app has no web console yet: Stackra will serve the console from a published shell in a later
+version. Until then `pnpm dev` serves the API: every service behind <http://localhost:4000>
+(`runway.yaml`, `environments.dev.infra.gateway`). The pinned Stackra CLI has no local sign-in yet:
+`services/example/README.md` says what that means for calling the `notes` routes.
 
 ## What is here
 
 | Path                           | What it is                                                                           |
 | ------------------------------ | ------------------------------------------------------------------------------------ |
-| `apps/console`                 | the web console: the panel shell that renders what the services declare              |
 | `services/example`             | the example service; its `notes` module is the pattern to copy                       |
 | `runway.yaml`                  | the product key, the environments and where each one runs                            |
 | `pnpm-workspace.yaml`          | the members and the catalogs: every version is pinned there                          |
@@ -86,7 +85,7 @@ the `notes` routes.
 
 | Command                                   | What it does                                                                |
 | ----------------------------------------- | --------------------------------------------------------------------------- |
-| `pnpm dev`                                | runs the console and the API on this machine                                |
+| `pnpm dev`                                | runs the API on this machine                                                |
 | `pnpm new <kind> <name> --scope @<scope>` | adds a member named `@<scope>/<name>` (a service `@<scope>/service-<name>`) |
 | `pnpm gen`                                | regenerates the manifests, the wiring and the clients after a change        |
 | `pnpm verify`                             | format, lint, typecheck, test, build, gen check and validate: the gate      |
@@ -103,10 +102,10 @@ the `notes` routes.
 does not deploy this app yet. It runs on each push to `main` (dev and staging) and on a manual run
 approved in the `production` GitHub environment, but its two commands are the product build and the
 product deploy (`--product`). Those publish only the web surfaces and mobile apps in the `surfaces:`
-and `mobile:` blocks of `runway.yaml`, and this app has neither, so neither the console nor the
-service ships. What is missing is a step that runs the deploy without `--product`
-(`--env <environment>`): it ships every target `runway.yaml` names for that environment (the service
-and the console). The workflow's header names the secrets it reads.
+and `mobile:` blocks of `runway.yaml`, and this app has neither, so the service does not ship. What
+is missing is a step that runs the deploy without `--product` (`--env <environment>`): it ships
+every target `runway.yaml` names for that environment (the service). The workflow's header names the
+secrets it reads.
 
 ## Licence
 

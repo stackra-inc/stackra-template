@@ -7,9 +7,9 @@
  *          every ask and deny guard of the root except the named Figentra ones and allow exactly the named rules, its launch files are what gen renders
  *          from its own runways (as `internal`'s are), its runway holds what the pinned CLI needs and no deploy
  *          setting, the `internal` runway (its own copy) equals the root runway but for named lines, with the same
- *          driver choices in every environment, and its derived overlays match their root files; the docs app is gone, the `full` profile
- *          writes no `apps/` folder (and every other tracked path a profile may write) and no minimal file names
- *          the docs app; the opt-in
+ *          driver choices in every environment, and its derived overlays match their root files; the docs app and
+ *          the console are gone, no profile writes an `apps/` folder, `full` writes every other tracked path a
+ *          profile may write, and no minimal file names the docs app; the opt-in
  *          `internal` profile keeps that setup but no licence, template brand images (only the Stackra mark and its
  *          notice, for the README's Built with Stackra block, owner 2026-12-04), changesets or package release
  *          (INTERNAL_LEFT_OUT), every root and tooling path is a deliberate choice, each
@@ -26,7 +26,9 @@
  *          throws when an anchor it edits is gone, and every hand-written minimal overlay has a test (the runway
  *          names no deploy setting, the dependency scan ignores nothing). Each created app's README
  *          opens with its title and a small Built with Stackra block whose images and links exist in that app, and
- *          its folder READMEs (apps, services, packages, assets) come from short starter sources about the app.
+ *          its folder READMEs (services, packages, assets) come from short starter sources about the app. No
+ *          profile writes `apps/` (owner, 2026-12-04): a minimal or internal app is services only, and its front
+ *          pages say there is no web console yet without naming the engine.
  * Boundary: reads this checkout (git ls-files, stackra.starter.yaml, the root files and starter/); writes
  *           nothing. `stackra create` itself is covered by the CLI's own tests; the glob semantics here are the ones
  *           its `starterFiles` applies (Node `path.matchesGlob` on dot-stripped paths).
@@ -601,47 +603,34 @@ const devTasks = (source) =>
     .filter((label) => label.startsWith("dev: "));
 
 test("the minimal app's launch files are the dev servers of the members it has, as gen renders them", () => {
-  // gen renders one configuration per root-runway surface and per app member with a dev port.
+  // gen renders one configuration per root-runway surface and per app member with a dev port, and leaves services
+  // out. A minimal app has no surface and no app member (no profile has `apps/`; owner, 2026-12-04), so it lists
+  // none: the launch file is gen's empty one and the tasks file has no `dev: ` task.
   assert.doesNotMatch(read(minimal.get("runway.yaml")), /^surfaces:/m);
-  const appMembers = [...minimal.keys()]
-    .map((path) => /^apps\/([^/]+)\/package\.json$/.exec(path)?.[1])
-    .filter((name) => name !== undefined);
-  const known = new Set(launchNames(read(".claude/launch.json")));
-  const names = launchNames(text(".claude/launch.json"));
-  assert.deepEqual(names, appMembers.filter((name) => known.has(name)).toSorted());
-  assert.ok(names.length > 0);
   assert.deepEqual(
-    names.filter((name) => name.startsWith("surface-")),
+    [...minimal.keys()].filter((path) => path.startsWith("apps/")),
     [],
+    "no app member",
   );
-  // The `dev: ` tasks mirror the launch configurations one to one.
-  assert.deepEqual(
-    devTasks(text(".vscode/tasks.json")),
-    names.map((name) => `dev: ${name}`),
-  );
-  // Every filter names a package the app has.
-  const packages = new Set(
-    [...minimal]
-      .filter(([target]) => /(^|\/)package\.json$/.test(target))
-      .map(([, source]) => JSON.parse(read(source)).name),
-  );
-  for (const path of [".claude/launch.json", ".vscode/tasks.json"]) {
-    const filters = [...text(path).matchAll(/--filter[= ](@?[\w./-]+)/g)].map((match) =>
-      match[1].replace(/\^?\.\.\.$/, ""),
-    );
-    assert.ok(filters.length > 0, `${path} filters a member`);
-    for (const name of filters) assert.ok(packages.has(name), `${path} filters ${name}`);
-  }
+  assert.deepEqual(JSON.parse(text(".claude/launch.json")), {
+    version: "0.0.1",
+    configurations: [],
+  });
+  assert.deepEqual(devTasks(text(".vscode/tasks.json")), []);
+  // Nothing in either file filters a member: no build or dev command for a package the app lacks.
+  for (const path of [".claude/launch.json", ".vscode/tasks.json"])
+    assert.doesNotMatch(text(path), /--filter[= ]/, `${path} filters no member`);
   // The same two files for `internal`, which has the same members.
   for (const path of [".claude/launch.json", ".vscode/tasks.json"])
     assert.equal(internal.get(path), overlaySource("starter/minimal", path), `internal: ${path}`);
+  // A profile's dev server the root file lacks is refused, not dropped.
   assert.throws(
-    () => transforms.launchJson(JSON.stringify({ version: "0.0.1", configurations: [] })),
-    /launch\.json: no configuration for console/,
+    () => transforms.launchJson(JSON.stringify({ version: "0.0.1", configurations: [] }), ["api"]),
+    /launch\.json: no configuration for api/,
   );
   assert.throws(
-    () => transforms.vscodeTasks('// header\n{ "version": "2.0.0", "tasks": [] }\n'),
-    /tasks\.json: no task dev: console/,
+    () => transforms.vscodeTasks('// header\n{ "version": "2.0.0", "tasks": [] }\n', ["api"]),
+    /tasks\.json: no task dev: api/,
   );
 });
 
@@ -683,10 +672,36 @@ const HAND_WRITTEN = {
   ".npmrc": "the Stackra scopes only",
   "osv-scanner.toml": "a new app ignores no advisory",
   "runway.yaml": "the keys the pinned CLI needs and no deploy setting",
-  "apps/README.md": "the folder READMEs are short, about the app, and name only what it has",
   "services/README.md": "the folder READMEs are short, about the app, and name only what it has",
   "assets/README.md": "the folder READMEs are short, about the app, and name only what it has",
 };
+
+test("a minimal or internal app's front pages say it is services only, with no web console yet", () => {
+  // No profile has `apps/` (owner, 2026-12-04). The pages say so plainly and point at the API on 4000; the engine stays
+  // hidden from a created app (owner's ruling), so the new sentences name no engine and send the reader to no engine
+  // dashboard, and they name no CLI command the pinned version lacks (`stackra dev token` is not in 0.33.0).
+  for (const [name, files] of [
+    ["minimal", minimal],
+    ["internal", internal],
+  ]) {
+    const readme = read(files.get("README.md"));
+    assert.match(
+      readme,
+      /no web console yet: Stackra will serve the console from a published shell/,
+      name,
+    );
+    assert.match(readme, /<http:\/\/localhost:4000>/, `${name}: the API's address`);
+    assert.doesNotMatch(
+      readme,
+      /3710|9400|apps\/console|dashboard|Encore|dev token/,
+      `${name} README`,
+    );
+    const agents = read(files.get("AGENTS.md"));
+    assert.match(agents, /no web console\s+yet/, `${name} AGENTS.md`);
+    // Not the backticked path: the override examples' sample paths may keep it.
+    assert.doesNotMatch(agents, /`apps\/console`|the console and the API/, `${name} AGENTS.md`);
+  }
+});
 
 /**
  * The folder READMEs each profile writes from its own hand-written source: the pages a person lands on in a created
@@ -694,8 +709,8 @@ const HAND_WRITTEN = {
  * template's own text on the programming model (ADR numbers, build tools, folders the app does not have).
  */
 const FOLDER_READMES = {
-  minimal: ["apps/README.md", "services/README.md", "assets/README.md"],
-  internal: ["apps/README.md", "services/README.md", "assets/README.md"],
+  minimal: ["services/README.md", "assets/README.md"],
+  internal: ["services/README.md", "assets/README.md"],
   full: ["services/README.md", "packages/README.md", "assets/README.md"],
 };
 
@@ -752,12 +767,6 @@ test("the folder READMEs are short, about the app, and name only what it has", (
         );
     }
   }
-  // The console's README says why the folder exists and what replaces it, as a plan, with no version promised.
-  const apps = read(minimal.get("apps/README.md"));
-  assert.match(apps, /shipped as source for now/);
-  assert.match(apps, /plans to serve the console from a published shell/);
-  assert.match(apps, /`stackra dev --surface console`/);
-  assert.doesNotMatch(apps, /\b\d+\.\d+\.\d+\b|apps\/docs/);
 });
 
 test("every hand-written overlay of the minimal profile has a test", () => {
@@ -803,27 +812,15 @@ const linesOnlyIn = (a, b) => {
 // The internal runway is the hand-kept copy of the root runway: its deploy workflow reads the deploy settings, so the
 // drift guard sits on it. The minimal runway holds only the app's own facts (the next tests).
 test("the internal runway equals the root runway, comments aside, but for the named differences", () => {
-  // The root's surfaces and mobile app are the full product shape; this app has its console member instead.
+  // The root's surfaces and mobile app are the full product shape; this app has neither, and no app member.
   assert.equal(internal.get("runway.yaml"), "starter/internal/root-runway.yaml", "its own copy");
   const root = runwayLines(read("runway.yaml"), ["surfaces", "mobile"]);
   const app = runwayLines(read(internal.get("runway.yaml")));
   assert.deepEqual(linesOnlyIn(root, app), [
     "    app: acme-platform",
     '  records: [github-deployments, linear-release, "slack:#deploys"]',
-    "  buildOrder: [npm, encore-cloud]",
   ]);
-  assert.deepEqual(linesOnlyIn(app, root), [
-    '    app: ""',
-    "      web: cloudflare-workers",
-    "      web: cloudflare-workers",
-    "      web: cloudflare-workers",
-    "  cloudflare-workers:",
-    "    members:",
-    "      console:",
-    "        path: apps/console",
-    "  records: [github-deployments]",
-    "  buildOrder: [npm, encore-cloud, cloudflare-workers]",
-  ]);
+  assert.deepEqual(linesOnlyIn(app, root), ['    app: ""', "  records: [github-deployments]"]);
 });
 
 test("the internal runway's driver choices equal the root runway's in every environment", () => {
@@ -1119,17 +1116,27 @@ test("every spelling list holds only words its tree's checked files use, each gr
   }
 });
 
-test("the docs app is gone, the full profile has no apps/ folder and no minimal file names the docs app", () => {
+test("no app member is left: no profile has an apps/ folder and no minimal file names the docs app", () => {
+  // The docs app went first; the console followed (owner, 2026-12-04): Stackra will serve it from a published
+  // shell, so the template tracks nothing under apps/ and its workspace has no apps/* glob.
   assert.deepEqual(
-    tracked.filter((path) => path.startsWith("apps/docs/")),
+    tracked.filter((path) => path.startsWith("apps/")),
     [],
-    "no tracked path sits under apps/docs",
+    "no tracked path sits under apps/",
   );
-  assert.deepEqual(
-    [...full.keys()].filter((path) => path.startsWith("apps/")),
-    [],
-    "full writes nothing under apps/",
-  );
+  assert.doesNotMatch(read("pnpm-workspace.yaml"), /^ {2}- "?apps\//m, "no apps/ workspace glob");
+  for (const [name, files] of PROFILES) {
+    assert.deepEqual(
+      [...files.keys()].filter((path) => path.startsWith("apps/")),
+      [],
+      `${name} writes nothing under apps/`,
+    );
+    assert.equal(
+      JSON.parse(read(files.get("package.json"))).stackra?.layout?.allow?.apps,
+      undefined,
+      `${name} allows no apps/ folder`,
+    );
+  }
   // full names its folders one by one, so a tracked path it misses is a folder the manifest forgot.
   assert.deepEqual(
     tracked.filter(
@@ -1371,8 +1378,13 @@ test("each profile's launch files name only the dev servers it has: its app memb
       ...surfaces(read(files.get("runway.yaml"))).map((surface) => `surface-${surface}`),
     ]);
     const names = launchNames(read(files.get(".claude/launch.json")));
-    assert.ok(names.length > 0, `${name} has a dev server`);
-    for (const server of names) assert.ok(devServers.has(server), `${name} launches ${server}`);
+    // Exactly its dev servers: none for a minimal or internal app (no surface, no app member), the two surfaces for
+    // a full one.
+    assert.deepEqual(
+      names.toSorted(),
+      [...devServers].toSorted(),
+      `${name} launches its dev servers`,
+    );
     assert.deepEqual(
       devTasks(read(files.get(".vscode/tasks.json"))),
       names.map((server) => `dev: ${server}`),
@@ -1433,9 +1445,10 @@ test("the internal profile keeps Figentra's setup for an app Figentra runs", () 
   assert.doesNotMatch(front, /deploy\.yml`\s+deploys/);
   const pkg = JSON.parse(read(internal.get("package.json")));
   assert.equal(pkg.scripts.validate, "stackra validate");
-  assert.deepEqual(Object.keys(pkg.stackra.layout.allow), ["apps"]);
-  // The same app otherwise: the console and the service.
-  for (const path of tracked.filter((file) => /^(apps\/console|services)\//.test(file)))
+  // No layout allowance: the app has no `apps/` folder (no profile has one), nor the template's starter files.
+  assert.equal(pkg.stackra?.layout, undefined);
+  // The same app otherwise: the service.
+  for (const path of tracked.filter((file) => file.startsWith("services/")))
     assert.ok(minimal.has(path) && internal.has(path), `${path} in both`);
 });
 
@@ -1708,19 +1721,20 @@ test("a transform drops what it names and refuses a Figentra token it cannot pla
           "@changesets/cli": "catalog:release",
           oxfmt: "catalog:quality",
         },
-        stackra: { layout: { allow: { apps: "a", starter: "b", "stackra.starter.yaml": "c" } } },
+        stackra: {
+          encore: "1.58.10",
+          layout: { allow: { starter: "b", "stackra.starter.yaml": "c" } },
+        },
       }),
     ),
   );
   assert.deepEqual(pkg, {
-    description:
-      "A Stackra app: one pnpm and Turborepo workspace with a web console and one service.",
+    description: "A Stackra app: one pnpm and Turborepo workspace with one service.",
     license: "UNLICENSED",
     scripts: { validate: "stackra validate", verify: "stackra verify" },
     devDependencies: { oxfmt: "catalog:quality" },
-    stackra: {
-      layout: { allow: { apps: "apps/console, this app's web console (Stackra ADR 0515)" } },
-    },
+    // No layout allowance left: the template's two go, and the app has no `apps/` folder to allow.
+    stackra: { encore: "1.58.10" },
   });
   // A reshaped root file whose leftover the transform does not know fails loudly.
   const rootPackage = JSON.parse(read("package.json"));

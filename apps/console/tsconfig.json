@@ -1,4 +1,0 @@
-// TypeScript project for this member: extends exactly one @stackra/typescript-config preset and sets nothing else
-// (pnpm validate checks the preset). tsc reads tsconfig.json as JSONC, so the name stays .json.
-// Owner: release-operations · Secrets: forbidden
-{ "extends": "@stackra/typescript-config/vite" }

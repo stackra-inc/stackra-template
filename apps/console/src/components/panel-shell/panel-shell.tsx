@@ -10,7 +10,7 @@ import { Outlet } from "react-router";
 
 import type { PanelShellProps } from "#src/components/panel-shell/panel-shell.props";
 
-// shortcut: plain elements until @stackra/panel renders the shell from the registry (STA-1947); this repository's
+// shortcut: plain elements until @stackra/panel renders the shell from the registry; this repository's
 // catalogs carry no @heroui/react, so the scaffold's HeroUI button is left out.
 /** Layout route of the panel: header and navigation around the current page. */
 export function PanelShell({ title }: PanelShellProps) {

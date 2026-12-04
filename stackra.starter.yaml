@@ -1,17 +1,35 @@
 # Stackra file contract:
 # Purpose: the starter profile file `stackra create` reads from the published @stackra/starter (ADR 0515
-#          decision 5): the names it rewrites and, per profile, which tracked files it writes. `minimal` is the
-#          standalone app (the web console, one service with one module, the root toolchain and CI); `full` is
-#          this whole template, the Figentra product shape (surfaces in runway.yaml, no app member, ADR 0515
-#          decision 6). Both carry a root runway.yaml Runway reads the same way.
+#          decision 5): the names it rewrites and, per profile, which tracked files it writes. `minimal` (the
+#          default) is the standalone app that belongs to whoever creates it (STA-2877): the web console, one service
+#          with two modules, the root toolchain and one Quality Gate workflow, with none of Figentra's own setup, no
+#          `.agents/` folder, and none of what a project adds when it needs it (a licence, the contribution and
+#          security policies, changesets, the GitHub templates and ruleset, the lock of external manifests: the
+#          script's ON_DEMAND list). `internal` (opt in) is the same app with Figentra's setup kept: code owners, the
+#          deploy workflow, the policies, the GitHub templates and ruleset, the agent setup and the full MCP list,
+#          but no licence, brand images, changesets or package release. `full` is this whole template but
+#          `apps/`, the Figentra product shape with that setup (surfaces in runway.yaml, no app member, ADR 0515
+#          decision 6). Each carries a root runway.yaml Runway reads the same way, and none ships a file that works
+#          only inside this repository.
 # Boundary: data only; `create` implements it. It writes only the git-tracked files a profile's `include` globs
-#           match (POSIX globs from the repository root, Node `path.matchesGlob` semantics: `*` and `**` skip dot
-#           files, so dot paths are listed), then copies each `overlay` source over its target path, applies
-#           `rename` to every text file, drops this file, pnpm-lock.yaml and starter/, pins catalog `stackra` to
-#           the CLI's own version and installs fresh. Every overlay source lives under `starter/<profile>/`.
+#           match (POSIX globs from the repository root, Node `path.matchesGlob` semantics on paths whose segments'
+#           leading dots are dropped, so `*` also matches a dot file and `!(…)` excludes) and its `exclude` globs do
+#           not, then copies each `overlay` source over its target path, applies `rename` to every text file, never
+#           writes this file, pnpm-lock.yaml, .infisical.yaml or starter/, pins catalog `stackra` to the CLI's own
+#           version and installs fresh. `internal` and `full` take whole folders, so each excludes what belongs to
+#           this repository alone (the script's TEMPLATE_TOOLING list: the overlay, pack, drift and catalog scripts
+#           with their tests, the `starter-*.yml` and catalog workflows, the gitleaks fingerprints); `minimal` names
+#           every path it takes. A profile's overlay sources live under `starter/<profile>/` (`internal` also takes
+#           the minimal app's launch files and runway), a JSON or JSONC one named `<target>.overlay` so core's
+#           `json-configs` check (which allows those names only at fixed paths) has nothing to flag there;
+#           `node .github/scripts/starter-overlays.mjs` derives most of them from their root file, and its test
+#           refuses Figentra's furniture (its FURNITURE list), the on-demand files (its ON_DEMAND list), any trace of
+#           Figentra's process (Linear, the bot, the build box) and any reference to a file the profile left out in
+#           every file the minimal profile writes, and any file of this repository's own tooling, or a mention of
+#           one, in every profile.
 # Runtime: node
 # Governing contract: Stackra ADR 0515 (decisions 3, 5 and 6); ADR 0349 (product package names); ADR 0441
-#                     (the product shape, kept by `full`).
+#                     (the product shape, kept by `full`); STA-2877 (the outside default and the internal profile).
 version: 1
 
 # Ordered literal replacements, most specific first, applied to every text file `create` writes. Placeholders:
@@ -23,7 +41,7 @@ rename:
   # Member packages: @figentra/acme-service-example, @figentra/acme-console, @figentra/acme-example.
   - from: "@figentra/acme-"
     to: "{scope}/"
-  # The docs app (@acme/docs, and the root `docs` script's filter) and GitHub team handles.
+  # GitHub team handles (`@acme/platform-team`).
   - from: "@acme/"
     to: "{scope}/"
   # The root package, runway `project`, the Encore app, the repository and the Helm namespace.
@@ -34,18 +52,31 @@ rename:
     to: "{key}"
 
 profiles:
+  # The default: an app that belongs to whoever creates it. Each root file and tooling path is named, so a new one
+  # is a choice and not an accident; Figentra's furniture (code owners, the deploy, release and catalog workflows,
+  # the registry-token action, the whole `.agents/` setup, the OpenCode setup) is left out, so is what a
+  # project adds when it needs it (ON_DEMAND in .github/scripts/starter-overlays.mjs), and the root files that carry
+  # Figentra's setup come from starter/minimal/ instead.
   minimal:
     include:
-      # The root files and the repository tooling.
-      - "*"
-      - ".*"
-      - ".agents/**"
-      - ".changeset/**"
-      - ".claude/**"
-      - ".flow/**"
-      - ".github/**"
+      # The root toolchain.
+      - ".commitlintrc.yaml"
+      - ".editorconfig"
+      - ".gitignore"
+      - ".gitleaks.toml"
+      - ".markdownlint.yaml"
       - ".vscode/**"
-      - "docs/**"
+      - "knip.jsonc"
+      - "mise.toml"
+      - "renovate.json5"
+      - "turbo.jsonc"
+      # GitHub: the Quality Gate's scripts (the registry probe, the pre-release gate and the test-tier check it
+      # runs, with their tests).
+      - ".github/scripts/preview-gate.mjs"
+      - ".github/scripts/registry-probe.mjs"
+      - ".github/scripts/test-tiers.mjs"
+      - ".github/scripts/__tests__/registry-probe.test.mjs"
+      - ".github/scripts/__tests__/test-tiers.test.mjs"
       # The web console and the one service with its notes module.
       - "apps/README.md"
       - "apps/console/**"
@@ -59,20 +90,136 @@ profiles:
       - "assets/lang/**"
       - "assets/lang/.gitkeep"
     overlay:
-      # No surfaces, mobile app or docs site; the console's `web` destinations instead.
+      # No surfaces or mobile app; the console's `web` destinations instead.
       runway.yaml: starter/minimal/root-runway.yaml
+      # Written for the app, not for this template.
+      README.md: starter/minimal/README.md
+      AGENTS.md: starter/minimal/AGENTS.md
+      # The dependency scan's ignores, none in a new app.
+      osv-scanner.toml: starter/minimal/osv-scanner.toml
+      # The Stackra scopes only; no Figentra scope.
+      .npmrc: starter/minimal/.npmrc
+      # Derived from the root files by .github/scripts/starter-overlays.mjs.
+      package.json: starter/minimal/package.json
+      pnpm-workspace.yaml: starter/minimal/pnpm-workspace.yaml
+      .mcp.yaml: starter/minimal/.mcp.yaml
+      .claude/settings.json: starter/minimal/.claude/settings.json.overlay
+      lefthook.yml: starter/minimal/lefthook.yml
+      .github/workflows/ci.yml: starter/minimal/.github/workflows/ci.yml
+      CLAUDE.md: starter/minimal/CLAUDE.md
+      .oxfmtrc.jsonc: starter/minimal/.oxfmtrc.jsonc.overlay
+      .oxlintrc.jsonc: starter/minimal/.oxlintrc.jsonc.overlay
+      cspell.config.yaml: starter/minimal/cspell.config.yaml
+      # The dev servers gen renders from this profile's runways: the console only, no surface.
+      .claude/launch.json: starter/minimal/.claude/launch.json.overlay
+      .vscode/tasks.json: starter/minimal/.vscode/tasks.json.overlay
+      # No OpenCode nesting and no Expo extension: the app has neither.
+      .vscode/settings.json: starter/minimal/.vscode/settings.json.overlay
+      .vscode/extensions.json: starter/minimal/.vscode/extensions.json.overlay
+      .gitattributes: starter/minimal/.gitattributes
+  # Opt in (`stackra create --profile internal`): the minimal app with Figentra's own setup kept, for an app
+  # Figentra builds and runs itself.
+  internal:
+    include:
+      # The root files and the repository tooling.
+      - "*"
+      - ".*"
+      - ".agents/**"
+      - ".claude/**"
+      - ".github/**"
+      - ".vscode/**"
+      # The web console and the one service with its notes module.
+      - "apps/README.md"
+      - "apps/console/**"
+      - "services/**"
+      - "services/**/.*"
+      # The brand and language sources; no mobile, store or landing assets.
+      - "assets/.gitkeep"
+      - "assets/README.md"
+      - "assets/brand/**"
+      - "assets/brand/.gitkeep"
+      - "assets/lang/**"
+      - "assets/lang/.gitkeep"
+    # This repository's own tooling (TEMPLATE_TOOLING in .github/scripts/starter-overlays.mjs): the overlay, pack,
+    # drift and catalog scripts with their tests, the workflows that test the starter and bump the catalog, and the
+    # secret-scan fingerprints of its history. Then what an internal app does not have (INTERNAL_LEFT_OUT): the
+    # brand images, NOTICE and the licence (it is UNLICENSED), and the package release with its contracts script.
+    exclude:
+      - ".github/scripts/starter-overlays.mjs"
+      - ".github/scripts/__tests__/starter-overlays.test.mjs"
+      - ".github/scripts/pack-starter.mjs"
+      - ".github/scripts/__tests__/pack-starter.test.mjs"
+      - ".github/scripts/example-drift.mjs"
+      - ".github/scripts/__tests__/example-drift.test.mjs"
+      - ".github/scripts/stackra-catalog.mjs"
+      - ".github/scripts/__tests__/stackra-catalog.test.mjs"
+      - ".github/workflows/catalog-latest.yml"
+      - ".github/workflows/starter-*.yml"
+      - ".gitleaksignore"
+      - ".github/assets/**"
+      - "NOTICE"
+      - "LICENSE"
+      - ".github/workflows/release.yml"
+      - ".github/scripts/publish-service-contracts.sh"
+    overlay:
+      # No surfaces or mobile app; the console's `web` destinations instead.
+      runway.yaml: starter/minimal/root-runway.yaml
+      # The dev servers of the members this profile has (gen renders them from its runways), as in `minimal`.
+      .claude/launch.json: starter/minimal/.claude/launch.json.overlay
+      .vscode/tasks.json: starter/minimal/.vscode/tasks.json.overlay
+      # Derived from the root files (README.md from the minimal app's) by .github/scripts/starter-overlays.mjs:
+      # the app's own description, title and pages, without the starter, the drift check, the example package,
+      # the licence or the changesets.
+      package.json: starter/internal/package.json
+      README.md: starter/internal/README.md
+      AGENTS.md: starter/internal/AGENTS.md
+      CONTRIBUTING.md: starter/internal/CONTRIBUTING.md
+      .gitattributes: starter/internal/.gitattributes
+      .github/pull_request_template.md: starter/internal/.github/pull_request_template.md
+      .github/workflows/README.md: starter/internal/.github/workflows/README.md
+      .github/workflows/ci.yml: starter/internal/.github/workflows/ci.yml
+      .oxfmtrc.jsonc: starter/internal/.oxfmtrc.jsonc.overlay
   full:
-    # Everything tracked except the minimal profile's console (ADR 0515 decision 6: no app member here).
+    # Everything tracked but `apps/` (ADR 0515 decision 6: no app member here, so no `apps/` folder; the surfaces
+    # and the mobile app come from the root runway), with Figentra's setup, as `internal`. The dot folders are named
+    # one by one: dots are dropped before matching, so `.*/**` would match every nested path, `apps/` included.
     include:
       - "*"
       - ".*"
-      - ".*/**"
-      - "apps/README.md"
-      - "apps/docs/**"
+      - ".agents/**"
+      - ".changeset/**"
+      - ".claude/**"
+      - ".github/**"
+      - ".vscode/**"
+      - "docs/**"
       - "assets/**"
       - "assets/**/.*"
-      - "docs/**"
       - "packages/**"
       - "packages/**/.*"
       - "services/**"
       - "services/**/.*"
+    # This repository's own tooling, as in `internal`.
+    exclude:
+      - ".github/scripts/starter-overlays.mjs"
+      - ".github/scripts/__tests__/starter-overlays.test.mjs"
+      - ".github/scripts/pack-starter.mjs"
+      - ".github/scripts/__tests__/pack-starter.test.mjs"
+      - ".github/scripts/example-drift.mjs"
+      - ".github/scripts/__tests__/example-drift.test.mjs"
+      - ".github/scripts/stackra-catalog.mjs"
+      - ".github/scripts/__tests__/stackra-catalog.test.mjs"
+      - ".github/workflows/catalog-latest.yml"
+      - ".github/workflows/starter-*.yml"
+      - ".gitleaksignore"
+    overlay:
+      # Derived from the root files by .github/scripts/starter-overlays.mjs: without the console (no `apps/`), the
+      # starter, the drift check and the job that publishes this template; the launch files name the surfaces.
+      package.json: starter/full/package.json
+      README.md: starter/full/README.md
+      AGENTS.md: starter/full/AGENTS.md
+      .github/workflows/README.md: starter/full/.github/workflows/README.md
+      .github/workflows/ci.yml: starter/full/.github/workflows/ci.yml
+      .github/workflows/release.yml: starter/full/.github/workflows/release.yml
+      .oxfmtrc.jsonc: starter/full/.oxfmtrc.jsonc.overlay
+      .claude/launch.json: starter/full/.claude/launch.json.overlay
+      .vscode/tasks.json: starter/full/.vscode/tasks.json.overlay

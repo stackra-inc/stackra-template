@@ -7,14 +7,15 @@
     "x-stackra-member": "example"
   },
   "paths": {
-    "/notes": {
+    "/app/notes": {
       "post": {
         "operationId": "notes_note_create",
         "summary": "CreateNoteAction",
         "tags": ["notes"],
         "x-stackra-action": "notes.note.create@1",
         "x-stackra-permission": "notes.note.create",
-        "x-stackra-risk": "L1",
+        "x-stackra-risk": "L2",
+        "x-stackra-idempotency": "required",
         "requestBody": {
           "required": true,
           "content": {
@@ -31,7 +32,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/notes.CreateNoteOutput"
+                  "$ref": "#/components/schemas/notes.NoteView"
                 }
               }
             }
@@ -52,9 +53,12 @@
           {
             "name": "limit",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
-              "type": "number"
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
             }
           },
           {
@@ -82,17 +86,501 @@
           }
         }
       }
+    },
+    "/app/notes/{noteId}": {
+      "delete": {
+        "operationId": "notes_note_delete",
+        "summary": "DeleteNoteAction",
+        "tags": ["notes"],
+        "x-stackra-action": "notes.note.delete@1",
+        "x-stackra-permission": "notes.note.delete",
+        "x-stackra-risk": "L2",
+        "x-stackra-idempotency": "optional",
+        "parameters": [
+          {
+            "name": "noteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^not_[0-9A-Za-z]{26}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/notes.DeleteNoteInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/notes.DeleteNoteOutput"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refusal"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "notes_note_update",
+        "summary": "UpdateNoteAction",
+        "tags": ["notes"],
+        "x-stackra-action": "notes.note.update@1",
+        "x-stackra-permission": "notes.note.update",
+        "x-stackra-risk": "L2",
+        "x-stackra-idempotency": "optional",
+        "x-stackra-refusals": ["empty_note_update"],
+        "parameters": [
+          {
+            "name": "noteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^not_[0-9A-Za-z]{26}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/notes.UpdateNoteInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/notes.NoteView"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refusal"
+          }
+        }
+      },
+      "get": {
+        "operationId": "notes_note_get",
+        "summary": "GetNoteQuery",
+        "tags": ["notes"],
+        "x-stackra-action": "notes.note.get@1",
+        "x-stackra-permission": "notes.note.read",
+        "x-stackra-risk": "L0",
+        "parameters": [
+          {
+            "name": "noteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^not_[0-9A-Za-z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/notes.NoteView"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refusal"
+          }
+        }
+      }
+    },
+    "/app/audit-log-entries/export": {
+      "post": {
+        "operationId": "access_log_audit_log_entry_export",
+        "summary": "ExportAuditAction",
+        "tags": ["access_log"],
+        "x-stackra-action": "access_log.audit_log_entry.export@1",
+        "x-stackra-permission": "access_log.audit_log_entry.export",
+        "x-stackra-risk": "L2",
+        "x-stackra-idempotency": "optional",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "@stackra/access-log#/schemas/access_log.ExportAuditInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "@stackra/access-log#/schemas/access_log.ExportAuditOutput"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refusal"
+          }
+        }
+      }
+    },
+    "/app/audit-log-entries/search": {
+      "get": {
+        "operationId": "access_log_audit_log_entry_search",
+        "summary": "AuditQuery",
+        "tags": ["access_log"],
+        "x-stackra-action": "access_log.audit_log_entry.search@1",
+        "x-stackra-permission": "access_log.audit_log_entry.read",
+        "x-stackra-risk": "L1",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "@stackra/access-log#/schemas/access_log.AuditQueryOutput"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refusal"
+          }
+        }
+      }
+    },
+    "/app/synonyms": {
+      "post": {
+        "operationId": "data_maintenance_synonym_create",
+        "summary": "CreateSynonymAction",
+        "tags": ["data_maintenance"],
+        "x-stackra-action": "data_maintenance.synonym.create@1",
+        "x-stackra-permission": "data_maintenance.synonym.create",
+        "x-stackra-risk": "L2",
+        "x-stackra-idempotency": "optional",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "@stackra/data-maintenance#/schemas/data_maintenance.CreateSynonymInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "@stackra/data-maintenance#/schemas/data_maintenance.CreateSynonymOutput"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refusal"
+          }
+        }
+      },
+      "get": {
+        "operationId": "data_maintenance_synonym_list",
+        "summary": "ListSynonymsQuery",
+        "tags": ["data_maintenance"],
+        "x-stackra-action": "data_maintenance.synonym.list@1",
+        "x-stackra-permission": "data_maintenance.synonym.read",
+        "x-stackra-risk": "L0",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "@stackra/data-maintenance#/schemas/data_maintenance.ListSynonymsOutput"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refusal"
+          }
+        }
+      }
+    },
+    "/app/synonyms/{synonymId}": {
+      "delete": {
+        "operationId": "data_maintenance_synonym_delete",
+        "summary": "DeleteSynonymAction",
+        "tags": ["data_maintenance"],
+        "x-stackra-action": "data_maintenance.synonym.delete@1",
+        "x-stackra-permission": "data_maintenance.synonym.delete",
+        "x-stackra-risk": "L2",
+        "x-stackra-idempotency": "optional",
+        "x-stackra-refusals": ["not_found"],
+        "parameters": [
+          {
+            "name": "synonymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "@stackra/data-maintenance#/schemas/data_maintenance.DeleteSynonymInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "@stackra/data-maintenance#/schemas/data_maintenance.DeleteSynonymOutput"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refusal"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "data_maintenance_synonym_update",
+        "summary": "UpdateSynonymAction",
+        "tags": ["data_maintenance"],
+        "x-stackra-action": "data_maintenance.synonym.update@1",
+        "x-stackra-permission": "data_maintenance.synonym.update",
+        "x-stackra-risk": "L2",
+        "x-stackra-idempotency": "optional",
+        "parameters": [
+          {
+            "name": "synonymId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "@stackra/data-maintenance#/schemas/data_maintenance.UpdateSynonymInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "@stackra/data-maintenance#/schemas/data_maintenance.UpdateSynonymOutput"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refusal"
+          }
+        }
+      }
+    },
+    "/app/holds/place": {
+      "post": {
+        "operationId": "privacy_hold_place",
+        "summary": "PlaceHoldAction",
+        "tags": ["privacy"],
+        "x-stackra-action": "privacy.hold.place@1",
+        "x-stackra-permission": "privacy.hold.place",
+        "x-stackra-risk": "L2",
+        "x-stackra-idempotency": "optional",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "@stackra/privacy#/schemas/privacy.PlaceHoldInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "@stackra/privacy#/schemas/privacy.PlaceHoldOutput"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refusal"
+          }
+        }
+      }
+    },
+    "/app/holds/{holdId}/release": {
+      "put": {
+        "operationId": "privacy_hold_release",
+        "summary": "ReleaseHoldAction",
+        "tags": ["privacy"],
+        "x-stackra-action": "privacy.hold.release@1",
+        "x-stackra-permission": "privacy.hold.release",
+        "x-stackra-risk": "L4",
+        "x-stackra-idempotency": "optional",
+        "parameters": [
+          {
+            "name": "holdId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "@stackra/privacy#/schemas/privacy.ReleaseHoldInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "@stackra/privacy#/schemas/privacy.ReleaseHoldOutput"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refusal"
+          }
+        }
+      }
+    },
+    "/app/holds": {
+      "get": {
+        "operationId": "privacy_hold_list",
+        "summary": "ListHoldsQuery",
+        "tags": ["privacy"],
+        "x-stackra-action": "privacy.hold.list@1",
+        "x-stackra-permission": "privacy.hold.read",
+        "x-stackra-risk": "L1",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "@stackra/privacy#/schemas/privacy.ListHoldsOutput"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refusal"
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "notes.NoteCreated": {
+        "type": "object",
+        "required": ["noteId"],
+        "properties": {
+          "noteId": {
+            "type": "string",
+            "pattern": "^not_[0-9A-Za-z]{26}$"
+          }
+        }
+      },
+      "notes.NoteDeleted": {
+        "type": "object",
+        "required": ["noteId"],
+        "properties": {
+          "noteId": {
+            "type": "string",
+            "pattern": "^not_[0-9A-Za-z]{26}$"
+          }
+        }
+      },
+      "notes.NoteUpdated": {
+        "type": "object",
+        "required": ["noteId"],
+        "properties": {
+          "noteId": {
+            "type": "string",
+            "pattern": "^not_[0-9A-Za-z]{26}$"
+          }
+        }
+      },
       "notes.Note": {
         "type": "object",
-        "required": ["text", "id", "createdAt", "updatedAt"],
+        "required": ["authorId", "title", "body", "id", "createdAt", "updatedAt", "tenantId"],
         "properties": {
-          "text": {
+          "authorId": {
             "type": "string",
-            "maxLength": 500
+            "maxLength": 64
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 2000
           },
           "id": {
             "type": "string",
@@ -105,43 +593,66 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "tenantId": {
+            "type": "string",
+            "pattern": "^scp_[0-9A-Za-z]{26}$"
           }
         }
       },
       "notes.CreateNoteInput": {
         "type": "object",
-        "required": ["text"],
+        "required": ["title"],
         "properties": {
-          "text": {
+          "title": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 500
+            "maxLength": 120
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 2000
           }
         }
       },
-      "notes.CreateNoteOutput": {
+      "notes.DeleteNoteInput": {
         "type": "object",
-        "required": ["id", "text", "createdAt"],
+        "required": ["noteId"],
+        "properties": {
+          "noteId": {
+            "type": "string",
+            "pattern": "^not_[0-9A-Za-z]{26}$"
+          }
+        }
+      },
+      "notes.DeleteNoteOutput": {
+        "type": "object",
+        "required": ["id"],
         "properties": {
           "id": {
             "type": "string",
             "pattern": "^not_[0-9A-Za-z]{26}$"
-          },
-          "text": {
-            "type": "string"
-          },
-          "createdAt": {
+          }
+        }
+      },
+      "notes.GetNoteInput": {
+        "type": "object",
+        "required": ["noteId"],
+        "properties": {
+          "noteId": {
             "type": "string",
-            "format": "date-time"
+            "pattern": "^not_[0-9A-Za-z]{26}$"
           }
         }
       },
       "notes.ListNotesInput": {
         "type": "object",
-        "required": ["limit"],
         "properties": {
           "limit": {
-            "type": "number"
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
           },
           "cursor": {
             "type": "string"
@@ -168,18 +679,44 @@
       },
       "notes.NoteView": {
         "type": "object",
-        "required": ["id", "text", "createdAt"],
+        "required": ["id", "title", "body", "createdAt", "updatedAt"],
         "properties": {
           "id": {
             "type": "string",
             "pattern": "^not_[0-9A-Za-z]{26}$"
           },
-          "text": {
+          "title": {
+            "type": "string"
+          },
+          "body": {
             "type": "string"
           },
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "notes.UpdateNoteInput": {
+        "type": "object",
+        "required": ["noteId"],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "noteId": {
+            "type": "string",
+            "pattern": "^not_[0-9A-Za-z]{26}$"
           }
         }
       }

@@ -2,8 +2,9 @@
 # Stackra file contract:
 # Purpose: the ROOT runway: WHERE things run and HOW they are packed. Providers and accounts,
 #          destinations per environment (AWS account and region, Encore Cloud app, Docker host,
-#          Cloudflare zone), the product key `stackra new` names members after, the pools many members share (the one Postgres server per
-#          environment, the cache cluster, the queue provider, networking), domains, the edge, the
+#          Cloudflare zone), the product key `stackra new` names members after, the pools many
+#          members share (the one Postgres server per environment, the cache cluster, the queue
+#          provider, networking), domains, the edge, the
 #          release policy, the DEFAULTS members inherit, and each environment's TOPOLOGY: whether
 #          the service members run as one process (`monolith`), in named groups (`grouped`) or one
 #          process each (`split`), which members keep their own database server (`isolate`), and
@@ -13,11 +14,11 @@
 #           dependency (the identity provider belongs to the identity member; Valkey, object
 #           storage, mail capture and antivirus containers are declared by the driver packages that
 #           need them and start only when a member selects that driver), no package behaviour
-#           (src/config) and no secret value (Stackra ADR 0173). `ref:<path>` resolves from the
-#           private stacks repository's Pulumi stack config at infra and deploy time (Stackra ADR
-#           0171); a private product repository may inline the id. Read by `stackra infra`, `stackra
-#           gen` (Encore process allocation, compose), `stackra dev` and the
-#           runway workflows; validated by `@stackra/runway/schema/root.json` in `stackra validate`,
+#           (src/config) and no secret value (Stackra ADR 0173). `ref:<path>` names a value this
+#           file does not hold (a zone, account or source id), resolved at deploy time (Stackra
+#           ADR 0171); a private repository may write the value in its place. Read by `stackra gen`
+#           (Encore process allocation, compose) and `stackra dev`; validated by
+#           `@stackra/runway/schema/root.json` in `stackra validate`,
 #           which fails when a grouped environment does not place every service member in exactly
 #           one group. `defaults.service.config` is the config layer every service member starts
 #           from in that environment, keyed by config key: the driver choices
@@ -25,21 +26,22 @@
 #           and production; `search.driver`, `media.disk` and `webhooks.driver` are the defaults of
 #           the `@stackra/search`, `@stackra/media` and `@stackra/webhooks` ports). A member
 #           runway's `config` overrides one key per environment.
-#           This is the minimal starter profile's root runway (stackra.starter.yaml overlays the template's with
-#           it): the same file without the surfaces, the mobile app and the docs site, plus the console app member's
-#           `web` destinations; Runway reads it exactly as it reads the full profile's.
+#           This root runway has no surfaces and no mobile app; it carries the console app member's
+#           `web` destinations instead, and Runway reads it exactly as it reads one with surfaces.
 # Runtime: node
 # Governing contract: Stackra ADR 0296 (root topology groups and defaults), Stackra ADR 0168 and
 #                     0169 (as amended by 0296), 0170, 0171, 0173, 0175, 0179, 0180, 0184, 0238,
-#                     0254, 0515 (decisions 5 and 6: the minimal profile and its app member)
+#                     0254, 0515 (decisions 5 and 6: the minimal profile and its app member), 0525
+#                     (secrets in SOPS)
 $schema: "@stackra/runway/schema/root.json"
 version: 3
 # Prefix for stacks (`acme-platform/staging`), images (`acme-platform-core`), Workers and tags.
 project: acme-platform
 
-# The product this repository is (ADR 0335 decision 2). `stackra new` names members after its key:
-# `@figentra/acme-service-<name>` and `@figentra/acme-<name>` (ADR 0349 decision 2). A base product
-# has no `edition`.
+# The product this repository is (ADR 0335 decision 2). `stackra create` named the example members
+# `@<scope>/<name>`; give `stackra new` the same `--scope @<scope>`, or it names a member
+# `@figentra/<key>-<name>` after this key. A service adds `service-` before its name (ADR 0349
+# decision 2). A base product has no `edition`.
 product:
   key: acme
 
@@ -72,15 +74,17 @@ providers:
     # Tags every resource carries, for cost allocation and access policies.
     requiredTags: [env, service, tenant]
   encore:
-    # Encore Cloud app id (public, not a secret).
-    app: acme-platform
+    # Encore Cloud app id (public, not a secret). A new app has none: set it once the app exists in
+    # Encore Cloud. `stackra gen` needs the key, so keep it, empty until then.
+    app: ""
   cloudflare:
     accountId: ref:cloudflare.accountId
     # Zone → zone id; member runways name hosts under these zones. `acme.example` is a reserved
     # example domain: put your own zone here.
     zones:
       acme.example: ref:cloudflare.zones.acme
-  # The repository and its deployment environments (Stackra ADR 0170).
+  # The repository and its deployment environments (Stackra ADR 0170). `stackra create` filled the
+  # organisation, repository and team from the app's name: write your own here.
   github:
     org: acme
     repo: acme-platform
@@ -88,24 +92,9 @@ providers:
       production:
         # A production promotion waits for one of these reviewers (a team or a user).
         reviewers: [acme/platform-team]
-  infisical:
-    # Infisical Cloud, EU region (Stackra ADR 0171).
-    domain: https://eu.infisical.com
-    workspace: ref:infisical.workspace
-    # Runway environment → Infisical environment.
-    environments:
-      dev: dev
-      # The Infisical plan allows three environments: preview deploys read dev (Stackra ADR 0512).
-      preview: dev
-      staging: staging
-      production: prod
-    # This product's own project holds only runtime secrets, one folder per member: /runtime/<member>
-    # (Stackra ADR 0512). CI and agent secrets live in the shared ci-build, ci-deploy and
-    # agents projects, bound by the org variables and .infisical.yaml.
-    paths:
-      runtime: /runtime
   sentry:
-    # Projects are named per member (app runway `telemetry.sentryProject`).
+    # Your Sentry organisation (filled from the app's name). Projects are named per member (app
+    # runway `telemetry.sentryProject`).
     org: acme
   betterstack:
     source: ref:betterstack.source
@@ -128,12 +117,8 @@ environments:
     # Hosts resolve under the same zone in every environment.
     domains:
       zone: acme.example
-    # Where each kind of member runs; a member runway may override its own destination.
-    destinations:
-      # `stackra dev` = gen --watch + `encore run` + the compose infra below.
-      services: compose
-      # The console app member on the Vite dev server, at the port of its runway.yaml.
-      web: vite-dev
+    # No destinations: dev runs locally (`stackra dev` = gen --watch + `encore run` + the infra
+    # below, the console app member on the Vite dev server); no driver ships it.
     # The shared containers `stackra dev` brings. A driver's own container (Valkey, object storage,
     # mail capture, antivirus) comes from the package that ships the driver and starts only when a
     # member selects it; the identity provider comes with the identity member.
@@ -191,7 +176,7 @@ environments:
           realtime:
             driver: memory
           scheduler:
-            driver: croner
+            driver: memory
           filesystem:
             disk: local
           notifications:
@@ -244,8 +229,12 @@ environments:
     defaults:
       service:
         config:
+          # Jobs ride the generated Encore Pub/Sub topics: the `broker` queue driver publishes
+          # through the `topic` broker publisher (@stackra/queue).
           queue:
-            driver: encore-pubsub
+            driver: broker
+          queue.broker:
+            driver: topic
           cache:
             driver: memory
           events:
@@ -265,6 +254,11 @@ environments:
             disk: s3
           webhooks:
             driver: native
+          # Durable action stores: memory forgets Idempotency-Keys on a restart and splits the
+          # rate limit per instance, so a deployed environment refuses it at boot.
+          actions.stores:
+            idempotency: postgres
+            rateLimit: postgres
     # Members get `<key>-pr-N.preview.acme.example` unless they say otherwise.
     domains:
       zone: acme.example
@@ -275,6 +269,8 @@ environments:
       gate: health
 
   staging:
+    # The tenant region this environment lives in (me, eu or ksa).
+    region: me
     regions: [me]
     destinations:
       services: encore-cloud
@@ -288,7 +284,7 @@ environments:
       branch: main
       processAllocation: from-topology
     shared:
-      # Used by aws-ecs, and by Encore Cloud's own VPC settings where it accepts them.
+      # Used by Encore Cloud's own VPC settings where it accepts them.
       network:
         vpc:
           cidr: 10.59.0.0/16 # template placeholder: replace with this product's slot, staging 10.(60+n), see the family allocation
@@ -341,8 +337,12 @@ environments:
         database:
           poolBudget: 20
         config:
+          # Jobs ride the generated Encore Pub/Sub topics: the `broker` queue driver publishes
+          # through the `topic` broker publisher (@stackra/queue).
           queue:
-            driver: encore-pubsub
+            driver: broker
+          queue.broker:
+            driver: topic
           cache:
             driver: valkey
           events:
@@ -361,6 +361,11 @@ environments:
             disk: s3
           webhooks:
             driver: native
+          # Durable action stores: memory forgets Idempotency-Keys on a restart and splits the
+          # rate limit per instance, so a deployed environment refuses it at boot.
+          actions.stores:
+            idempotency: postgres
+            rateLimit: postgres
       app:
         workers:
           observability:
@@ -374,10 +379,10 @@ environments:
 
   production:
     destinations:
-      # Switch `services` to aws-ecs, helm or compose and the matching `targets.*` block applies.
       services: encore-cloud
       # The console app member, on Cloudflare Workers (targets.cloudflare-workers).
       web: cloudflare-workers
+    region: me
     regions: [me]
     encore:
       env: production
@@ -418,9 +423,8 @@ environments:
     # until it is placed in a group here, so nothing reaches production unplaced.
     topology:
       mode: grouped
-      # Members with their own database server and network policy. The platform's identity and
-      # payments services run from their own repositories, whose root runways isolate them; no
-      # member of this repository needs it.
+      # Members with their own database server and network policy. None yet: name a member here
+      # when it must not share the pooled server.
       isolate: []
       groups:
         example:
@@ -442,8 +446,12 @@ environments:
         database:
           poolBudget: 50
         config:
+          # Jobs ride the generated Encore Pub/Sub topics: the `broker` queue driver publishes
+          # through the `topic` broker publisher (@stackra/queue).
           queue:
-            driver: encore-pubsub
+            driver: broker
+          queue.broker:
+            driver: topic
           cache:
             driver: valkey
           events:
@@ -462,6 +470,11 @@ environments:
             disk: s3
           webhooks:
             driver: native
+          # Durable action stores: memory forgets Idempotency-Keys on a restart and splits the
+          # rate limit per instance, so a deployed environment refuses it at boot.
+          actions.stores:
+            idempotency: postgres
+            rateLimit: postgres
     # Tenant custom domains go through Cloudflare for SaaS; on-premises installs use the customer's
     # certificates instead.
     domains:
@@ -478,32 +491,12 @@ targets:
   # Managed hosting; sizes come from `shared` and the groups of each environment's `topology`.
   encore-cloud:
     cloud: aws
-  # Self-hosting on AWS (the @stackra-pro runtime stack, Stackra ADR 0171).
-  aws-ecs:
-    # fargate | ec2
-    compute: fargate
-    # In front of static apps that do not run on Workers.
-    cloudfront:
-      enabled: true
-    images:
-      arch: [amd64, arm64]
-  # Single-host on-premises (Stackra ADR 0179) and dev.
-  compose:
-    # The shared containers every install runs; driver containers and the identity provider join
-    # when a member selects that driver or the identity member is installed.
-    bundled: [postgres, otel-lgtm]
-    # Or the customer's registry, or `docker load` for an air-gapped install (Stackra ADR 0179).
-    registry: ghcr.io/acme
-  # Kubernetes on-premises; Zarf packages the air-gapped install (Stackra ADR 0179).
-  helm:
-    namespace: acme-platform
-    ingressClass: nginx
-    storageClass: default
-    zarf: true
   # The console app member's static build and its Worker (Stackra ADR 0284); hosts follow each
-  # environment's `domains` pattern.
+  # environment's `domains` pattern. The account is `providers.cloudflare.accountId`.
   cloudflare-workers:
-    accountId: ref:cloudflare.accountId
+    members:
+      console:
+        path: apps/console
 
 # ── Edge (Stackra ADR 0175, 0237 layer 1) ─────────────────────────────────────────────────────────
 edge:
@@ -527,11 +520,12 @@ edge:
 
 # ── Secrets: vault defaults; NAMES are declared by members (Stackra ADR 0168, 0173, 0257) ──────────
 secrets:
-  # Runway syncs Infisical → Encore secrets, Worker secrets, EAS environments, compose env (outside
-  # git) and Kubernetes Secrets.
+  # Secret values are SOPS files; runway copies the ones a deploy decrypted into Encore secrets,
+  # Worker secrets, EAS environments, compose env (outside git) and Kubernetes Secrets (Stackra ADR
+  # 0525).
   sync: on-deploy
-  defaultPath: runtime
-  # CI-only names the release workflows read over OIDC; never given to a runtime.
+  # CI-only names a deploy or release workflow reads over OIDC, once the app adds one; never given
+  # to a runtime.
   ci:
     - CLOUDFLARE_API_TOKEN
     - SENTRY_AUTH_TOKEN
@@ -560,16 +554,16 @@ release:
     kind: all-at-once
     healthGate: true
     autoRollback: true
-  # The rollback window after a promotion, and who triggers a rollback: an agent may (owner decision
-  # 2026-10-28). A production rollback runs in the `production` environment, so it takes that
-  # environment's one owner approval like a promotion.
+  # The rollback window after a promotion, and who triggers a rollback: here an agent may. A
+  # production rollback runs in the `production` environment, so it takes that environment's
+  # approval like a promotion.
   rollback:
     withinMinutes: 15
     by: agent
-  # Where every release is recorded.
-  records: [github-deployments, linear-release, "slack:#deploys"]
+  # Where every release is recorded; add your tracker or chat channel here.
+  records: [github-deployments]
   # Build and publish order across destinations.
-  buildOrder: [npm, encore-cloud, cloudflare-workers, aws-ecs, compose, helm]
+  buildOrder: [npm, encore-cloud, cloudflare-workers]
   # On-premises upgrades (Stackra ADR 0179).
   onPrem:
     upgrades: sequential-minor

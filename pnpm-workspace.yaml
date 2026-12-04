@@ -31,7 +31,6 @@ verifyDepsBeforeRun: warn
 minimumReleaseAge: 1440
 # First-party packages, published from our own CI with provenance; third-party packages keep the day.
 minimumReleaseAgeExclude:
-  - "@figentra-oss/*"
   - "@stackra/*"
   - "@stackra-pro/*"
   - "@figentra/*"
@@ -50,107 +49,107 @@ catalogs:
   # every framework package a product uses (the union of the products' members), so
   # `catalogMode: strict` never blocks a product from adding one.
   stackra:
-    "@stackra/access-log": 0.15.0
-    "@stackra/achievements": 0.15.0
-    "@stackra/actions": 0.15.0
-    "@stackra/ai": 0.15.0
-    "@stackra/analytics": 0.15.0
-    "@stackra/app": 0.15.0
-    "@stackra/assets": 0.15.0
-    "@stackra/builder": 0.15.0
-    "@stackra/cache": 0.15.0
-    "@stackra/calendar": 0.15.0
-    "@stackra/cli": 0.15.0
-    "@stackra/clients": 0.15.0
-    "@stackra/collaboration": 0.15.0
-    "@stackra/commitlint-config": 0.15.0
-    "@stackra/config": 0.15.0
-    "@stackra/console": 0.15.0
-    "@stackra/consent": 0.15.0
-    "@stackra/container": 0.15.0
-    "@stackra/content": 0.15.0
-    "@stackra/contracts": 0.15.0
-    "@stackra/coordinator": 0.15.0
-    "@stackra/csp": 0.15.0
-    "@stackra/data-transfer": 0.15.0
-    "@stackra/database": 0.15.0
-    "@stackra/devices": 0.15.0
-    "@stackra/documents": 0.15.0
-    "@stackra/entitlements": 0.15.0
-    "@stackra/errors": 0.15.0
-    "@stackra/events": 0.15.0
-    "@stackra/experience": 0.15.0
-    "@stackra/feature-flags": 0.15.0
-    "@stackra/filesystem": 0.15.0
-    "@stackra/fiscal": 0.15.0
-    "@stackra/gen": 0.15.0
-    "@stackra/i18n": 0.15.0
-    "@stackra/iam": 0.15.0
-    "@stackra/icons": 0.15.0
-    "@stackra/identity": 0.15.0
-    "@stackra/integrations": 0.15.0
-    "@stackra/ledger": 0.15.0
-    "@stackra/licensing": 0.15.0
-    "@stackra/locking": 0.15.0
-    "@stackra/logger": 0.15.0
-    "@stackra/loyalty-kit": 0.15.0
-    "@stackra/market-packs": 0.15.0
-    "@stackra/media": 0.15.0
-    "@stackra/model": 0.15.0
-    "@stackra/money": 0.15.0
-    "@stackra/navigation": 0.15.0
-    "@stackra/notifications": 0.15.0
-    "@stackra/outbox": 0.15.0
-    "@stackra/oxlint-config": 0.15.0
-    "@stackra/panel": 0.15.0
-    "@stackra/payments": 0.15.0
-    "@stackra/peripherals": 0.15.0
-    "@stackra/platform": 0.15.0
-    "@stackra/pricing": 0.15.0
-    "@stackra/query": 0.15.0
-    "@stackra/queue": 0.15.0
-    "@stackra/realtime": 0.15.0
-    "@stackra/registry": 0.15.0
-    "@stackra/rules": 0.15.0
-    "@stackra/runway": 0.15.0
-    "@stackra/scheduler": 0.15.0
-    "@stackra/scope": 0.15.0
-    "@stackra/search": 0.15.0
-    "@stackra/segments": 0.15.0
-    "@stackra/seo": 0.15.0
-    "@stackra/settings": 0.15.0
-    "@stackra/shipping": 0.15.0
-    "@stackra/shortcuts": 0.15.0
-    "@stackra/state": 0.15.0
-    "@stackra/state-machine": 0.15.0
-    "@stackra/storage": 0.15.0
-    "@stackra/support": 0.15.0
-    "@stackra/tenancy": 0.15.0
-    "@stackra/testing": 0.15.0
-    "@stackra/theming": 0.15.0
-    "@stackra/tokens": 0.15.0
-    "@stackra/transport": 0.15.0
-    "@stackra/tsdown-config": 0.15.0
-    "@stackra/typescript-config": 0.15.0
-    "@stackra/ui": 0.15.0
-    "@stackra/validation": 0.15.0
-    "@stackra/versioning": 0.15.0
-    "@stackra/vitest-config": 0.15.0
-    "@stackra/vite-plugin": 0.15.0
-    "@stackra/webhooks": 0.15.0
-    "@stackra/workflow": 0.15.0
+    "@stackra/access-log": 0.33.0
+    "@stackra/achievements": 0.33.0
+    "@stackra/actions": 0.33.0
+    "@stackra/ai": 0.33.0
+    "@stackra/analytics": 0.33.0
+    "@stackra/app": 0.33.0
+    "@stackra/assets": 0.33.0
+    "@stackra/builder": 0.33.0
+    "@stackra/cache": 0.33.0
+    "@stackra/calendar": 0.33.0
+    "@stackra/cli": 0.33.0
+    "@stackra/clients": 0.33.0
+    "@stackra/collaboration": 0.33.0
+    "@stackra/commitlint-config": 0.33.0
+    "@stackra/config": 0.33.0
+    "@stackra/console": 0.33.0
+    "@stackra/consent": 0.33.0
+    "@stackra/container": 0.33.0
+    "@stackra/content": 0.33.0
+    "@stackra/contracts": 0.33.0
+    "@stackra/coordinator": 0.33.0
+    "@stackra/csp": 0.33.0
+    "@stackra/data-maintenance": 0.33.0
+    "@stackra/data-transfer": 0.33.0
+    "@stackra/database": 0.33.0
+    "@stackra/devices": 0.33.0
+    "@stackra/documents": 0.33.0
+    "@stackra/entitlements": 0.33.0
+    "@stackra/errors": 0.33.0
+    "@stackra/events": 0.33.0
+    "@stackra/experience": 0.33.0
+    "@stackra/feature-flags": 0.33.0
+    "@stackra/filesystem": 0.33.0
+    "@stackra/fiscal": 0.33.0
+    "@stackra/gen": 0.33.0
+    "@stackra/i18n": 0.33.0
+    "@stackra/iam": 0.33.0
+    "@stackra/icons": 0.33.0
+    "@stackra/identity": 0.33.0
+    "@stackra/integrations": 0.33.0
+    "@stackra/ledger": 0.33.0
+    "@stackra/licensing": 0.33.0
+    "@stackra/locking": 0.33.0
+    "@stackra/logger": 0.33.0
+    "@stackra/loyalty-kit": 0.33.0
+    "@stackra/market-packs": 0.33.0
+    "@stackra/media": 0.33.0
+    "@stackra/model": 0.33.0
+    "@stackra/money": 0.33.0
+    "@stackra/navigation": 0.33.0
+    "@stackra/notifications": 0.33.0
+    "@stackra/outbox": 0.33.0
+    "@stackra/oxlint-config": 0.33.0
+    "@stackra/panel": 0.33.0
+    "@stackra/payments": 0.33.0
+    "@stackra/peripherals": 0.33.0
+    "@stackra/platform": 0.33.0
+    "@stackra/pricing": 0.33.0
+    "@stackra/privacy": 0.33.0
+    "@stackra/query": 0.33.0
+    "@stackra/queue": 0.33.0
+    "@stackra/realtime": 0.33.0
+    "@stackra/registry": 0.33.0
+    "@stackra/rules": 0.33.0
+    "@stackra/runway": 0.33.0
+    "@stackra/scheduler": 0.33.0
+    "@stackra/scope": 0.33.0
+    "@stackra/search": 0.33.0
+    "@stackra/segments": 0.33.0
+    "@stackra/seo": 0.33.0
+    "@stackra/settings": 0.33.0
+    "@stackra/shipping": 0.33.0
+    "@stackra/shortcuts": 0.33.0
+    "@stackra/state": 0.33.0
+    "@stackra/state-machine": 0.33.0
+    "@stackra/storage": 0.33.0
+    "@stackra/support": 0.33.0
+    "@stackra/tenancy": 0.33.0
+    "@stackra/testing": 0.33.0
+    "@stackra/theming": 0.33.0
+    "@stackra/tokens": 0.33.0
+    "@stackra/transport": 0.33.0
+    "@stackra/tsdown-config": 0.33.0
+    "@stackra/typescript-config": 0.33.0
+    "@stackra/ui": 0.33.0
+    "@stackra/validation": 0.33.0
+    "@stackra/versioning": 0.33.0
+    "@stackra/vitest-config": 0.33.0
+    "@stackra/vite-plugin": 0.33.0
+    "@stackra/webhooks": 0.33.0
+    "@stackra/workflow": 0.33.0
   # Shared by web, desktop and mobile members (`catalog:`). react and react-dom stay on the exact
-  # renderer version react-native 0.86 (Expo SDK 57) ships with, so every member and every package
+  # version the @stackra/* packages declare as their peer (19.3.0 in 0.33), so every member and every package
   # with a React entry resolves one React.
   default:
-    # Figentra Flow: its sync renders the flow-* skills, the approval workflow and CODEOWNERS.
-    "@figentra-oss/flow": 0.6.4
-    react: 19.2.3
-    react-dom: 19.2.3
-    react-router: 7.18.4
+    react: 19.3.0
+    react-dom: 19.3.0
+    react-router: 7.18.5
     isbot: 5.1.31
     "@react-email/components": 0.5.2
-    # Node 24 is the runtime (mise.toml, .node-version); the types follow its major.
+    # Node 24 is the runtime (mise.toml); the types follow its major.
     "@types/node": 26.6.4
     # React's types follow the React 19.2 line above, for web, desktop and mobile alike.
     "@types/react": 19.3.0
@@ -159,6 +158,12 @@ catalogs:
     # shapes depends on it; authored code never imports it, except through the `@Field(zod)` hatch.
     # 4.1 or later is needed for codecs and `.exactOptional()` (Stackra ADR 0294 decision 26).
     zod: 4.6.7
+    # The test-only peers @stackra/database/testing loads from a service's devDependencies: Faker for factories and
+    # Testcontainers for the integration tier's Postgres (`usePostgres`, the generated tenant-isolation test). The
+    # versions are the ones @stackra/database's own peers resolve, so one copy is installed.
+    "@faker-js/faker": 10.6.0
+    "@testcontainers/postgresql": 12.2.0
+    testcontainers: 12.2.1
   # HeroUI's design-system stylesheet (web and desktop).
   ui:
     "@heroui/styles": 3.2.6
@@ -223,11 +228,11 @@ catalogs:
     vite: 8.3.3
     tsdown: 0.23.1
     electron: 38.2.0
-    "@react-router/dev": 7.18.4
+    "@react-router/dev": 7.18.5
   # Format, lint, spelling and test tools every member's scripts run.
   quality:
     vitest: 5.0.5
-    "@vitest/coverage-v8": 5.0.3
+    "@vitest/coverage-v8": 5.0.5
     jsdom: 30.1.0
     knip: 6.41.0
     "@playwright/test": 1.56.1
@@ -245,14 +250,11 @@ catalogs:
     # stay on the last trusted release until a version with provenance ships.
     lefthook: 2.2.1
     "@cyclonedx/cyclonedx-npm": 6.0.1
-  # The Mintlify CLI that builds and previews apps/docs.
-  docs:
-    mint: 4.2.1184
   # The EAS CLI mise.toml pins for the mobile app's builds; repo-checks/tool-pins wants each mise npm pin in a catalog.
   deploy:
     eas-cli: 25.3.0
 
-# @react-router/dev 7.18.4 declares `typescript: ^5.1.0 || ^6.0.0` as a peer, while the workspace
+# @react-router/dev 7.18.5 declares `typescript: ^5.1.0 || ^6.0.0` as a peer, while the workspace
 # compiles with TypeScript 7 (catalog `build`). The plugin only reads tsconfig paths and runs typegen,
 # which TypeScript 7 serves; check a web app's typegen whenever either version moves, and drop this
 # entry once the peer range includes 7.
@@ -261,10 +263,14 @@ peerDependencyRules:
     "@react-router/dev>typescript": "7"
 
 # Security fixes for transitive dependencies (OSV-Scanner, Stackra ADR 0174), each within the major
-# its parent asks for. Drop an entry once the parent's own range resolves the fixed version.
+# its parent asks for unless no release of that major is fixed (marked below). Drop an entry once the
+# parent's own range resolves the fixed version.
 overrides:
   # One @types/node across members and auto-installed peers, so vitest resolves to one instance.
   "@types/node": 26.6.4
+  # The same for vitest's coverage peer: @stackra/vitest-config 0.33 pins 5.0.3 beside vitest 5.0.5, which asks for
+  # 5.0.5, so an unpinned install resolves two vitest instances and `describe` from @stackra/testing fails.
+  "@vitest/coverage-v8": 5.0.5
   axios@<1.20.0: 1.20.0
   qs@<6.16.1: 6.16.1
   js-yaml@>=4 <4.3.2: 4.3.2
@@ -275,9 +281,29 @@ overrides:
   adm-zip@<0.6.1: 0.6.1
   zod@>=4 <4.6.6: 4.6.7
   smol-toml@<1.9.0: 1.9.1
-  # OSV: undici below 7.30.1 and sharp below 0.35.5 carry advisories (leader, 2026-11-09); every product starts clean.
+  # OSV: undici below 7.30.1 and sharp below 0.35.5 carry advisories; every product starts clean.
   undici@>=7 <7.30.1: 7.30.1
   sharp@<0.35.5: 0.35.5
+  # GHSA-474x-hrwr-fgx4 and GHSA-7cfw-w2rf-f3jc: fast-xml-parser 5.x below 5.12.1 (@google-cloud/storage).
+  fast-xml-parser@>=5 <5.12.1: 5.12.1
+  # GHSA-6jpm-p5cq-9q44: terser 5 below 5.51.3 (vite, metro-minify-terser).
+  terser@>=5 <5.51.3: 5.51.3
+  # GHSA-37g9-w4hg-h9qr: ws 7 below 7.5.14 (react-native, metro, react-devtools-core).
+  ws@>=7 <7.5.14: 7.5.14
+  # GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249 and GHSA-qxr8-q827-836c have no fixed glob 10 to 13 release;
+  # glob 10 comes from cacache 19 (its glob calls are unchanged in 14, which cacache 21 asks for) and brings
+  # minimatch 9; glob 14 asks for minimatch ^11.0.5, past the minimatch fix (11.0.1). Majors cross, marked.
+  glob@>=10 <14.0.6: 14.0.6
+  # GHSA-ghv9-86vm-4v8m: cross-spawn 7 below 7.1.0 (@posthog/core, @react-native/debugger-shell).
+  cross-spawn@>=7 <7.1.0: 7.1.0
+  # GHSA-v775-f652-7rv6: engine.io 6 below 6.6.12 (socket.io).
+  engine.io@>=6 <6.6.12: 6.6.12
+
+# Optional dependencies never installed. libxmljs2, an optional dependency of @cyclonedx/cyclonedx-npm, only
+# validates XML output, and the SBOM step writes JSON. It was the only path to node-gyp and tar (OSV advisories
+# that only tar 8 fixes, and node-gyp cannot run on tar 8).
+ignoredOptionalDependencies:
+  - libxmljs2
 
 # Dependency lifecycle scripts are blocked by default (pnpm supply-chain security). Every entry here was
 # reviewed; a new one must be, too. Install fails (ERR_PNPM_IGNORED_BUILDS) until it is.
@@ -294,9 +320,12 @@ allowBuilds:
   # @sentry/react-native).
   "@sentry/cli": true
   # Blocked after review: validate and build pass without their build steps.
-  # Install-time usage telemetry (through @mintlify/cli and the Spectral linter).
-  "@scarf/scarf": false
-  # Native keychain binding for the Mintlify CLI's login, which the docs build never uses.
-  keytar: false
-  # Native XML validator, an optional peer of @cyclonedx/cyclonedx-library; the SBOM is JSON.
+  # Native XML validator, an optional peer of @cyclonedx/cyclonedx-library; the SBOM is JSON. Not installed
+  # (ignoredOptionalDependencies above); its build stays blocked should it come back.
   libxmljs2: false
+  # Pulled in by @testcontainers/postgresql (the example service's integration tier): its install only builds an
+  # optional native cpu-features binding.
+  ssh2: false
+  cpu-features: false
+  # Pulled in by @testcontainers/postgresql too: protobufjs wants a postinstall only for its CLI.
+  protobufjs: false

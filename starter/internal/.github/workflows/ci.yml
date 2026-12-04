@@ -1,0 +1,217 @@
+# Stackra file contract:
+# Purpose: the Quality Gate. Runs on every pull request to main, every merge-queue group commit
+#          (merge_group) and every push to main. The main ruleset (.github/rulesets/main.json)
+#          requires the `Quality Gate` job by name, so keep that name unchanged.
+# Boundary: checks only; nothing here deploys or writes to the repository (contents: read). The one
+#           credential is the Stackra registry read token (.github/actions/registry-auth, SOPS through
+#           Workload Identity, so the gate job has id-token: write). Tools come from mise.toml. The
+#           registry probe fails closed: when the catalog's `@stackra/cli` is on the registry the job
+#           installs and runs lint, typecheck, build, gen, validate, Squawk, the unit tests and the
+#           integration tests on a real Postgres (Testcontainers on the runner's Docker); a probe error
+#           fails the job; only the explicit STACKRA_PRE_RELEASE flag lets an unpublished pin run the
+#           install-free pre-release gate alone. The repository variable CI_TESTS=off skips the two test
+#           steps, for a repository whose tests run elsewhere (Figentra's own repositories run them on
+#           the testbed, STA-2064); a product created from this template runs them.
+# Runtime: node
+# Governing contract: Stackra ADR 0019 (supply-chain hardening), Stackra ADR 0027 (toolchain from
+#                     mise.toml), Stackra ADR 0174 (OSV), Stackra ADR 0159 (Squawk), Stackra ADR 0182
+#                     (test tiers), Stackra ADR 0239 (the tenant-isolation test). Runbook: https://docs.stackra.figentra.com/runbooks/ci
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    # ready_for_review re-runs the gate when a draft is marked ready.
+    types: [opened, synchronize, reopened, ready_for_review]
+  # The merge queue runs the gate on the group commit (the pull request on top of main). The queue
+  # itself is off until the ruleset gains a merge_queue rule; the trigger is ready for it.
+  merge_group:
+    types: [checks_requested]
+
+# A new push to a pull request cancels its superseded run; runs on main and in the merge queue always
+# finish, so every commit there has a result.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Stackra ADR 0019: least privilege. Nothing in the gate writes to the repository; its only OIDC use
+# is the registry read token.
+permissions:
+  contents: read
+
+jobs:
+  # ADR 0174: known vulnerabilities in the lockfile, as their own job. A finding fails this job and never skips the
+  # gate's code steps: as a gate step it failed first on a lockfile finding and skipped install, lint, typecheck,
+  # build and tests (2026-11-09).
+  dependency-scan:
+    name: Dependency scan (OSV-Scanner)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      # mise runs before checkout, as in the gate, so the repository's mise.toml is not loaded.
+      - name: Toolchain (mise)
+        uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7 # v5.2.0
+        with:
+          version: 2026.11.4
+          install_args: aqua:google/osv-scanner@2.7.0
+          cache: false
+
+      - name: Put osv-scanner on PATH
+        run: dirname "$(mise exec aqua:google/osv-scanner@2.7.0 -- which osv-scanner)" >> "$GITHUB_PATH"
+
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          submodules: false
+
+      - name: Dependency scan (OSV-Scanner)
+        run: osv-scanner scan source --lockfile=pnpm-lock.yaml
+
+  gate:
+    name: Quality Gate
+    # Pinned runner image, so an image upgrade is a reviewed change.
+    runs-on: ubuntu-24.04
+    # A hung download fails the run, not holds it 6 h.
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write # Workload Identity for the registry read token (secrets-decrypt)
+
+    steps:
+      # Stackra ADR 0019: every action is pinned to a full commit SHA, the version in the trailing
+      # comment.
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          submodules: false
+
+      # Stackra ADR 0027: node and gitleaks come from mise.toml, not per-tool setup actions.
+      - name: Toolchain (mise)
+        uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7 # v5.2.0
+        with:
+          # Pinned: the action otherwise fetches its cached mise, whose release asset GitHub answered 504 for.
+          version: 2026.11.4
+          install_args: node pnpm gitleaks aqua:google/osv-scanner
+
+      # The Stackra registry read token in ~/.npmrc (pnpm 12 ignores the repo .npmrc's token):
+      # .github/actions/registry-auth.
+      - name: Registry auth
+        uses: ./.github/actions/registry-auth
+
+      # Whether the framework is installable: the install-based steps below run only when the
+      # `@stackra/cli` version the catalog pins resolves from the registry the .npmrc maps. It fails
+      # closed: a registry or network error fails the job, and an unpublished pin fails it
+      # too unless STACKRA_PRE_RELEASE is "true" here, the one explicit switch for a framework that is
+      # not published yet. .github/scripts/__tests__/registry-probe.test.mjs pins this step's shape.
+      - name: Registry probe
+        id: registry
+        env:
+          STACKRA_PRE_RELEASE: "false"
+        run: node .github/scripts/registry-probe.mjs
+
+      # The checks that need no workspace install (the pull request title and commit messages, format,
+      # spelling, config files parse, secrets scan, the repo scripts' tests), through one committed
+      # script, the same command a contributor or agent runs locally. It always runs.
+      - name: Pre-release gate
+        env:
+          # Read by the script's commit-message check; empty outside pull requests, where it is
+          # skipped. The title arrives through the environment, never interpolated into the script.
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BRANCH: ${{ github.head_ref }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: node .github/scripts/preview-gate.mjs
+
+      - name: Install dependencies
+        if: steps.registry.outputs.published == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        if: steps.registry.outputs.published == 'true'
+        run: pnpm lint
+
+      # On a pull request typecheck, build and the two test tiers run for the members the change affects,
+      # against the base commit.
+      - name: Typecheck
+        if: steps.registry.outputs.published == 'true'
+        env:
+          AFFECTED: ${{ github.event_name == 'pull_request' && '1' || '' }}
+          TURBO_SCM_BASE: HEAD~1 # a PR checks out its merge into main, so HEAD~1 is main and the diff is the PR's own
+        run: pnpm exec turbo run typecheck ${AFFECTED:+--affected}
+
+      - name: Build
+        if: steps.registry.outputs.published == 'true'
+        env:
+          AFFECTED: ${{ github.event_name == 'pull_request' && '1' || '' }}
+          TURBO_SCM_BASE: HEAD~1 # a PR checks out its merge into main, so HEAD~1 is main and the diff is the PR's own
+        run: pnpm exec turbo run build ${AFFECTED:+--affected}
+
+      # .stackra/ is gitignored: gen writes each member's generated tree (the compiled migrations
+      # Squawk reads included), then the check fails on a committed manifest or openapi.json that
+      # no longer matches the declarations.
+      - name: Gen
+        if: steps.registry.outputs.published == 'true'
+        run: |
+          pnpm gen
+          pnpm gen:check
+
+      # `stackra validate`: the root and member runways and the structure.
+      - name: Validate repository
+        if: steps.registry.outputs.published == 'true'
+        run: pnpm validate
+
+      # ADR 0159 d3: Squawk lints the SQL gen compiled into each service's .stackra/migrations, as
+      # core's gate does. A file opening with `-- stackra:transactional=false` runs outside a
+      # transaction (concurrent indexes); every other file is linted inside one. The excluded rules
+      # are house decisions: no IF NOT EXISTS, varchar and char(3) columns, integer counters.
+      - name: Migration lint (Squawk)
+        if: steps.registry.outputs.published == 'true'
+        run: |
+          mapfile -t files < <(find . -path ./node_modules -prune -o -path '*/.stackra/migrations/*.up.sql' -print | sort)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::notice title=Squawk::no compiled migrations (.stackra/migrations); nothing linted"
+            exit 0
+          fi
+          transactional=()
+          online=()
+          for file in "${files[@]}"; do
+            if head -n 1 "$file" | grep -qx -- '-- stackra:transactional=false'; then online+=("$file"); else transactional+=("$file"); fi
+          done
+          lint() {
+            mise exec github:sbdchd/squawk@2.71.0 -- squawk --pg-version=18.0 \
+              --exclude=prefer-robust-stmts --exclude=prefer-text-field --exclude=ban-char-field \
+              --exclude=prefer-bigint-over-int \
+              --exclude=require-lock-timeout --exclude=require-statement-timeout "$@"
+          }
+          if [ "${#transactional[@]}" -gt 0 ]; then lint --assume-in-transaction "${transactional[@]}"; fi
+          if [ "${#online[@]}" -gt 0 ]; then lint "${online[@]}"; fi
+
+      # Stackra ADR 0182 decision 1: the unit tier, every member's vitest suite (gen runs first through turbo).
+      - name: Test
+        if: steps.registry.outputs.published == 'true' && vars.CI_TESTS != 'off'
+        env:
+          AFFECTED: ${{ github.event_name == 'pull_request' && '1' || '' }}
+          TURBO_SCM_BASE: HEAD~1 # a PR checks out its merge into main, so HEAD~1 is main and the diff is the PR's own
+        run: pnpm exec turbo run test ${AFFECTED:+--affected}
+
+      # Stackra ADR 0182 decision 1: the integration tier on a real Postgres. Each member's `.int.test.ts` files and
+      # the tenant-isolation test gen writes for a service with tenant-owned models (ADR 0239) start their Postgres with
+      # Testcontainers on the runner's Docker. A member with int tests declares `test:int`; the pre-release gate's
+      # `tiers` check fails when one does not, so none is skipped in silence.
+      - name: Integration tests
+        if: steps.registry.outputs.published == 'true' && vars.CI_TESTS != 'off'
+        env:
+          AFFECTED: ${{ github.event_name == 'pull_request' && '1' || '' }}
+          TURBO_SCM_BASE: HEAD~1 # a PR checks out its merge into main, so HEAD~1 is main and the diff is the PR's own
+        run: pnpm exec turbo run test:int ${AFFECTED:+--affected}
+
+      - name: Tests skipped (CI_TESTS=off)
+        if: steps.registry.outputs.published == 'true' && vars.CI_TESTS == 'off'
+        run: echo "::notice title=Tests::CI_TESTS=off for this repository; the unit and integration tests run elsewhere"

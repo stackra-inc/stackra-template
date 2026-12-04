@@ -17,11 +17,10 @@
     // Tests: vitest (unit, int, contract) and Playwright (e2e)
     "vitest.explorer",
     "ms-playwright.playwright",
-    // Config files: YAML (runway, workflows, lefthook), TOML (mise; validation and schemas only,
-    // oxfmt formats it), MDX (docs)
+    // Config files: YAML (runway, workflows, lefthook) and TOML (mise; validation and schemas only,
+    // oxfmt formats it)
     "redhat.vscode-yaml",
     "tamasfe.even-better-toml",
-    "unifiedjs.vscode-mdx",
     "github.vscode-github-actions",
     // UI: Tailwind v4 / Uniwind class names, Expo
     "bradlc.vscode-tailwindcss",

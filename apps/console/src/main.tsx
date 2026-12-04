@@ -17,7 +17,7 @@ import { PanelShell } from "#src/components/panel-shell";
 import { Home } from "#src/routes/home/home";
 import { HomeRoute } from "#src/routes/home/home.route";
 
-// shortcut: authored until stackra gen writes `.stackra/entry/browser.ts` and the route tree (STA-339); then delete
+// shortcut: authored until stackra gen writes `.stackra/entry/browser.ts` and the route tree; then delete
 // this file, and index.html with it (gen writes both).
 const router = createBrowserRouter([
   {

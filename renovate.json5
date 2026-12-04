@@ -49,8 +49,8 @@
       enabled: false,
     },
     {
-      // The toolchain moves together: mise.toml pins, .node-version and the packageManager field.
-      matchManagers: ["mise", "nodenv"],
+      // The toolchain moves together: the mise.toml pins and the packageManager field.
+      matchManagers: ["mise"],
       groupName: "toolchain",
     },
     {

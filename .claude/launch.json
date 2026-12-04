@@ -27,15 +27,6 @@
         "pnpm turbo run build --output-logs=errors-only --filter=@figentra/acme-console^... && exec pnpm --filter @figentra/acme-console run dev"
       ],
       "port": 3710
-    },
-    {
-      "name": "docs",
-      "runtimeExecutable": "sh",
-      "runtimeArgs": [
-        "-c",
-        "pnpm turbo run build --output-logs=errors-only --filter=@acme/docs^... && exec pnpm --filter @acme/docs run dev"
-      ],
-      "port": 3333
     }
   ]
 }

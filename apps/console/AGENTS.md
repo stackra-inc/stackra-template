@@ -6,8 +6,8 @@ The web console of the app: the panel shell that renders what the services decla
 - The programming model v3 shape (ADR 0294, 0295): `stackra.config.ts`, the root module
   `src/console.module.ts`, and the app groups (`routes/<name>/`, `components/<name>/`, `config/`,
   `styles/`, …), each with its first file.
-- `src/main.tsx` and `index.html` are stand-ins for what gen writes (STA-339); keep them thin. Never
-  add a `main.ts` elsewhere or an entry barrel.
+- `src/main.tsx` and `index.html` are stand-ins for what gen writes; keep them thin. Never add a
+  `main.ts` elsewhere or an entry barrel.
 - Imports that leave a folder use the `#src/*` alias of `package.json`; no `@/` alias (ADR 0233).
   Tests sit beside the code in `__tests__/`.
 - A route is `routes/<name>/<name>.route.ts` (its path) plus its page `<name>.tsx`; React Router 7

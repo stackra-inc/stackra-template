@@ -1,0 +1,1635 @@
+#!/usr/bin/env node
+/**
+ * Stackra file contract:
+ * Purpose: the starter profiles' derived overlays. `stackra create` (default profile `minimal`) writes an app that
+ *          belongs to whoever creates it, so the root files that carry Figentra's own setup are replaced by clean
+ *          copies under `starter/minimal/` (STA-2877). Most of them are derived here from their root file, so
+ *          they never drift from it: package.json (no template-only layout allowances, release tooling or example
+ *          drift check; UNLICENSED), pnpm-workspace.yaml (no Figentra scope), .mcp.yaml (the Stackra
+ *          server only, its entry unchanged), .claude/settings.json (no bot identity, no Figentra permissions,
+ *          no allow for a tool the app does not use; every other guard kept),
+ *          lefthook.yml (no build box), .github/workflows/ci.yml (no Figentra registry token, so the gate reads no
+ *          credential; its two test steps stay as the root has them; no ruleset file or example drift check),
+ *          CLAUDE.md (the one line that points at AGENTS.md), the oxfmt, oxlint and cspell configs (only the members
+ *          the app has, and of `.agents/` only the folders it may add later, LATER_AGENT_PATHS) and the launch files
+ *          `stackra gen` renders from the profile's own runways (.claude/launch.json and the `dev: ` tasks of
+ *          .vscode/tasks.json: the dev servers of DEV_SERVERS), .vscode/settings.json and extensions.json (no
+ *          OpenCode nesting, no Expo extension) and .gitattributes (no union merge of the changelogs Changesets
+ *          writes). It also names Figentra's furniture (FURNITURE):
+ *          the paths only the opt-in `internal` and `full` profiles write, the whole `.agents/` setup included, and
+ *          what a minimal app adds when it needs it (ON_DEMAND), written by those profiles only. The opt-in
+ *          profiles keep Figentra's setup but none of this repository's own tooling (TEMPLATE_TOOLING, which they
+ *          exclude), so their copies under `starter/internal/` and `starter/full/` drop the template's own text:
+ *          package.json (the app's description, no drift check, no starter allowance), README.md and AGENTS.md (no
+ *          starter profiles, no console in `full`; `internal` starts from the minimal app's README.md),
+ *          the workflows' README.md and ci.yml (no smoke test, catalog bump or drift check), the oxfmt config, in
+ *          `full` release.yml (no job that publishes this template) and the launch files (its two surfaces). An
+ *          internal app also has no brand images, NOTICE, licence, changesets or package release
+ *          (INTERNAL_LEFT_OUT), so its package.json is `UNLICENSED` and its CONTRIBUTING.md, pull request
+ *          template and .gitattributes drop what names them.
+ * Boundary: reads the root files and writes `starter/<profile>/<path>` (or, with `--check`, writes nothing and exits
+ *           1 listing each overlay that differs from what it derives). A JSON or JSONC source carries
+ *           OVERLAY_SUFFIX, so core's `json-configs` check, which allows those names only at fixed paths, has nothing
+ *           to flag under `starter/`. Every transform finds each anchor it edits or throws (`edit`, `anchored`), so
+ *           a reshaped root file fails loudly instead of shipping its root text; then a minimal transform refuses any
+ *           Figentra token left over (FIGENTRA_TOKENS) and an opt-in one any mention of the template's own tooling. The hand-written overlays (README.md, AGENTS.md,
+ *           .npmrc, osv-scanner.toml, runway.yaml) are listed in stackra.starter.yaml, not derived. JSON is compared
+ *           parsed and Markdown without its layout, since oxfmt owns both layouts and the format check holds them; a
+ *           write formats them through oxfmt under the target's name, with the workspace's oxfmt, or the
+ *           mise-pinned one where no install has it. The root AGENTS.md is one `prettier-ignore` block, so its
+ *           copies are compared byte for byte and their edited paragraphs refilled here (`refill`).
+ * Runtime: node (built-ins only, so its test runs in the pre-release gate before any install)
+ * Governing contract: Stackra ADR 0515 (decisions 5 and 6: the starter manifest and its profiles); STA-2877.
+ *
+ * Usage: `node .github/scripts/starter-overlays.mjs [--check]` from the repository root.
+ */
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, matchesGlob } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { pathToFileURL } from "node:url";
+
+/** Where the minimal profile's overlay sources live (ADR 0515 decision 5). */
+const OVERLAY_DIR = "starter/minimal";
+
+/**
+ * What a JSON or JSONC overlay source adds after its target's name. Core's `json-configs` check (`stackra validate`,
+ * `@stackra/repo-checks` MUST_STAY_JSON and MUST_STAY_JSONC) walks every file git lists and allows a `.json` only by a
+ * fixed name (package.json anywhere, `.claude/*.json` and `.vscode/*.json` at the root only) and a `.jsonc` only at
+ * its root paths; a repository cannot exempt a path. `stackra create` copies an overlay source by whatever name the
+ * manifest gives it and treats it as text by its bytes, so the app still gets the target's own name.
+ */
+const OVERLAY_SUFFIX = ".overlay";
+
+/**
+ * The overlay source of a target path: the same path under the profile's folder, with OVERLAY_SUFFIX when the
+ * `json-configs` check would flag that name there.
+ * @param dir - the profile's overlay folder, such as `starter/minimal`.
+ * @param path - the target path in the app.
+ * @returns the source path.
+ * @example
+ * overlaySource("starter/minimal", ".claude/launch.json"); // "starter/minimal/.claude/launch.json.overlay"
+ */
+function overlaySource(dir, path) {
+  const flagged = /\.jsonc?$/.test(path) && !/(^|\/)package\.json$/.test(path);
+  return `${dir}/${path}${flagged ? OVERLAY_SUFFIX : ""}`;
+}
+
+/** The MCP server a created app keeps: the framework's own. Any other is added by whoever wants it, not shipped. */
+const OUTSIDE_MCP = ["stackra"];
+
+/**
+ * The dev servers of each profile whose launch files are derived: what `stackra gen` renders into
+ * .claude/launch.json and the `dev: ` tasks of .vscode/tasks.json from the profile's runways. A minimal app's root
+ * runway has no `surfaces:`, and `apps/console` is its one app member (`internal` has the same members and writes
+ * the same two files); a full app has no app member, and its root runway's two surfaces.
+ */
+const DEV_SERVERS = {
+  minimal: ["console"],
+  full: ["surface-console", "surface-landing"],
+};
+
+/**
+ * This repository's own tooling, which works only inside it: the overlay, pack and drift scripts with their tests,
+ * the starter's create smoke test, the catalog bump (a daily job that pushes as Figentra's bot with a repository
+ * secret, with its script and test) and the secret-scan fingerprints of this repository's history. `internal` and
+ * `full` take whole folders, so each `exclude`s every entry here (the test holds the lists equal); `minimal` names
+ * none of them.
+ */
+const TEMPLATE_TOOLING = [
+  ".github/scripts/starter-overlays.mjs",
+  ".github/scripts/__tests__/starter-overlays.test.mjs",
+  ".github/scripts/pack-starter.mjs",
+  ".github/scripts/__tests__/pack-starter.test.mjs",
+  ".github/scripts/example-drift.mjs",
+  ".github/scripts/__tests__/example-drift.test.mjs",
+  ".github/scripts/stackra-catalog.mjs",
+  ".github/scripts/__tests__/stackra-catalog.test.mjs",
+  ".github/workflows/catalog-latest.yml",
+  ".github/workflows/starter-*.yml",
+  ".gitleaksignore",
+];
+
+/**
+ * What `internal` leaves out besides TEMPLATE_TOOLING (owner's ruling, STA-2877): the Stackra brand images and the
+ * NOTICE that excludes them from the licence, the licence itself (an internal app is `UNLICENSED`), and the package
+ * release (the release workflow, the script its contracts job runs; `.changeset/` is not in its `include`). It keeps
+ * the policies, the GitHub templates, the ruleset and the code owners. The test holds its `exclude` equal to
+ * TEMPLATE_TOOLING followed by this list.
+ */
+const INTERNAL_LEFT_OUT = [
+  ".github/assets/**",
+  "NOTICE",
+  "LICENSE",
+  ".github/workflows/release.yml",
+  ".github/scripts/publish-service-contracts.sh",
+];
+
+/**
+ * Figentra's furniture: the paths a minimal app never gets. Only `internal` and `full` write them. `.claude/settings.json`
+ * is not here: the minimal profile writes its clean overlay instead.
+ */
+const FURNITURE = [
+  "opencode.jsonc",
+  ".github/CODEOWNERS",
+  ".github/actions/**",
+  ".github/assets/**",
+  // The catalog bump opens its pull request as Figentra's bot, with Figentra's registry token.
+  ".github/workflows/catalog-latest.yml",
+  ".github/workflows/deploy.yml",
+  ".github/workflows/release.yml",
+  ".github/workflows/README.md",
+  ".github/scripts/pack-starter.mjs",
+  ".github/scripts/publish-service-contracts.sh",
+  ".github/scripts/stackra-catalog.mjs",
+  ".github/scripts/starter-overlays.mjs",
+  ".github/scripts/__tests__/deploy-workflow.test.mjs",
+  ".github/scripts/__tests__/pack-starter.test.mjs",
+  ".github/scripts/__tests__/stackra-catalog.test.mjs",
+  ".github/scripts/__tests__/starter-overlays.test.mjs",
+  // The Stackra brand notice, the template's own guide, and the check that holds the template's examples equal to
+  // what `stackra new` writes.
+  "NOTICE",
+  "docs/**",
+  ".github/scripts/example-drift.mjs",
+  ".github/scripts/__tests__/example-drift.test.mjs",
+  // The whole agent setup: the personas, model routing, Encore reference, process rules and skills of Stackra's own
+  // team, and the copies of the framework's rules and skills. A created app gets the framework's rules, skills and
+  // sub-agents from installed packages once those exist, never as copies; until then it has no `.agents/` folder.
+  ".agents/**",
+];
+
+/**
+ * The `.agents/` folders an app may add later, so the tool configs keep their ignore entry for them: `stackra add`
+ * installs a skill under `.agents/skills/<name>/`, and a rule the app writes goes in `.agents/rules/`. Neither is
+ * reformatted or linted as the app's own code. Every other `.agents/` entry of a root tool config is dropped.
+ */
+const LATER_AGENT_PATHS = [".agents/rules/**", ".agents/skills/**"];
+
+/**
+ * What a minimal app adds when it needs it: written only by the opt-in `internal` and `full` profiles. The app is
+ * proprietary until it picks a licence (its package.json says UNLICENSED); an app that publishes no package records
+ * no release notes (changesets); the contribution and security policies, the issue and pull request templates and
+ * the branch ruleset are the project's own to write; the lock of external manifests is written when the first
+ * external producer is pinned.
+ */
+const ON_DEMAND = [
+  ".changeset/**",
+  "CONTRIBUTING.md",
+  "LICENSE",
+  "SECURITY.md",
+  "stackra.lock.yaml",
+  ".github/ISSUE_TEMPLATE/**",
+  ".github/pull_request_template.md",
+  ".github/rulesets/**",
+];
+
+/**
+ * Text that marks Figentra's setup or its own process; no derived overlay may hold it. The retired Figentra Flow, the
+ * Figentra registry and code owners, the bot and its scripts, Linear, delegation, Figentra's build box, its
+ * infrastructure repository and its secrets vendor, and the ids of Figentra's own issues and decisions (an app's
+ * developer cannot open them; an ADR number stays, the ADRs are published).
+ */
+const FIGENTRA_TOKENS = [
+  "fflow",
+  "Figentra Flow",
+  ".flow/",
+  "flow.config.json",
+  "@figentra-oss",
+  '"@figentra/*"',
+  "figentra-usr",
+  "figentra/secrets",
+  "figentra/sta-",
+  "registry-auth",
+  "stackra-bot",
+  "STACKRA_BOT",
+  "id-token",
+  /\bbot(?::gh|:git|:token|-token)/,
+  "pnpm linear",
+  "linear.app",
+  "linear-release",
+  /figentra (agents|linear|delegate|bot)\b/,
+  ".agents/agents/",
+  ".agents/hooks/",
+  ".agents/reference/",
+  "ci-box",
+  "on the box",
+  "box run",
+  "STA-2064",
+  "figentra/infra",
+  "Infisical",
+  /\bSTA-\d/,
+  /\bD16\b/,
+  /\bstackra-\d{2}\b/,
+];
+
+/** The path with each segment's leading dot dropped, as `stackra create` matches (`*` never matches a dot file). */
+const stripDots = (path) => path.replaceAll(/(^|\/)\./g, "$1");
+
+/**
+ * Whether a path matches one of the globs, with `stackra create`'s semantics (Node `path.matchesGlob` on dot-stripped
+ * paths).
+ * @param path - a POSIX path from the repository root.
+ * @param globs - POSIX globs from the repository root.
+ * @returns true when one glob matches.
+ * @example
+ * matchesAny(".github/CODEOWNERS", [".github/**"]); // true
+ */
+function matchesAny(path, globs) {
+  return globs.some((glob) => matchesGlob(stripDots(path), stripDots(glob)));
+}
+
+/**
+ * Reads the subset of YAML stackra.starter.yaml is written in: block mappings and sequences, plain or quoted
+ * scalars, whole-line and trailing comments. Anything else (flow collections, anchors, multi-line scalars) is
+ * refused, so a reshaped manifest fails here instead of being misread.
+ * @param text - the manifest's text.
+ * @returns the parsed value.
+ * @throws Error on a construct outside the subset.
+ * @example
+ * readYamlSubset("a:\n  - x\n"); // { a: ["x"] }
+ */
+function readYamlSubset(text) {
+  const lines = [];
+  for (const [index, raw] of text.split("\n").entries()) {
+    const content = stripComment(raw).trimEnd();
+    if (content.trim() === "") continue;
+    const indent = content.length - content.trimStart().length;
+    lines.push({ indent, body: content.trimStart(), line: index + 1 });
+  }
+  let at = 0;
+  const scalar = (entry, value) => {
+    if (/^[[{&*!|>]/.test(value)) fail(entry, `unsupported YAML: ${value}`);
+    if (value.startsWith('"')) return JSON.parse(value);
+    if (value.startsWith("'")) return value.slice(1, -1).replaceAll("''", "'");
+    if (/^-?\d+$/.test(value)) return Number(value);
+    return value;
+  };
+  const pair = (entry, body) => {
+    const match = /^("[^"]*"|'[^']*'|[^:]+?):(?:\s+(.*))?$/.exec(body);
+    if (match === null) fail(entry, `expected "key: value", got ${body}`);
+    return [scalar(entry, match[1]), match[2]];
+  };
+  const block = (indent) => {
+    const first = lines[at];
+    if (first.body.startsWith("- ") || first.body === "-") {
+      const list = [];
+      while (at < lines.length && lines[at].indent === indent && lines[at].body.startsWith("-")) {
+        const entry = lines[at];
+        const rest = entry.body.slice(1).trimStart();
+        if (rest === "") fail(entry, "an empty sequence item");
+        if (/^("[^"]*"|'[^']*'|[^:"']+):(\s|$)/.test(rest)) {
+          // A mapping item: its first pair sits on the dash line, the rest two columns deeper.
+          lines[at] = { indent: indent + 2, body: rest, line: entry.line };
+          list.push(block(indent + 2));
+        } else {
+          list.push(scalar(entry, rest));
+          at += 1;
+        }
+      }
+      return list;
+    }
+    const map = {};
+    while (at < lines.length && lines[at].indent === indent && !lines[at].body.startsWith("- ")) {
+      const entry = lines[at];
+      const [key, value] = pair(entry, entry.body);
+      at += 1;
+      if (value !== undefined && value !== "") map[key] = scalar(entry, value);
+      else if (at < lines.length && lines[at].indent > indent) map[key] = block(lines[at].indent);
+      else map[key] = null;
+    }
+    return map;
+  };
+  const value = block(0);
+  if (at < lines.length) fail(lines[at], "unexpected indentation");
+  return value;
+}
+
+/** Refuses a manifest line. */
+function fail(entry, why) {
+  throw new Error(`stackra.starter.yaml line ${entry.line}: ${why}`);
+}
+
+/** The line without a comment: a `#` at its start or after a space, outside quotes. */
+function stripComment(line) {
+  let quote = "";
+  for (let i = 0; i < line.length; i += 1) {
+    const char = line[i];
+    if (quote !== "") {
+      if (char === quote) quote = "";
+    } else if (char === '"' || char === "'") quote = char;
+    else if (char === "#" && (i === 0 || /\s/.test(line[i - 1]))) return line.slice(0, i);
+  }
+  return line;
+}
+
+/** A file of the starter, or of its own tooling or vault binding, that `stackra create` never copies. */
+const never = (path) =>
+  path === "stackra.starter.yaml" ||
+  path === "pnpm-lock.yaml" ||
+  path === ".infisical.yaml" ||
+  path.startsWith("starter/");
+
+/**
+ * The files a profile writes, by target path: each tracked file its `include` globs match and its `exclude` globs do
+ * not (minus the files `stackra create` never copies), then each overlay target, mapped to the starter file it comes
+ * from. An overlay is written even over an excluded path, as `create` does.
+ * @param manifest - the parsed stackra.starter.yaml.
+ * @param profile - the profile's name.
+ * @param tracked - the template's tracked paths.
+ * @returns target path to source path.
+ * @throws Error on an unknown profile.
+ * @example
+ * profileFiles(manifest, "minimal", ["README.md"]).get("README.md"); // "starter/minimal/README.md"
+ */
+function profileFiles(manifest, profile, tracked) {
+  const spec = manifest.profiles?.[profile];
+  if (spec === undefined) throw new Error(`stackra.starter.yaml has no profile ${profile}`);
+  const files = new Map();
+  for (const path of tracked)
+    if (!never(path) && matchesAny(path, spec.include) && !matchesAny(path, spec.exclude ?? []))
+      files.set(path, path);
+  for (const [target, source] of Object.entries(spec.overlay ?? {})) files.set(target, source);
+  return files;
+}
+
+/**
+ * Refuses a root file that lacks what a transform edits: each name is an anchor the transform looked for and did not
+ * find, so a reshaped root file fails here instead of shipping its root text.
+ * @param path - the overlay's target path, for the message.
+ * @param missing - the anchors not found.
+ * @throws Error naming them, when there is one.
+ */
+function anchored(path, missing) {
+  if (missing.length > 0)
+    throw new Error(
+      `${path}: the root file changed shape and has no ${missing.join(", ")}; teach ` +
+        `.github/scripts/starter-overlays.mjs the new shape`,
+    );
+}
+
+/** The step of the root `validate` script that runs the template's example drift check. */
+const DRIFT_STEP = " && node .github/scripts/example-drift.mjs";
+
+/**
+ * The layout allowances of the root package.json a profile copy edits, as anchors: those `stackra.layout.allow` lacks.
+ * @param allow - the root's `stackra.layout.allow`, or undefined.
+ * @returns the missing keys, named for the message.
+ */
+const layoutKeys = (allow) =>
+  ["stackra.starter.yaml", "starter", "apps"]
+    .filter((key) => !(key in (allow ?? {})))
+    .map((key) => `stackra.layout.allow.${key}`);
+
+/**
+ * Refuses any Figentra token in a derived overlay.
+ * @param path - the overlay's target path, for the message.
+ * @param text - the derived text.
+ * @returns the text.
+ * @throws Error naming the token and the root file to look at.
+ */
+function clean(path, text) {
+  const left = FIGENTRA_TOKENS.filter((token) =>
+    typeof token === "string" ? text.includes(token) : token.test(text),
+  ).map(String);
+  if (left.length > 0)
+    throw new Error(
+      `${path}: the root file changed shape and its outside copy still holds ${left.join(", ")}; teach ` +
+        `.github/scripts/starter-overlays.mjs the new shape`,
+    );
+  return text;
+}
+
+/**
+ * package.json for the app: its own description, UNLICENSED until it picks a licence, without the template-only
+ * layout allowances, the release tooling (changesets, ON_DEMAND) and the example drift check.
+ */
+function packageJson(source) {
+  const value = JSON.parse(source);
+  const allow = value.stackra?.layout?.allow;
+  const scripts = ["changeset", "changeset:status"];
+  const devDependencies = ["@changesets/changelog-git", "@changesets/cli"];
+  anchored("package.json", [
+    ...["description", "license"].filter((key) => !(key in value)),
+    ...scripts.filter((name) => !(name in (value.scripts ?? {}))).map((name) => `script ${name}`),
+    ...(value.scripts?.validate?.includes(DRIFT_STEP) ? [] : ["the validate script's drift step"]),
+    ...devDependencies.filter((name) => !(name in (value.devDependencies ?? {}))),
+    ...layoutKeys(allow),
+  ]);
+  value.description =
+    "A Stackra app: one pnpm and Turborepo workspace with a web console and one service.";
+  value.license = "UNLICENSED";
+  for (const name of scripts) Reflect.deleteProperty(value.scripts, name);
+  // The drift check holds the template's examples equal to `stackra new`; an app's members are its own.
+  value.scripts.validate = value.scripts.validate.replace(DRIFT_STEP, "");
+  for (const name of devDependencies) Reflect.deleteProperty(value.devDependencies, name);
+  delete allow["stackra.starter.yaml"];
+  delete allow.starter;
+  allow.apps = "apps/console, this app's web console (Stackra ADR 0515)";
+  const text = `${JSON.stringify(value, null, 2)}\n`;
+  return clean("package.json", refuse("package.json", text, ["example-drift", "changeset"]));
+}
+
+/** pnpm-workspace.yaml without the Figentra scope's release-age exemption and Figentra's build box. */
+function pnpmWorkspace(source) {
+  const text = edit("pnpm-workspace.yaml", source, [
+    [/^ {2}- "@figentra\/\*"\n/m, ""],
+    [
+      "; it warns, and installs run on the box and in CI.",
+      "; it warns, and you run `pnpm install` yourself.",
+    ],
+    // A minimal app has no example package; the `packages/*/*` globs stay for the ones it adds.
+    [
+      "Workspace members (the example service and package) are `workspace:*`",
+      "Workspace members (the example service) are `workspace:*`",
+    ],
+  ]);
+  return clean("pnpm-workspace.yaml", text);
+}
+
+/** .mcp.yaml with the outside servers only, each entry byte for byte as the root has it. */
+function mcpYaml(source) {
+  const lines = source.split("\n");
+  const start = lines.indexOf("mcpServers:");
+  if (start < 0) throw new Error(".mcp.yaml: no mcpServers mapping");
+  const entries = new Map();
+  let name;
+  for (const line of lines.slice(start + 1)) {
+    const head = /^ {2}([A-Za-z0-9_-]+):\s*$/.exec(line);
+    if (head !== null) {
+      name = head[1];
+      entries.set(name, [line]);
+    } else if (name !== undefined && line !== "") entries.get(name).push(line);
+  }
+  const missing = OUTSIDE_MCP.filter((server) => !entries.has(server));
+  if (missing.length > 0) throw new Error(`.mcp.yaml: no ${missing.join(", ")} server`);
+  const kept = [...entries.keys()].filter((server) => OUTSIDE_MCP.includes(server));
+  const text = [
+    "# The MCP server this app's coding agents use: Stackra's own (`stackra mcp`). `stackra mcp sync` (run by",
+    "# `prepare`) renders the gitignored .mcp.json from this file; add a server here and run it again.",
+    "mcpServers:",
+    ...kept.flatMap((server) => entries.get(server)),
+    "",
+  ].join("\n");
+  return clean(".mcp.yaml", text);
+}
+
+/** The MCP server a permission rule names (`mcp__<server>` or `mcp__<server>__<tool>`), if any. */
+const server = (rule) => /^mcp__(.+?)(?:__|$)/.exec(rule)?.[1];
+
+/**
+ * The root's allow rules for tools a minimal app neither ships nor uses: Cloudflare's and Expo's CLIs, Infisical (its
+ * CLI and docs), Swift's Mint runner and OpenCode's docs. Their ask and deny guards stay.
+ */
+const UNUSED_ALLOWS = [
+  "Bash(mint *)",
+  "WebFetch(domain:opencode.ai)",
+  "WebFetch(domain:infisical.com)",
+  "Bash(infisical *)",
+  "Bash(wrangler *)",
+  "Bash(eas *)",
+];
+
+/** An allow of Figentra's own setup: its CLI, the bot and its scripts, Linear through its script, Flow. */
+const FIGENTRA_RULE = /figentra|\bbot[:-]|pnpm linear|linear\.app|fflow|\.flow\//i;
+
+/**
+ * The one allow naming Figentra that a minimal app keeps, by exact match: the framework's public docs host, which
+ * every app reads (owner's approval, 2026-12-04).
+ */
+const DOCS_ALLOW = "WebFetch(domain:docs.stackra.figentra.com)";
+
+/** The guard tiers: a minimal app keeps every rule of both, whatever tool it names. */
+const GUARDS = new Set(["ask", "deny"]);
+
+/**
+ * .claude/settings.json without hooks and the bot identity, and without the allows of Figentra's own setup
+ * (FIGENTRA_RULE, but for DOCS_ALLOW), of tools the app does not use (UNUSED_ALLOWS) or of MCP servers it does not ship (only
+ * OUTSIDE_MCP's are allowed). Every ask and deny rule of the root stays, Figentra's bot, Linear and secrets import
+ * guards included: a guard on a tool the app has not installed costs nothing, it must be there on the day the app
+ * adds the tool, and only the owner drops one.
+ * @param source - the root .claude/settings.json.
+ * @returns the app's settings.
+ * @throws Error when the root has none of the rules a drop names, or when Figentra's name is left outside the guards.
+ */
+function claudeSettings(source) {
+  const value = JSON.parse(source);
+  const identity = [
+    "GIT_AUTHOR_NAME",
+    "GIT_AUTHOR_EMAIL",
+    "GIT_COMMITTER_NAME",
+    "GIT_COMMITTER_EMAIL",
+  ];
+  const allow = value.permissions?.allow ?? [];
+  anchored(".claude/settings.json", [
+    ...("enableAllProjectMcpServers" in value ? [] : ["enableAllProjectMcpServers"]),
+    ...identity.filter((key) => !(key in (value.env ?? {}))).map((key) => `env.${key}`),
+    ...(allow.some((rule) => FIGENTRA_RULE.test(rule))
+      ? []
+      : [`an allow matching ${FIGENTRA_RULE}`]),
+  ]);
+  // No hook ships: a root hook names a script of this repository. A post-condition, not an anchor: the root has none.
+  delete value.hooks;
+  delete value.enableAllProjectMcpServers;
+  for (const key of identity) Reflect.deleteProperty(value.env, key);
+  // An unused allow the root has already dropped is done, not an error: the app must not allow it either way.
+  if (Array.isArray(value.permissions?.allow))
+    value.permissions.allow = allow.filter(
+      (rule) =>
+        (rule === DOCS_ALLOW || !FIGENTRA_RULE.test(rule)) &&
+        !UNUSED_ALLOWS.includes(rule) &&
+        (server(rule) === undefined || OUTSIDE_MCP.includes(server(rule))),
+    );
+  const text = `${JSON.stringify(value, null, 2)}\n`;
+  // The guards name Figentra's bot, Linear and secrets tools on purpose, and DOCS_ALLOW is the framework's docs host;
+  // everything else must be the app's own.
+  const outside = JSON.stringify({
+    ...value,
+    permissions: Object.fromEntries(
+      Object.entries(value.permissions ?? {})
+        .filter(([tier]) => !GUARDS.has(tier))
+        .map(([tier, rules]) => [
+          tier,
+          Array.isArray(rules) ? rules.filter((rule) => rule !== DOCS_ALLOW) : rules,
+        ]),
+    ),
+  });
+  if (/figentra/i.test(outside))
+    throw new Error(
+      ".claude/settings.json: Figentra's name is left outside the ask and deny guards",
+    );
+  clean(".claude/settings.json", outside);
+  return text;
+}
+
+/** lefthook.yml with only the agent folders the app may add later, and without Figentra's build box. */
+function lefthook(source) {
+  // Figentra cites a run on its build box when a Mac cannot read the registry; an app's pull request runs the gate.
+  let text = edit("lefthook.yml", agentConfig("lefthook.yml")(source), [
+    [
+      "; the PR must cite a box run for this commit",
+      "; the Quality Gate runs gen --check on the pull request",
+    ],
+  ]);
+  // An `exclude:` whose every entry went has nothing under it: a clean-up of the result, not an anchor.
+  text = text.replace(/^ {6}exclude:\n(?! {8}- )/m, "");
+  return clean("lefthook.yml", text);
+}
+
+/**
+ * The Quality Gate without Figentra's registry token: @stackra/* installs anonymously, so the gate reads no credential
+ * and asks for no OIDC token. Every check, the two test steps included, stays as the root has it.
+ */
+function ciWorkflow(source) {
+  const text = edit(".github/workflows/ci.yml", source, [
+    [
+      /The one\n# {11}credential is the Stackra registry read token \(\.github\/actions\/registry-auth, SOPS through\n# {11}Workload Identity, so the gate job has id-token: write\)\. /,
+      "It reads no\n#           credential: @stackra/* installs anonymously from the Stackra registry. ",
+    ],
+    // Where Figentra runs its own tests is Figentra's business; the switch itself stays.
+    [
+      / \(Figentra's own repositories run them on\n# {11}the testbed, STA-2064\); a product created from this template runs them\./,
+      ".",
+    ],
+    [
+      /Nothing in the gate writes to the repository; its only OIDC use\n# is the registry read token\./,
+      "Nothing in the gate writes to the repository or asks for a token.",
+    ],
+    [/^ {6}id-token: write.*\n/m, ""],
+    [
+      /^ {6}# The Stackra registry read token in ~\/\.npmrc.*\n {6}# \.github\/actions\/registry-auth\.\n/m,
+      "",
+    ],
+    [/^ {6}- name: Registry auth\n {8}uses: \.\/\.github\/actions\/registry-auth\n\n/m, ""],
+    // The ruleset file is on demand (ON_DEMAND); whatever branch rule the app sets up names the job.
+    [
+      /The main ruleset \(\.github\/rulesets\/main\.json\)\n# {10}requires the `Quality Gate` job by name, so keep that name unchanged\./,
+      "A branch rule that requires this check names\n#          the `Quality Gate` job, so keep that name unchanged.",
+    ],
+    [
+      /itself is off until the ruleset gains a merge_queue rule/,
+      "itself is off until a branch ruleset gains a merge_queue rule",
+    ],
+    // The example drift check is the template's own (FURNITURE).
+    [
+      /# `stackra validate` \(the root and member runways, the structure\), then the example drift check\./,
+      "# `stackra validate`: the root and member runways and the structure.",
+    ],
+  ]);
+  return clean(
+    ".github/workflows/ci.yml",
+    refuse(".github/workflows/ci.yml", text, [
+      ".github/rulesets",
+      "example drift",
+      "example-drift",
+    ]),
+  );
+}
+
+/**
+ * .claude/launch.json as `stackra gen` renders it from the profile's own runways: the profile's dev servers
+ * (DEV_SERVERS) only. The root's copy describes the whole template (its surfaces and its console), which
+ * `stackra validate` would report stale in the app.
+ * @param source - the root .claude/launch.json.
+ * @param names - the dev servers the profile has, in order.
+ * @returns the app's launch file.
+ * @throws Error when the root file has no configuration for one of the names.
+ */
+function launchJson(source, names = DEV_SERVERS.minimal) {
+  const value = JSON.parse(source);
+  const byName = new Map((value.configurations ?? []).map((entry) => [entry.name, entry]));
+  const missing = names.filter((name) => !byName.has(name));
+  if (missing.length > 0)
+    throw new Error(`.claude/launch.json: no configuration for ${missing.join(", ")}`);
+  const configurations = names.map((name) => byName.get(name));
+  return `${JSON.stringify({ version: value.version, configurations }, null, 2)}\n`;
+}
+
+/**
+ * .vscode/settings.json for a minimal app: the file nesting does not name OpenCode's config, which the app does not
+ * have (Figentra's OpenCode setup is FURNITURE).
+ * @param source - the root .vscode/settings.json.
+ * @returns the app's settings.
+ */
+function vscodeSettings(source) {
+  const text = edit(".vscode/settings.json", source, [
+    ['".mcp.yaml": ".mcp.json, opencode.jsonc"', '".mcp.yaml": ".mcp.json"'],
+  ]);
+  return refuse(".vscode/settings.json", text, ["opencode"]);
+}
+
+/**
+ * .vscode/extensions.json for a minimal app: no Expo extension, since the app has no mobile app.
+ * @param source - the root .vscode/extensions.json.
+ * @returns the app's extension recommendations.
+ */
+function vscodeExtensions(source) {
+  const text = edit(".vscode/extensions.json", source, [
+    ["// UI: Tailwind v4 / Uniwind class names, Expo", "// UI: Tailwind v4 / Uniwind class names"],
+    [/^ {4}"expo\.vscode-expo-tools",\n/m, ""],
+  ]);
+  return refuse(".vscode/extensions.json", text, ["expo"]);
+}
+
+/**
+ * .vscode/tasks.json as `stackra gen` renders it from the profile's own runways: every task the root has, except
+ * the `dev: ` tasks of anything but the profile's dev servers (DEV_SERVERS), written as gen writes it (the leading
+ * `//` header lines, then the document as two-space JSON, and a final newline).
+ * @param source - the root .vscode/tasks.json.
+ * @param names - the dev servers the profile has.
+ * @returns the app's tasks file.
+ * @throws Error when the root file has no `dev: ` task for one of the names.
+ */
+function vscodeTasks(source, names = DEV_SERVERS.minimal) {
+  const lines = source.split("\n");
+  const body = lines.findIndex((line) => !line.startsWith("//"));
+  const document = JSON.parse(lines.slice(body).join("\n"));
+  const kept = new Set(names.map((name) => `dev: ${name}`));
+  const labels = new Set((document.tasks ?? []).map((task) => task.label));
+  const missing = [...kept].filter((label) => !labels.has(label));
+  if (missing.length > 0) throw new Error(`.vscode/tasks.json: no task ${missing.join(", ")}`);
+  document.tasks = document.tasks.filter(
+    (task) => !String(task.label).startsWith("dev: ") || kept.has(task.label),
+  );
+  return `${[...lines.slice(0, body), JSON.stringify(document, null, 2)].join("\n")}\n`;
+}
+
+/** CLAUDE.md as the one line that points at AGENTS.md, without the root's spelling and formatter guards. */
+function claudeMd(source) {
+  if (!/^@AGENTS\.md$/m.test(source)) throw new Error("CLAUDE.md: no @AGENTS.md line");
+  return "@AGENTS.md\n";
+}
+
+/** An ignore-list line that names an `.agents/` path: `"x",` in JSONC, `- "x"` or `- x` in YAML. */
+const AGENT_ENTRY = /^\s*(?:- )?"?(\.agents\/[^"\s,]+)"?,?$/;
+
+/** A whole-line comment, JSONC or YAML. */
+const COMMENT_LINE = /^\s*(?:\/\/|#)/;
+
+/** Whether a tool config keeps its entry for an `.agents/` glob: only for a folder the app may add later. */
+const hasAgentPath = (glob) => LATER_AGENT_PATHS.includes(glob);
+
+/**
+ * A tool config whose ignore lists name, of `.agents/`, only the folders a minimal app may add later
+ * (LATER_AGENT_PATHS). Every other agent entry goes, and the comment lines directly above a run of entries go with it
+ * when none of the run stays.
+ * @param text - the config's text (JSONC or YAML).
+ * @returns the text without those lines.
+ * @example
+ * withoutAgentPaths('// personas\n".agents/agents/**",\n"dist",'); // '"dist",'
+ */
+function withoutAgentPaths(text) {
+  const lines = text.split("\n");
+  const out = [];
+  for (let at = 0; at < lines.length;) {
+    let comments = at;
+    while (comments < lines.length && COMMENT_LINE.test(lines[comments])) comments += 1;
+    let entries = comments;
+    while (entries < lines.length && AGENT_ENTRY.test(lines[entries])) entries += 1;
+    if (entries === comments) {
+      out.push(lines[at]);
+      at += 1;
+      continue;
+    }
+    const kept = lines
+      .slice(comments, entries)
+      .filter((line) => hasAgentPath(AGENT_ENTRY.exec(line)[1]));
+    if (kept.length > 0) out.push(...lines.slice(at, comments), ...kept);
+    at = entries;
+  }
+  return out.join("\n");
+}
+
+/**
+ * `withoutAgentPaths` for one root tool config, which must name an `.agents/` path a minimal app does not keep: a
+ * config with none left to drop has changed shape.
+ * @param path - the config's target path, for the message.
+ * @returns the transform.
+ */
+const agentConfig = (path) => (source) => {
+  const text = withoutAgentPaths(source);
+  anchored(path, text === source ? ["`.agents/` entry a minimal app drops"] : []);
+  return text;
+};
+
+/**
+ * The oxfmt config for the app: the example service's ignore (with the example package's in `full`) without the
+ * template's drift check. A minimal app keeps only the agent folders it may add later and has no example package
+ * (no `packages/`); `internal` keeps the agent setup and has no `packages/` either; `full` keeps both.
+ * @param source - the root .oxfmtrc.jsonc.
+ * @param options - `agents`: keep every `.agents/` entry; `packages`: keep the example package's ignore.
+ * @returns the app's config, valid JSONC with no trailing comma.
+ * @throws Error when the result still names the drift check, or the example package it must not keep.
+ */
+function oxfmtConfig(source, { agents = false, packages = false } = {}) {
+  const text = edit(".oxfmtrc.jsonc", agents ? source : agentConfig(".oxfmtrc.jsonc")(source), [
+    ...(packages ? [] : [[/,\n {4}"packages\/application\/example\/\{[^"\n]*\}"\n/, "\n"]]),
+    [
+      / {4}\/\/ the examples' files exactly as `stackra new` writes them; \.github\/scripts\/example-drift\.mjs\n {4}\/\/ holds them byte-equal to the cli template, so formatting them would fail that check\n/,
+      packages
+        ? "    // the examples' files as `stackra new` writes them; `stackra create` renames text without\n" +
+          "    // reformatting, so a table in them can be misaligned after a rename; never formatted\n"
+        : "    // the example service's files as `stackra new` writes them; `stackra create` renames text\n" +
+          "    // without reformatting, so a table in them can be misaligned after a rename; never formatted\n",
+    ],
+  ]);
+  return refuse(".oxfmtrc.jsonc", text, [
+    "example-drift",
+    ...(packages ? [] : ["packages/application/example"]),
+  ]);
+}
+
+/**
+ * A pattern for a phrase of a root file that matches it however the formatter wrapped it: each run of spaces in the
+ * phrase matches any run of whitespace, line breaks included.
+ * @param text - the phrase, as plain text.
+ * @returns the pattern.
+ * @example
+ * phrase("a b").test("a\nb"); // true
+ */
+function phrase(text) {
+  return new RegExp(text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&").replaceAll(/ +/g, "\\s+"));
+}
+
+/**
+ * An anchor as an error message prints it whole: a phrase as a JSON string (a line break shows as `\n`), a pattern
+ * as its source.
+ * @param from - the phrase or the pattern.
+ * @returns its one-line text.
+ * @example
+ * anchorText("a\nb"); // '"a\\nb"'
+ */
+const anchorText = (from) => (typeof from === "string" ? JSON.stringify(from) : String(from));
+
+/**
+ * The text with each `[from, to]` replaced once, in order. A string `from` is a phrase (see `phrase`).
+ * @param path - the path of the file the text comes from (the root file, or the overlay a profile derives from), for
+ *               the message.
+ * @param text - the text to edit.
+ * @param edits - the replacements.
+ * @returns the edited text.
+ * @throws Error naming the anchor that is missing, so a reshaped root file fails here instead of shipping its
+ *         root text.
+ */
+function edit(path, text, edits) {
+  let out = text;
+  for (const [from, to] of edits) {
+    const pattern = typeof from === "string" ? phrase(from) : from;
+    if (!pattern.test(out))
+      throw new Error(
+        `${path}: the file changed shape and has no ${anchorText(from)}; teach ` +
+          `.github/scripts/starter-overlays.mjs the new shape`,
+      );
+    out = out.replace(pattern, () => to);
+  }
+  return out;
+}
+
+/**
+ * Refuses a derived file that still names one of the pieces.
+ * @param path - the path of the file the text was derived from, for the message.
+ * @param text - the derived text.
+ * @param pieces - what the file must not name.
+ * @returns the text.
+ * @throws Error naming the pieces left.
+ */
+function refuse(path, text, pieces) {
+  const left = pieces.filter((piece) => text.includes(piece));
+  if (left.length > 0)
+    throw new Error(
+      `${path}: the file changed shape and its derived copy still holds ${left.join(", ")}; teach ` +
+        `.github/scripts/starter-overlays.mjs the new shape`,
+    );
+  return text;
+}
+
+/**
+ * A Markdown table as oxfmt lays it out: each column as wide as its widest cell, the rule row of dashes.
+ * @param rows - the header row, then the body rows, each a list of cells.
+ * @returns the table, one line per row, with a final newline.
+ * @example
+ * table([["a", "b"], ["xy", "z"]]); // "| a   | b   |\n| --- | --- |\n| xy  | z   |\n"
+ */
+function table(rows) {
+  const widths = rows[0].map((_, at) => Math.max(3, ...rows.map((row) => row[at].length)));
+  const line = (cells) => `| ${cells.map((cell, at) => cell.padEnd(widths[at])).join(" | ")} |`;
+  const rule = `| ${widths.map((width) => "-".repeat(width)).join(" | ")} |`;
+  return `${[line(rows[0]), rule, ...rows.slice(1).map(line)].join("\n")}\n`;
+}
+
+/** A Markdown block that is prose: no line opens a heading, list, quote, table, fence, comment or HTML. */
+const isProse = (block) =>
+  block.split("\n").every((line) => line !== "" && !/^(?:\s|#|>|\||```|<|[*-] |\d+\. )/.test(line));
+
+/** A Markdown block that is a flat bullet list: each item a `- ` line and its two-space continuation lines. */
+const isList = (block) =>
+  block.startsWith("- ") &&
+  block.split("\n").every((line) => /^(?:- | {2}(?![\s-])|$)/.test(line) && !line.includes("```"));
+
+/**
+ * The words filled to oxfmt's width (100), an inline code span never broken.
+ * @param text - the words, however wrapped.
+ * @param first - what the first line opens with.
+ * @param rest - what each later line opens with.
+ * @returns the filled lines.
+ */
+function fill(text, first = "", rest = "") {
+  const lines = [];
+  for (const word of text.match(/(?:`[^`]*`|[^\s`])+/g) ?? []) {
+    const last = lines.length - 1;
+    if (last >= 0 && lines[last].length + 1 + word.length <= 100) lines[last] += ` ${word}`;
+    else lines.push(`${last < 0 ? first : rest}${word}`);
+  }
+  return lines.join("\n");
+}
+
+/** A Markdown list block's items, each from its `- ` line to the next. */
+const items = (block) => block.split(/\n(?=- )/);
+
+/**
+ * The edited Markdown with each prose paragraph, and each item of a flat bullet list, that the edit changed filled
+ * again to oxfmt's width (100), an inline code span never broken. For a file the formatter skips (the root AGENTS.md
+ * is one `prettier-ignore` block), so an edited paragraph reads as the rest do.
+ * @param before - the text before the edit.
+ * @param after - the edited text.
+ * @returns the edited text, its changed paragraphs and list items refilled.
+ */
+function refill(before, after) {
+  const blocks = before.split("\n\n");
+  const kept = new Set(blocks);
+  const keptItems = new Set(blocks.filter(isList).flatMap(items));
+  return after
+    .split("\n\n")
+    .map((block) => {
+      if (kept.has(block)) return block;
+      if (isProse(block)) return fill(block);
+      if (!isList(block)) return block;
+      return items(block)
+        .map((item) => (keptItems.has(item) ? item : fill(item.slice(2), "- ", "  ")))
+        .join("\n");
+    })
+    .join("\n\n");
+}
+
+/** What only this repository has, which no file a profile derives may name. */
+const TEMPLATE_PIECES = [
+  "stackra.starter.yaml",
+  "starter/minimal",
+  "starter-overlays",
+  "pack-starter",
+  "example-drift",
+  "example drift",
+  "drift check",
+  "starter-create-smoke",
+  "catalog-latest",
+  "stackra-catalog",
+];
+
+/** Whether a record has a key that `test` matches. */
+const has = (record, test) => Object.keys(record ?? {}).some((name) => test.test(name));
+
+/**
+ * package.json for an `internal` or `full` app: the app's own description, `stackra validate` without the
+ * template's drift check, and no layout allowance for the starter manifest or its overlays. `internal` keeps the
+ * allowance for its console; a full app has no `apps/` folder, so no allowance at all. An internal app has no
+ * licence and no changesets (see INTERNAL_LEFT_OUT), so it is `UNLICENSED` and has no changeset script or
+ * dependency.
+ * @param source - the root package.json.
+ * @param profile - `internal` or `full`.
+ * @returns the profile's package.json.
+ */
+function productPackageJson(source, profile) {
+  const value = JSON.parse(source);
+  const internal = profile === "internal";
+  anchored("package.json", [
+    ...("description" in value ? [] : ["description"]),
+    ...(value.scripts?.validate?.includes(DRIFT_STEP) ? [] : ["the validate script's drift step"]),
+    ...layoutKeys(value.stackra?.layout?.allow),
+    ...(internal && !("license" in value) ? ["license"] : []),
+    ...(internal && !has(value.scripts, /^changeset(:|$)/) ? ["a changeset script"] : []),
+    ...(internal && !has(value.devDependencies, /^@changesets\//)
+      ? ["a @changesets/ package"]
+      : []),
+  ]);
+  value.description =
+    profile === "full"
+      ? "A Stackra product repository in the programming model v3.1: one pnpm and Turborepo workspace with one " +
+        "example service and one example package (both written by `stackra new`) and the core " +
+        "@stackra/*-config presets from catalog:stackra."
+      : "A Stackra app: one pnpm and Turborepo workspace with a web console and one service.";
+  value.scripts.validate = value.scripts.validate.replace(DRIFT_STEP, "");
+  const layout = value.stackra.layout;
+  delete layout.allow["stackra.starter.yaml"];
+  delete layout.allow.starter;
+  if (profile === "full") delete layout.allow.apps;
+  else layout.allow.apps = "apps/console, this app's web console (Stackra ADR 0515)";
+  if (Object.keys(layout.allow).length === 0) delete layout.allow;
+  if (Object.keys(layout).length === 0) delete value.stackra.layout;
+  if (internal) {
+    value.license = "UNLICENSED";
+    for (const name of Object.keys(value.scripts ?? {}))
+      if (/^changeset(:|$)/.test(name)) Reflect.deleteProperty(value.scripts, name);
+    for (const name of Object.keys(value.devDependencies ?? {}))
+      if (name.startsWith("@changesets/")) Reflect.deleteProperty(value.devDependencies, name);
+  }
+  return refuse("package.json", `${JSON.stringify(value, null, 2)}\n`, [
+    ...TEMPLATE_PIECES,
+    "starter",
+    ...(profile === "internal" ? ["changeset", '"MIT"'] : []),
+  ]);
+}
+
+/** The root front pages' sentence on `apps/console`, which a full app does not have. */
+const CONSOLE_SENTENCE =
+  "`apps/console` is the web console of the minimal and internal starter profiles, kept until the console shell " +
+  "line ships (owner's decision, 2026-12-04; see below). ";
+
+/** The root front pages' architecture rows for the console and for the starter's own files. */
+const CONSOLE_ROW = /^\| `apps\/console` .*\n/m;
+const STARTER_ROW = /^\| `stackra\.starter\.yaml`, `starter\/` .*\n/m;
+
+/** The root front pages' subsection on the starter profiles, which only this repository has. */
+const STARTER_PROFILES = /^### Starter profiles\n[\s\S]*?\n(?=> \*\*The path says)/m;
+
+/**
+ * README.md for a full app: the root page with the app's own title in place of the template's banner, badges and
+ * "Use this template" step, and without the console (a full app has no `apps/`), the starter profiles and their files.
+ * @param source - the root README.md.
+ * @returns the full app's README.md.
+ */
+function fullReadme(source) {
+  const text = edit("README.md", source, [
+    // The template's banner, title, tagline and badges (its CI, releases and licence) become the app's title.
+    [
+      /^<p align="center">\n {2}<picture>[\s\S]*?<h1 align="center">Stackra template<\/h1>\n\n<p align="center"><strong>[^\n]*<\/p>\n\n<p align="center">\n[\s\S]*?\n<\/p>\n/,
+      "# acme-platform\n\nA Stackra product repository made by `stackra create --profile full`: services and " +
+        "packages, whose web and mobile surfaces Runway builds from the root `runway.yaml`.\n",
+    ],
+    [
+      "1. Click **Use this template** on GitHub, then clone your new repository.\n2. Run:",
+      "1. In this repository, or a fresh clone of it, run:",
+    ],
+    ["3. Replace the example identity", "2. Replace the example identity"],
+    // The app is made from the lean starter; it is not the starter itself.
+    [
+      "This repository is the **lean starter** for a product repository",
+      "This repository is a product repository made from the Stackra lean starter",
+    ],
+    [
+      "**In progress**: the lean starter; `catalog:stackra` pins its `@stackra/*` version.",
+      "**In progress**: this product; `catalog:stackra` pins its `@stackra/*` version.",
+    ],
+    ["<sub>Stackra template is made by", "<sub>acme-platform is made by"],
+    [CONSOLE_SENTENCE, ""],
+    [CONSOLE_ROW, ""],
+    [STARTER_ROW, ""],
+    [STARTER_PROFILES, ""],
+  ]);
+  return refuse("README.md", text, [
+    ...TEMPLATE_PIECES,
+    "apps/console",
+    "starter/",
+    "Use this template",
+    "Stackra template",
+    "badge",
+  ]);
+}
+
+/** The root AGENTS.md's Commands entry for `pnpm validate`, which names the example drift check. */
+const VALIDATE_DRIFT_EDIT = ["`pnpm validate` (with the example drift check)", "`pnpm validate`"];
+
+/** The root AGENTS.md's sentences on the example drift check, which a created app does not have. */
+const DRIFT_EDITS = [
+  [
+    "; never hand-edit it into shape. `pnpm validate` runs `.github/scripts/example-drift.mjs`, which reruns " +
+      "`stackra new ... --over` for it and fails on a missing file or an authored difference.",
+    ".",
+  ],
+  ["the mobile app; the drift check skips it.", "the mobile app."],
+  [" (the check skips a deleted one)", ""],
+  [" and drop that example's entry from the script", ""],
+  VALIDATE_DRIFT_EDIT,
+];
+
+/**
+ * The root AGENTS.md's sentence on how `stackra new` names a member. `create` renames the examples to the app's
+ * scope (`@figentra/acme-` to `{scope}/`), but `stackra new` without `--scope` still names a new member
+ * `@figentra/<product>-<name>`, so an app's copy says to pass the examples' scope. It names no scope itself: the
+ * rename turns `acme` into the product key, which drops a name's hyphens, while the scope keeps them.
+ */
+const NEW_SCOPE_EDIT = [
+  "(`stackra new`, which names the member after the product key)",
+  "(`stackra new`, which names the member after the product key unless `--scope` names an npm scope: pass the " +
+    "examples' one)",
+];
+
+/** The root AGENTS.md's clause on where `apps/console` stays. */
+const CONSOLE_CLAUSE =
+  "; `apps/console` stays in the minimal and internal starter profiles only until the console shell line ships " +
+  "(owner's decision, 2026-12-04)";
+
+/**
+ * AGENTS.md for a full app: the root file without the console, the starter profiles and their files, and the
+ * example drift check.
+ * @param source - the root AGENTS.md.
+ * @returns the full app's AGENTS.md.
+ */
+function fullAgents(source) {
+  const text = edit("AGENTS.md", source, [
+    [CONSOLE_SENTENCE, ""],
+    [CONSOLE_ROW, ""],
+    [STARTER_ROW, ""],
+    [STARTER_PROFILES, ""],
+    ...DRIFT_EDITS,
+    [CONSOLE_CLAUSE, ""],
+    // The example service is no longer only what `stackra new` writes: it carries the `notes` module.
+    [
+      "The service is exactly what `stackra new` writes for the product key in `runway.yaml` " +
+        "(`product.key: acme`).",
+      "The example service started as what `stackra new` writes for the product key in `runway.yaml` " +
+        "(`product.key: acme`) and now carries the `notes` module.",
+    ],
+    [
+      "create the product's own members with `stackra new` and",
+      "create the product's own members with `stackra new --scope <the examples' npm scope>` and",
+    ],
+    NEW_SCOPE_EDIT,
+  ]);
+  return refuse("AGENTS.md", refill(source, text), [...TEMPLATE_PIECES, "starter/"]);
+}
+
+/** The opening of the internal app's AGENTS.md, after its title. */
+const INTERNAL_INTRO = [
+  "This app is a Stackra app with Figentra's own setup, in the programming model v3.1: a web console",
+  "(`apps/console`) and one service (`services/example`). The example service holds two modules: `notes`,",
+  "a tenant-owned resource (create, get, list, update, delete) with its row-level policy, permissions, a",
+  "required idempotency key on create and its isolation tests, the golden path to copy; and `compliance`,",
+  "the legal hold, subject hold and subject salt drivers its privacy wiring needs. The tool presets",
+  "are the core `@stackra/*-config` packages, from `catalog:stackra`. The product key is in `runway.yaml`",
+  "(`product.key: acme`). Nothing generated is committed: `.stackra/` is gitignored and `stackra gen`",
+  "writes it.",
+  "",
+].join("\n");
+
+/** The internal app's architecture table: no example package, no starter files. */
+const INTERNAL_TABLE = table([
+  ["Path", "What it holds"],
+  ["`apps/console`", "the web console: the panel shell that renders what the services declare"],
+  ["`services/example`", "the example service, with the `notes` module"],
+  ["`assets/`", "brand and lang sources (ADR 0441)"],
+  [
+    "`runway.yaml`, `stackra.lock.yaml`",
+    "product key, infrastructure and topology; pinned external producer manifests",
+  ],
+  ["`.agents/`", "the coding agents' rules and skills (the rules index below names each rule)"],
+]);
+
+/** The internal app's paragraph on this repository, in place of the template's lean-starter one. */
+const INTERNAL_REPOSITORY = [
+  "An app made by `stackra create --profile internal`: the web console (`apps/console`) and one service",
+  "(`services/example`). The example service started as what `stackra new` writes and now carries the `notes` module.",
+  "To start real work, create the app's own members with `stackra new --scope <the example's npm scope>` and delete the example,",
+  "or write the first module under `services/example/src/modules/<key>/`. The tool presets are the core",
+  "`@stackra/*-config` packages from `catalog:stackra`; there is no `packages/tooling`.",
+  "",
+].join("\n");
+
+/**
+ * The internal app's paragraph on its shape, in place of the template's one on the product shape: the app has no
+ * package, no `surfaces:` or `mobile:` block and no mobile, store or landing assets (stackra.starter.yaml).
+ */
+const INTERNAL_SHAPE = [
+  "This app has no package, no `surfaces:` or `mobile:` block in `runway.yaml` and no mobile, store or",
+  "landing assets: `apps/console` is its web console until the console shell line ships (owner's decision,",
+  "2026-12-04), and `assets/` holds only the brand and lang sources. A Stackra product ships packages",
+  "rather than app members (ADR 0441 decisions 2 and 3): its web surfaces and mobile apps are entries under",
+  "`surfaces:` and `mobile:` in the root `runway.yaml`, each naming an OS shell or template line and the",
+  "packages it loads, and Runway builds them. Never add `apps/web` or `apps/mobile`: a new screen is a",
+  "route, block or component in `apps/console`, or in a package's `react/` or `native/` entry once the app",
+  "has a package. The code below is illustrative: the paths it names (`orders`, `commerce`, an app's",
+  "`src/`) show where a file goes in a shell or a package, not files in this repository.",
+  "",
+].join("\n");
+
+/**
+ * AGENTS.md for an internal app: the root file's rules and setup, with its own title, opening and architecture
+ * table (no example package, template guide or starter files), and without the example drift check, the NOTICE,
+ * the changesets or the package release (INTERNAL_LEFT_OUT).
+ * @param source - the root AGENTS.md.
+ * @returns the internal app's AGENTS.md.
+ */
+function internalAgents(source) {
+  const text = edit("AGENTS.md", source, [
+    [
+      /^# Stackra template\n\nThe starting workspace for a new Stackra product \(services and packages\)\.\n/m,
+      "# acme-platform\n\nA Stackra app: a web console and one service with two modules, with Figentra's own setup.\n",
+    ],
+    [
+      /^This repository is the \*\*lean starter\*\*[\s\S]*?\(docs\/template-guide\.md\)\.\n/m,
+      INTERNAL_INTRO,
+    ],
+    [/^\| Path [\s\S]*?\n(?=\n### Starter profiles)/m, INTERNAL_TABLE],
+    [STARTER_PROFILES, ""],
+    // No template guide, and no NOTICE or licence (INTERNAL_LEFT_OUT); the blank line after it goes too.
+    [/^The full annotated tree[\s\S]*?\[NOTICE\]\(NOTICE\)\.\n\n/m, ""],
+    [
+      /^A lean product starter, not a sample product:[\s\S]*?there is no\s+`packages\/tooling`\.\n/m,
+      INTERNAL_REPOSITORY,
+    ],
+    // INTERNAL_REPOSITORY replaces the paragraph that holds the other drift sentences.
+    VALIDATE_DRIFT_EDIT,
+    [
+      /^The product shape has no app member[\s\S]*?not files in this\s+repository\.\n/m,
+      INTERNAL_SHAPE,
+    ],
+    // No `.changeset/` and no package release (INTERNAL_LEFT_OUT).
+    ["(`.claude/launch.json`, `.changeset/config.json`)", "(`.claude/launch.json`)"],
+    [
+      "deploy and publish without asking: dispatch a deploy workflow, merge the changesets version PR, push its " +
+        "release tags, roll back.",
+      "deploy without asking: dispatch a deploy workflow, roll back.",
+    ],
+    ["; a package publish waits on the one approval of the `release` environment.", "."],
+    NEW_SCOPE_EDIT,
+  ]);
+  return refuse("AGENTS.md", refill(source, text), [
+    ...TEMPLATE_PIECES,
+    "starter/",
+    "template-guide",
+    "packages/application",
+    "acme-example",
+    "changeset",
+    "NOTICE",
+    "MIT licen",
+  ]);
+}
+
+/** The minimal app's README.md, which the internal app's derives from. */
+const MINIMAL_README = `${OVERLAY_DIR}/README.md`;
+
+/**
+ * README.md for an internal app: the minimal app's front page, plus what Figentra's setup adds (the MCP servers,
+ * the deploy workflow, the agent setup). It starts from the minimal app's page, not the root one, because an
+ * internal app has the minimal app's members and, like it, no licence, brand images or template guide
+ * (INTERNAL_LEFT_OUT): its licence section stays the minimal app's `UNLICENSED` one.
+ * @param source - the minimal app's README.md (starter/minimal/README.md).
+ * @returns the internal app's README.md.
+ */
+function internalReadme(source) {
+  const text = edit(MINIMAL_README, source, [
+    [
+      "Governing contract: Stackra ADR 0515 (the starter's minimal profile)",
+      "Governing contract: Stackra ADR 0515 (the starter's internal profile)",
+    ],
+    [
+      "app: a web console and one service with two modules.",
+      "app: a web console and one service with two modules, with Figentra's own setup: code owners, " +
+        "the product deploy workflow and the agent setup in `.agents/`.",
+    ],
+    [
+      /^\| `\.mcp\.yaml` .*\n/m,
+      "| `.mcp.yaml` | the MCP servers for coding agents; `pnpm install` renders `.mcp.json` |\n",
+    ],
+    [
+      /^\| `\.github\/workflows\/ci\.yml` .*\n/m,
+      "| `.github/workflows/ci.yml` | the Quality Gate, on every pull request and every push to `main` |\n" +
+        "| `.github/workflows/deploy.yml` | Figentra's product publish: web surfaces and mobile apps, which this app has none of |\n" +
+        "| `.agents/` | the coding agents' rules and skills; `AGENTS.md` indexes the rules |\n",
+    ],
+    // At the pinned CLI the workflow's two commands are the `--product` build and deploy: they publish only the
+    // `surfaces:` and `mobile:` blocks of the root runway, and this app's has neither (starter/minimal/root-runway.yaml).
+    [
+      "Add a deploy workflow under `.github/workflows` once you have chosen one; the Quality Gate needs no secret.",
+      "`.github/workflows/deploy.yml` does not deploy this app yet. It runs on each push to `main` (dev and " +
+        "staging) and on a manual run approved in the `production` GitHub environment, but its two commands are " +
+        "the product build and the product deploy (`--product`). Those publish only the web surfaces and mobile " +
+        "apps in the `surfaces:` and `mobile:` blocks of `runway.yaml`, and this app has neither, so neither the " +
+        "console nor the service ships. What is missing is a step that runs the deploy without `--product` " +
+        "(`--env <environment>`): it ships every target `runway.yaml` names for that environment (the service and " +
+        "the console). The workflow's header names the secrets it reads.",
+    ],
+  ]);
+  return refuse(MINIMAL_README, text, ["release.yml", "Changesets", "NOTICE", "MIT licen"]);
+}
+
+/**
+ * .github/workflows/README.md for an `internal` or `full` app: the workflows it has, without the starter's smoke
+ * test, the catalog bump and the example drift check (TEMPLATE_TOOLING). `internal` has no release workflow
+ * (INTERNAL_LEFT_OUT), so its copy also drops the release row, the remote cache the release job reads and the
+ * release runbook.
+ * @param source - the root .github/workflows/README.md.
+ * @param profile - `internal` or `full`.
+ * @returns the profile's copy.
+ */
+function workflowsReadme(source, profile) {
+  const internal = profile === "internal";
+  const text = edit(".github/workflows/README.md", source, [
+    [
+      "the test-tier check, the registry probe, the catalog bump and the example drift check).",
+      "the test-tier check and the registry probe).",
+    ],
+    [
+      "stackra-15 (the example drift check), ADR 0013 and STA-2884 (the catalog follows the registry's latest; " +
+        "the probe fails closed)",
+      internal
+        ? "STA-2884 (the probe fails closed)"
+        : "ADR 0013\n                    (release) and STA-2884 (the probe fails closed)",
+    ],
+    [/^\| `starter-create-smoke\.yml` .*\n/m, ""],
+    [/^\| `catalog-latest\.yml` .*\n/m, ""],
+    [/^`node \.github\/scripts\/example-drift\.mjs`[\s\S]*?\n\n/m, ""],
+    ...(internal
+      ? [
+          [/^\| `release\.yml` .*\n/m, ""],
+          [/^- Turborepo remote cache [\s\S]*?\n(?=- )/m, ""],
+          // An internal app publishes no package, so the OIDC rule names only the secret store's login.
+          [
+            "(npm trusted publishing; your secret store's OIDC login)",
+            "(your secret store's OIDC login)",
+          ],
+          [
+            "Runbooks: [CI](https://docs.stackra.figentra.com/runbooks/ci) and " +
+              "[release](https://docs.stackra.figentra.com/runbooks/release).",
+            "Runbook: [CI](https://docs.stackra.figentra.com/runbooks/ci).",
+          ],
+        ]
+      : []),
+  ]);
+  return refuse(
+    ".github/workflows/README.md",
+    text,
+    internal
+      ? [...TEMPLATE_PIECES, "release.yml", "Changesets", "trusted publishing"]
+      : TEMPLATE_PIECES,
+  );
+}
+
+/**
+ * CONTRIBUTING.md for an internal app: the root's, without the link to the template guide (no `docs/`) and without
+ * the changeset step (no `.changeset/`, INTERNAL_LEFT_OUT), the later steps numbered again.
+ * @param source - the root CONTRIBUTING.md.
+ * @returns the internal app's CONTRIBUTING.md.
+ */
+function internalContributing(source) {
+  const text = edit("CONTRIBUTING.md", source, [
+    [
+      "the project's guides are in [`docs/`](docs/template-guide.md) and the framework's in the",
+      "the framework's guides are in the",
+    ],
+    [/^4\. When a published package changes, add a changeset[\s\S]*?\n(?=5\. )/m, ""],
+    [/^5\. /m, "4. "],
+    [/^6\. /m, "5. "],
+    [/^7\. /m, "6. "],
+  ]);
+  return refuse("CONTRIBUTING.md", text, ["template-guide", "changeset", "docs/"]);
+}
+
+/** The pull request template of an internal app: no changeset to add (INTERNAL_LEFT_OUT). */
+function internalPullRequestTemplate(source) {
+  const text = edit(".github/pull_request_template.md", source, [
+    [/^- \[ \] A changeset \(`pnpm changeset`\) when a published package changes\n/m, ""],
+  ]);
+  return refuse(".github/pull_request_template.md", text, ["changeset"]);
+}
+
+/**
+ * .gitattributes for a minimal or internal app: no union merge of changelogs, which only Changesets appends to and
+ * neither app has changesets (ON_DEMAND, INTERNAL_LEFT_OUT).
+ */
+function gitattributes(source) {
+  const text = edit(".gitattributes", source, [
+    [/^# Changesets appends to changelogs;.*\n\*\*\/CHANGELOG\.md merge=union\n/m, ""],
+  ]);
+  return refuse(".gitattributes", text, ["Changesets", "CHANGELOG"]);
+}
+
+/** The Quality Gate of an `internal` or `full` app: the root's, without the template's example drift check. */
+function productCiWorkflow(source) {
+  const text = edit(".github/workflows/ci.yml", source, [
+    [
+      "# `stackra validate` (the root and member runways, the structure), then the example drift check.",
+      "# `stackra validate`: the root and member runways and the structure.",
+    ],
+  ]);
+  return refuse(".github/workflows/ci.yml", text, TEMPLATE_PIECES);
+}
+
+/**
+ * The release workflow of an `internal` or `full` app: the root's without the `starter` job, which packs and
+ * publishes this template as @stackra/starter, and without the header's sentences on it.
+ * @param source - the root .github/workflows/release.yml.
+ * @returns the app's release workflow.
+ */
+function productRelease(source) {
+  const text = edit(".github/workflows/release.yml", source, [
+    [
+      "it also publishes the\n#          template itself as @stackra/starter (the `starter` job) when the pinned " +
+        "`@stackra/*`\n#          version has none yet, and packs or publishes each service's contract",
+      "it also packs or publishes\n#          each service's contract",
+    ],
+    [" The `starter` job needs no lockfile: it packs with Node built-ins.", ""],
+    [", Stackra ADR 0515 (decision 3: the starter). Runbook:", ". Runbook:"],
+    [
+      /^ {2}# @stackra\/starter, the package `stackra create` fetches[\s\S]*?\n\n(?= {2}# Stackra ADR 0511)/m,
+      "",
+    ],
+  ]);
+  return refuse(".github/workflows/release.yml", text, [
+    ...TEMPLATE_PIECES,
+    "@stackra/starter",
+    "`starter`",
+    "starter:",
+  ]);
+}
+
+/**
+ * Each derived overlay: the profile it belongs to (`minimal` when unnamed), its target path, the file it comes from
+ * (`from`, the root file at the target path when unnamed) and its transform. `json` overlays are compared parsed,
+ * `markdown` ones with their layout dropped (see `sameOverlay`), the rest byte for byte. A `guarded` minimal overlay
+ * keeps guard lists that name Figentra's tools, so its transform runs the Figentra token check on the rest itself.
+ */
+const DERIVED = [
+  { path: "package.json", derive: packageJson, json: true },
+  { path: "pnpm-workspace.yaml", derive: pnpmWorkspace },
+  { path: ".mcp.yaml", derive: mcpYaml },
+  // Its ask and deny guards name Figentra's tools on purpose: claudeSettings checks the rest of the file itself.
+  { path: ".claude/settings.json", derive: claudeSettings, json: true, guarded: true },
+  { path: "lefthook.yml", derive: lefthook },
+  { path: ".github/workflows/ci.yml", derive: ciWorkflow },
+  { path: "CLAUDE.md", derive: claudeMd },
+  { path: ".oxfmtrc.jsonc", derive: oxfmtConfig },
+  { path: ".oxlintrc.jsonc", derive: agentConfig(".oxlintrc.jsonc") },
+  { path: "cspell.config.yaml", derive: agentConfig("cspell.config.yaml") },
+  { path: ".claude/launch.json", derive: launchJson, json: true },
+  { path: ".vscode/tasks.json", derive: vscodeTasks },
+  { path: ".vscode/settings.json", derive: vscodeSettings },
+  { path: ".vscode/extensions.json", derive: vscodeExtensions },
+  { path: ".gitattributes", derive: gitattributes },
+  {
+    profile: "internal",
+    path: "package.json",
+    derive: (source) => productPackageJson(source, "internal"),
+    json: true,
+  },
+  {
+    profile: "internal",
+    path: "README.md",
+    from: MINIMAL_README,
+    derive: internalReadme,
+    markdown: true,
+  },
+  // The root AGENTS.md is one `prettier-ignore` block, so its copies are compared byte for byte (see `refill`).
+  { profile: "internal", path: "AGENTS.md", derive: internalAgents },
+  {
+    profile: "internal",
+    path: ".github/workflows/README.md",
+    derive: (source) => workflowsReadme(source, "internal"),
+    markdown: true,
+  },
+  { profile: "internal", path: ".github/workflows/ci.yml", derive: productCiWorkflow },
+  { profile: "internal", path: "CONTRIBUTING.md", derive: internalContributing, markdown: true },
+  {
+    profile: "internal",
+    path: ".github/pull_request_template.md",
+    derive: internalPullRequestTemplate,
+    markdown: true,
+  },
+  { profile: "internal", path: ".gitattributes", derive: gitattributes },
+  {
+    profile: "internal",
+    path: ".oxfmtrc.jsonc",
+    derive: (source) => oxfmtConfig(source, { agents: true }),
+  },
+  {
+    profile: "full",
+    path: "package.json",
+    derive: (source) => productPackageJson(source, "full"),
+    json: true,
+  },
+  { profile: "full", path: "README.md", derive: fullReadme, markdown: true },
+  { profile: "full", path: "AGENTS.md", derive: fullAgents },
+  {
+    profile: "full",
+    path: ".github/workflows/README.md",
+    derive: (source) => workflowsReadme(source, "full"),
+    markdown: true,
+  },
+  { profile: "full", path: ".github/workflows/ci.yml", derive: productCiWorkflow },
+  { profile: "full", path: ".github/workflows/release.yml", derive: productRelease },
+  {
+    profile: "full",
+    path: ".oxfmtrc.jsonc",
+    derive: (source) => oxfmtConfig(source, { agents: true, packages: true }),
+  },
+  {
+    profile: "full",
+    path: ".claude/launch.json",
+    derive: (source) => launchJson(source, DEV_SERVERS.full),
+    json: true,
+  },
+  {
+    profile: "full",
+    path: ".vscode/tasks.json",
+    derive: (source) => vscodeTasks(source, DEV_SERVERS.full),
+  },
+];
+
+/**
+ * The derived overlays of a template checkout.
+ * @param read - returns a file's text by path from the repository root.
+ * @returns each overlay's profile, target path, source path (under `starter/<profile>/`), text, and whether it is
+ *          JSON or Markdown. Only the minimal profile's overlays are held to FIGENTRA_TOKENS (the opt-in profiles
+ *          keep Figentra's setup), and a `guarded` one only outside its guard lists, which its transform checks.
+ * @example
+ * deriveOverlays((path) => readFileSync(path, "utf8"))[0].source; // "starter/minimal/package.json"
+ */
+function deriveOverlays(read) {
+  return DERIVED.map(
+    ({
+      profile = "minimal",
+      path,
+      from = path,
+      derive,
+      json = false,
+      markdown = false,
+      guarded = false,
+    }) => {
+      const text = derive(read(from));
+      return {
+        profile,
+        path,
+        source: overlaySource(`starter/${profile}`, path),
+        text: profile === "minimal" && !guarded ? clean(path, text) : text,
+        json,
+        markdown,
+      };
+    },
+  );
+}
+
+/**
+ * The text without its layout: whitespace runs as one space and table rule dashes as three, so a Markdown overlay
+ * equals its derived text whatever oxfmt's wrapping and column widths.
+ */
+const withoutLayout = (text) => text.replaceAll(/-{3,}/g, "---").replaceAll(/\s+/g, " ").trim();
+
+/**
+ * Whether a committed overlay equals its derived text: JSON compared parsed and Markdown without its layout (oxfmt
+ * owns both layouts, and the repository's format check holds them), the rest byte for byte.
+ * @param committed - the overlay's text on disk, or undefined when it is missing.
+ * @param overlay - the derived overlay.
+ * @returns true when they match.
+ */
+function sameOverlay(committed, overlay) {
+  if (committed === undefined) return false;
+  if (overlay.markdown) return withoutLayout(committed) === withoutLayout(overlay.text);
+  if (!overlay.json) return committed === overlay.text;
+  try {
+    return isDeepStrictEqual(JSON.parse(committed), JSON.parse(overlay.text));
+  } catch {
+    return false;
+  }
+}
+
+/** What the tests reach. */
+export const STARTER_OVERLAYS = {
+  DEV_SERVERS,
+  FIGENTRA_TOKENS,
+  FURNITURE,
+  INTERNAL_LEFT_OUT,
+  LATER_AGENT_PATHS,
+  ON_DEMAND,
+  OUTSIDE_MCP,
+  OVERLAY_DIR,
+  OVERLAY_SUFFIX,
+  DERIVED,
+  TEMPLATE_PIECES,
+  TEMPLATE_TOOLING,
+  UNUSED_ALLOWS,
+  deriveOverlays,
+  edit,
+  matchesAny,
+  overlaySource,
+  profileFiles,
+  readYamlSubset,
+  sameOverlay,
+  table,
+  transforms: {
+    ciWorkflow,
+    claudeSettings,
+    fullAgents,
+    fullReadme,
+    productRelease,
+    internalAgents,
+    internalContributing,
+    gitattributes,
+    internalPullRequestTemplate,
+    internalReadme,
+    launchJson,
+    lefthook,
+    mcpYaml,
+    oxfmtConfig,
+    packageJson,
+    pnpmWorkspace,
+    productCiWorkflow,
+    productPackageJson,
+    vscodeTasks,
+    vscodeSettings,
+    vscodeExtensions,
+    withoutAgentPaths,
+    workflowsReadme,
+  },
+};
+
+/**
+ * The text as oxfmt formats it under the target's name (its source may carry OVERLAY_SUFFIX, which oxfmt does not
+ * read), so the app's own format check passes on the file it gets.
+ * @param root - the repository root, whose oxfmt config applies.
+ * @param target - the target path, which picks the parser.
+ * @param text - the text to format.
+ * @returns the formatted text.
+ * @throws Error when oxfmt fails.
+ */
+function formatted(root, target, text) {
+  // The workspace's oxfmt, or the mise-pinned one the git hooks run where no install has it.
+  const oxfmt = join(root, "node_modules/.bin/oxfmt");
+  const [command, args] = existsSync(oxfmt)
+    ? [oxfmt, []]
+    : ["mise", ["exec", "npm:oxfmt", "--", "oxfmt"]];
+  const result = spawnSync(command, [...args, `--stdin-filepath=${target}`], {
+    cwd: root,
+    input: text,
+    encoding: "utf8",
+  });
+  if (result.status !== 0) throw new Error(`oxfmt could not format ${target}: ${result.stderr}`);
+  return result.stdout;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  const root = process.cwd();
+  const check = process.argv.includes("--check");
+  const overlays = deriveOverlays((path) => readFileSync(join(root, path), "utf8"));
+  const stale = [];
+  for (const overlay of overlays) {
+    const file = join(root, overlay.source);
+    const committed = existsSync(file) ? readFileSync(file, "utf8") : undefined;
+    if (sameOverlay(committed, overlay)) continue;
+    if (check) {
+      stale.push(overlay.source);
+      continue;
+    }
+    mkdirSync(dirname(file), { recursive: true });
+    // Only JSON and Markdown are compared without their layout, so only they may be reformatted; the rest is
+    // compared byte for byte.
+    const reformat = overlay.json || overlay.markdown;
+    writeFileSync(file, reformat ? formatted(root, overlay.path, overlay.text) : overlay.text);
+    console.log(`wrote ${overlay.source}`);
+  }
+  if (check) {
+    for (const source of stale)
+      console.error(
+        `${source} differs from its root file; run node .github/scripts/starter-overlays.mjs`,
+      );
+    process.exit(stale.length > 0 ? 1 : 0);
+  }
+}

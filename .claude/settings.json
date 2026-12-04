@@ -27,11 +27,8 @@
       "mcp__heroui-native",
       "mcp__uniwind",
       "mcp__expo",
-      "mcp__encore",
-      "mcp__encore-cloud",
       "mcp__cloudflare-docs",
       "mcp__cloudflare-api",
-      "mcp__resend-docs",
       "mcp__aws-knowledge",
       "mcp__posthog",
       "mcp__playwright",
@@ -46,7 +43,6 @@
       "WebFetch(domain:heroui.com)",
       "WebFetch(domain:encore.dev)",
       "WebFetch(domain:docs.expo.dev)",
-      "WebFetch(domain:mintlify.com)",
       "WebFetch(domain:infisical.com)",
       "WebFetch(domain:developers.cloudflare.com)",
       "WebFetch(domain:vitest.dev)",
@@ -54,13 +50,12 @@
       "WebFetch(domain:raw.githubusercontent.com)",
       "WebFetch(domain:ai-sdk.dev)",
       "WebFetch(domain:linear.app)",
+      "WebFetch(domain:docs.stackra.figentra.com)",
       "Bash(pnpm *)",
       "Bash(infisical *)",
       "Bash(mise *)",
       "Bash(git *)",
       "Bash(cd *)",
-      "Bash(node *)",
-      "Bash(npx *)",
       "Bash(encore *)",
       "Bash(wrangler *)",
       "Bash(eas *)"
@@ -136,7 +131,9 @@
       "Bash(eas update:rollback*)",
       "Bash(eas update:roll-back-to-embedded*)",
       "Bash(eas update:revert-update-rollout*)",
-      "Bash(eas channel:rollout*)"
+      "Bash(eas channel:rollout*)",
+      "Bash(node *)",
+      "Bash(npx *)"
     ],
     "deny": [
       "Read(//**/.env)",
@@ -147,9 +144,28 @@
       "Read(//**/.secrets.local.*)",
       "Edit(//**/.env)",
       "Edit(//**/.env.*)",
+      "Edit(//**/.dev.vars)",
+      "Edit(//**/.ci-env)",
+      "Edit(//**/.sentryclirc)",
+      "Bash(*.dev.vars)",
+      "Bash(*.ci-env)",
+      "Bash(*.sentryclirc)",
       "Read(~/Secrets-inbox/**)",
       "Edit(~/Secrets-inbox/**)",
       "Read(~/.stackra/secrets-confirm.key)",
+      "Bash(*Secrets-inbox*)",
+      "Bash(*secrets-inbox*)",
+      "Bash(*secrets-confirm.key*)",
+      "Bash(find ~ *)",
+      "Bash(find ~/ *)",
+      "Bash(find $HOME *)",
+      "Bash(find $HOME/ *)",
+      "Bash(grep -r* ~)",
+      "Bash(grep -r* ~/)",
+      "Bash(grep -R* ~)",
+      "Bash(grep -R* ~/)",
+      "Bash(rg * ~)",
+      "Bash(rg * ~/)",
       "Read(~/.config/gh/**)",
       "Read(~/.git-credentials)",
       "Read(~/.ssh/id_*)",
@@ -173,6 +189,25 @@
       "Bash(infisical token*)",
       "Bash(printenv*)",
       "Bash(env)",
+      "Bash(ps *-*E*)",
+      "Bash(ps e*)",
+      "Bash(ps auxe*)",
+      "Bash(ps axe*)",
+      "Bash(ps *eww*)",
+      "Bash(*/proc/*/environ*)",
+      "Read(//proc/**/environ)",
+      "Bash(launchctl procinfo*)",
+      "Bash(launchctl getenv*)",
+      "Bash(launchctl export*)",
+      "Bash(export)",
+      "Bash(export -p*)",
+      "Bash(set)",
+      "Bash(declare -x)",
+      "Bash(declare -p*)",
+      "Bash(typeset -x)",
+      "Bash(typeset -p*)",
+      "Bash(env -0*)",
+      "Bash(compgen -e*)",
       "Bash(encore secret set*)",
       "Bash(pnpm bot:token*)",
       "Bash(pnpm --silent bot:token*)",
@@ -186,6 +221,17 @@
       "Bash(npx figentra bot token*)",
       "Bash(mise exec -- figentra bot token*)",
       "Bash(infisical * figentra bot token*)",
+      "Bash(sops *-d*)",
+      "Bash(sops *decrypt*)",
+      "Bash(sops *exec-*)",
+      "Bash(sops edit*)",
+      "Bash(sops * edit*)",
+      "Bash(* sops *-d*)",
+      "Bash(* sops *decrypt*)",
+      "Bash(* sops *exec-*)",
+      "Bash(* sops edit*)",
+      "Bash(* sops * edit*)",
+      "Bash(*secrets-exec.mjs* --names*)",
       "Bash(security find-generic-password*)",
       "Bash(security find-internet-password*)",
       "Bash(security dump-keychain*)",
@@ -272,53 +318,5 @@
       "Bash(mise exec -- figentra secrets import* --env prod*)"
     ]
   },
-  "enableAllProjectMcpServers": true,
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit|Read|Grep|Glob",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/fflow-guard.mjs\" PreToolUse",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Write|Edit|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/fflow-guard.mjs\" PostToolUse",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/fflow-guard.mjs\" UserPromptSubmit",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/fflow-guard.mjs\" SessionStart",
-            "timeout": 12
-          }
-        ]
-      }
-    ]
-  }
+  "enableAllProjectMcpServers": true
 }

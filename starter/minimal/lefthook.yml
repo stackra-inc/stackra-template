@@ -1,0 +1,60 @@
+pre-commit:
+  parallel: true
+  jobs:
+    - name: oxfmt
+      glob:
+        - "*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+        - "*.{json,jsonc,json5,yaml,yml,toml,md,mdx}"
+        - "*.{css,scss,less,html,graphql,vue}"
+      run: |
+        sh -c 'command -v mise >/dev/null 2>&1 || { echo "oxfmt skipped: mise not installed; CI checks"; exit 0; };
+        exec mise exec npm:oxfmt -- oxfmt --check --no-error-on-unmatched-pattern "$@"' -- {staged_files}
+    - name: oxlint
+      glob: "*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+      exclude:
+        - ".agents/skills/**"
+      run: |
+        if [ ! -d node_modules/@stackra/oxlint-config ] && grep -qs @stackra/oxlint-config .oxlintrc.json .oxlintrc.jsonc; then
+          echo "oxlint skipped: its config extends @stackra/oxlint-config and no workspace install has it; CI lints this commit"
+          exit 0
+        fi
+        sh -c 'command -v mise >/dev/null 2>&1 || { echo "oxlint skipped: mise not installed; CI lints"; exit 0; };
+        exec mise exec npm:oxlint -- oxlint "$@"' -- {staged_files}
+    - name: gitleaks
+      run: |
+        if command -v gitleaks >/dev/null 2>&1; then
+          gitleaks protect --staged --no-banner --redact
+        else
+          echo "gitleaks not installed (mise install); CI still scans"
+        fi
+    - name: cspell
+      glob: "*.{md,mdx,ts,tsx,css,yaml,yml}"
+      run: |
+        sh -c 'command -v mise >/dev/null 2>&1 || { echo "cspell skipped: mise not installed; CI checks"; exit 0; };
+        exec mise exec npm:cspell -- cspell lint --no-progress --no-must-find-files --dot "$@"' -- {staged_files}
+commit-msg:
+  jobs:
+    - name: commitlint
+      run: |
+        if [ -x node_modules/.bin/commitlint ]; then
+          NODE_OPTIONS=--conditions=@stackra/source node_modules/.bin/commitlint --edit {1}
+        else
+          echo "commitlint not installed (pnpm install); the Quality Gate checks the pull request's commits"
+        fi
+pre-push:
+  jobs:
+    - name: gen-check
+      run: |
+        out="$( {
+        if [ -x node_modules/.bin/stackra ]; then
+          node_modules/.bin/stackra gen --check
+        else
+          echo 'gen-check skipped: no workspace install here; the Quality Gate runs "stackra gen --check"'
+        fi
+        } 2>&1 )"; s=$?
+        printf '%s\n' "$out"
+        if [ $s -ne 0 ] && printf '%s' "$out" | grep -qE 'ERR_PNPM_FETCH_401|(ERR_PNPM_META_FETCH_FAIL|Lockfile failed supply-chain policy check).*[^0-9]401([^0-9]|$)'; then
+          echo "pre-push skipped: pnpm cannot read the registry on this machine (401); the Quality Gate runs gen --check on the pull request"
+          exit 0
+        fi
+        exit $s

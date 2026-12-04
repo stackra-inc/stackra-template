@@ -1,0 +1,1461 @@
+/**
+ * Stackra file contract:
+ * Purpose: tests of the starter profiles and .github/scripts/starter-overlays.mjs (STA-2877): the default `minimal`
+ *          profile writes none of Figentra's furniture (no `.agents/` path at all) and none of the on-demand files
+ *          (ON_DEMAND, which `full` writes), no file it writes names a file it left out, its permission settings keep
+ *          every ask and deny guard of the root except the named Figentra ones and allow exactly the named rules, its launch files are what gen renders
+ *          from its own runways (as `internal`'s are), its runway's driver choices equal the root runway's in every
+ *          environment, and its derived overlays match their root files; the docs app is gone, the `full` profile
+ *          writes no `apps/` folder (and every other tracked path a profile may write) and no minimal file names
+ *          the docs app; the opt-in
+ *          `internal` profile keeps that setup but no licence, brand images, changesets or package release
+ *          (INTERNAL_LEFT_OUT), every root and tooling path is a deliberate choice, each
+ *          transform removes what it names even from a reshaped file or refuses it, every profile's spelling
+ *          words hold the created app's name and key once renamed, and no file under `starter/` has a name core's
+ *          `json-configs` check would flag. No profile writes this repository's own tooling (TEMPLATE_TOOLING) or a
+ *          file that names it or the starter, each profile's root scripts start a tool it has on files it ships,
+ *          its launch files name only its dev servers, `full`'s release workflow has no job that publishes this
+ *          template, no Markdown table a profile writes holds a name the rename list changes, every transform
+ *          throws when an anchor it edits is gone, and every hand-written minimal overlay has a test (the runway
+ *          equals the root's but for named lines, the dependency scan ignores nothing).
+ * Boundary: reads this checkout (git ls-files, stackra.starter.yaml, the root files and starter/); writes
+ *           nothing. `stackra create` itself is covered by the CLI's own tests; the glob semantics here are the ones
+ *           its `starterFiles` applies (Node `path.matchesGlob` on dot-stripped paths).
+ * Runtime: node (`node --test ".github/scripts/__tests__/*.test.mjs"`, the `scripts` check of preview-gate.mjs)
+ * Governing contract: Stackra ADR 0515 (decisions 5 and 6); STA-2877
+ */
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+
+import { STARTER_OVERLAYS } from "../starter-overlays.mjs";
+
+const {
+  FURNITURE,
+  INTERNAL_LEFT_OUT,
+  LATER_AGENT_PATHS,
+  ON_DEMAND,
+  OUTSIDE_MCP,
+  OVERLAY_DIR,
+  OVERLAY_SUFFIX,
+  DERIVED,
+  TEMPLATE_TOOLING,
+  UNUSED_ALLOWS,
+  deriveOverlays,
+  edit,
+  matchesAny,
+  overlaySource,
+  profileFiles,
+  readYamlSubset,
+  sameOverlay,
+  transforms,
+} = STARTER_OVERLAYS;
+
+/** The checkout's tracked files (the files `stackra create` reads from a template checkout or tarball). */
+const tracked = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" })
+  .split("\0")
+  .filter((path) => path !== "" && existsSync(path));
+const manifest = readYamlSubset(readFileSync("stackra.starter.yaml", "utf8"));
+const read = (path) => readFileSync(path, "utf8");
+const minimal = profileFiles(manifest, "minimal", tracked);
+const internal = profileFiles(manifest, "internal", tracked);
+const full = profileFiles(manifest, "full", tracked);
+
+/** The paths where a repository keeps its tooling: the root files and the dot folders. */
+const toolingPaths = tracked.filter((path) => !path.includes("/") || path.startsWith("."));
+
+/**
+ * What no profile writes for an app: the files `stackra create` never copies, and this repository's own workflow and
+ * secret-scan fingerprints, which `internal` and `full` exclude.
+ */
+const TEMPLATE_ONLY = new Set([
+  "stackra.starter.yaml",
+  "pnpm-lock.yaml",
+  ".infisical.yaml",
+  ".github/workflows/starter-create-smoke.yml",
+  ".gitleaksignore",
+]);
+
+/**
+ * What no file of a minimal app may say: Figentra's own process and tools (the retired Figentra Flow, the Linear and
+ * bot scripts, delegation, Figentra's build box, secrets repository, infrastructure repository and secrets vendor, and
+ * the agent paths only Figentra's setup has) and the ids of Figentra's own issues and decisions, which the app's
+ * developer cannot open (`STA-<n>`, `D16`, `stackra-<nn>`; an ADR number stays, the ADRs are published). Held here,
+ * not in the script, so a transform cannot weaken the check it is judged by. The docs.stackra.figentra.com links
+ * match none of them; the lower-case `infisical` of the settings guards is a command, not the vendor's name.
+ */
+const OUTSIDE_REFUSED = [
+  "fflow",
+  "Figentra Flow",
+  ".flow/",
+  "flow.config.json",
+  /figentra (agents|linear|delegate|bot)\b/,
+  "pnpm linear",
+  /\bbot(?::gh|:git|:token|-token)/,
+  "linear.app",
+  "linear-release",
+  ".agents/agents/",
+  ".agents/hooks/",
+  ".agents/reference/",
+  "ci-box",
+  "on the box",
+  "box run",
+  "STA-2064",
+  "figentra/sta-",
+  "figentra/secrets",
+  "figentra/infra",
+  "Infisical",
+  /\bSTA-\d/,
+  /\bD16\b/,
+  /\bstackra-\d{2}\b/,
+];
+
+/** A minimal app's file, as the profile writes it. */
+const text = (path) => read(minimal.get(path));
+
+/** What an install or `stackra gen` writes in an app: named in its pages, carried by no profile. */
+const GENERATED = new Set([".stackra", ".mcp.json"]);
+
+/**
+ * The repository paths a Markdown page names: a backticked token shaped like a path (a dot file, a path with a
+ * slash, or a file name with a config or source extension) and every relative link target.
+ */
+function namedPaths(markdown) {
+  const paths = new Set();
+  for (const [, code] of markdown.matchAll(/`([^`\n]+)`/g))
+    if (
+      /^[\w.@-]+(?:\/[\w.@-]+)*\/?$/.test(code) &&
+      /^\.|\/|\.(?:md|ya?ml|jsonc?|json5|toml|ts|mjs)$/.test(code)
+    )
+      paths.add(code);
+  for (const [, target] of markdown.matchAll(/\]\((?!https?:|#)([^)#\s]+)/g)) paths.add(target);
+  return [...paths];
+}
+
+/**
+ * Whether a minimal app has the path: a file it writes, a folder of one (from the root, or a group folder inside a
+ * member such as `actions/`), a file name one of its members has, or something an install or gen writes.
+ */
+function inApp(named) {
+  const path = named.replace(/\/$/, "");
+  if (GENERATED.has(path)) return true;
+  return [...minimal.keys()].some(
+    (file) =>
+      file === path ||
+      file.startsWith(`${path}/`) ||
+      file.endsWith(`/${path}`) ||
+      file.includes(`/${path}/`),
+  );
+}
+
+/** The server names of an .mcp.yaml. */
+const servers = (yaml) =>
+  [...yaml.matchAll(/^ {2}([A-Za-z0-9_-]+):\s*$/gm)].map((match) => match[1]);
+
+/** One server's entry of an .mcp.yaml, its lines as written. */
+const entry = (yaml, name) => new RegExp(`^ {2}${name}:\\n(?: {4}.*\\n)+`, "m").exec(yaml)?.[0];
+
+test("the default profile is minimal and every profile is a filter with existing overlay sources", () => {
+  assert.equal(manifest.version, 1);
+  assert.deepEqual(Object.keys(manifest.profiles).toSorted(), ["full", "internal", "minimal"]);
+  for (const [name, profile] of Object.entries(manifest.profiles)) {
+    assert.ok(Array.isArray(profile.include) && profile.include.length > 0, `${name} has includes`);
+    for (const [target, source] of Object.entries(profile.overlay ?? {})) {
+      // `internal` has the minimal app's members, so it also takes the minimal app's runway and launch files.
+      assert.ok(
+        source.startsWith(`starter/${name}/`) ||
+          (name === "internal" && source.startsWith("starter/minimal/")),
+        `${name} overlay ${target} lives under starter/${name}/`,
+      );
+      assert.ok(tracked.includes(source), `${name} overlay ${target}: ${source} is tracked`);
+    }
+  }
+  // Every derived overlay is the profile's overlay for its target, and every file under starter/ is an overlay.
+  for (const overlay of deriveOverlays(read))
+    assert.equal(
+      manifest.profiles[overlay.profile].overlay?.[overlay.path],
+      overlay.source,
+      `${overlay.profile} takes ${overlay.path} from ${overlay.source}`,
+    );
+  const sources = new Set(
+    Object.values(manifest.profiles).flatMap((profile) => Object.values(profile.overlay ?? {})),
+  );
+  assert.deepEqual(
+    tracked.filter((path) => path.startsWith("starter/") && !sources.has(path)),
+    [],
+    "no file under starter/ is left unused",
+  );
+});
+
+test("the minimal profile writes none of Figentra's furniture", () => {
+  const furniture = [...minimal.keys()].filter((path) => matchesAny(path, FURNITURE));
+  assert.deepEqual(furniture, []);
+  for (const path of [
+    ".github/CODEOWNERS",
+    ".github/workflows/catalog-latest.yml",
+    ".github/workflows/deploy.yml",
+    ".github/workflows/release.yml",
+    ".github/actions/registry-auth/action.yml",
+    ".agents/agents/git-steward.md",
+    "opencode.jsonc",
+  ]) {
+    assert.ok(tracked.includes(path), `${path} is still in the template`);
+    assert.ok(!minimal.has(path), `minimal never writes ${path}`);
+  }
+});
+
+test("the minimal profile replaces each root file that carries Figentra's setup with its outside copy", () => {
+  for (const path of [
+    "package.json",
+    "pnpm-workspace.yaml",
+    ".npmrc",
+    ".mcp.yaml",
+    ".claude/settings.json",
+    "lefthook.yml",
+    ".github/workflows/ci.yml",
+    "README.md",
+    "osv-scanner.toml",
+  ])
+    assert.equal(
+      minimal.get(path),
+      overlaySource("starter/minimal", path),
+      `${path} comes from starter/minimal/`,
+    );
+});
+
+/**
+ * Whether core's `json-configs` check (`stackra validate`, @stackra/repo-checks) could flag a path under `starter/`.
+ * Stricter than the check: of its MUST_STAY_JSON names, only package.json is allowed below the root here, and no
+ * `.jsonc` is (its MUST_STAY_JSONC names other than turbo.jsonc and wrangler.jsonc are anchored at the root).
+ */
+const flaggedByJsonConfigs = (path) =>
+  (path.endsWith(".json") && !/(^|\/)package\.json$/.test(path)) || path.endsWith(".jsonc");
+
+test("no file under starter/ is one core's json-configs check would flag", () => {
+  assert.deepEqual(
+    tracked.filter((path) => path.startsWith("starter/") && flaggedByJsonConfigs(path)),
+    [],
+  );
+  // A JSON or JSONC overlay source takes the suffix; package.json keeps its name.
+  assert.equal(OVERLAY_SUFFIX, ".overlay");
+  for (const path of [
+    ".claude/launch.json",
+    ".vscode/tasks.json",
+    ".oxfmtrc.jsonc",
+    "package.json",
+  ])
+    assert.ok(!flaggedByJsonConfigs(overlaySource("starter/minimal", path)), path);
+  assert.equal(overlaySource("starter/minimal", "package.json"), "starter/minimal/package.json");
+  for (const path of ["starter/minimal/.claude/launch.json", "starter/x/.oxlintrc.jsonc"])
+    assert.ok(flaggedByJsonConfigs(path), `${path} would be flagged`);
+});
+
+/**
+ * A settings file without its ask and deny lists: the guards name Figentra's bot, Linear and secrets tools on
+ * purpose, so a scan for Figentra's process reads every other key.
+ */
+const outsideGuards = (body) => {
+  const { permissions = {}, ...rest } = JSON.parse(body);
+  const { ask: _ask, deny: _deny, ...kept } = permissions;
+  return JSON.stringify({ ...rest, permissions: kept }, null, 2);
+};
+
+/** The one allow naming Figentra that a minimal app keeps: the framework's public docs host (owner, 2026-12-04). */
+const DOCS_ALLOW = "WebFetch(domain:docs.stackra.figentra.com)";
+
+test("the app the minimal profile writes holds no Figentra registry scope, Flow, code owner or bot", () => {
+  const pkg = JSON.parse(text("package.json"));
+  assert.equal(pkg.devDependencies["@figentra-oss/flow"], undefined);
+  assert.ok(!JSON.stringify(pkg).includes("fflow"));
+  assert.doesNotMatch(text(".npmrc"), /@figentra/);
+  assert.match(text(".npmrc"), /^@stackra:registry=/m);
+  assert.doesNotMatch(text("pnpm-workspace.yaml"), /@figentra-oss|"@figentra\/\*"/);
+  assert.doesNotMatch(text(".github/workflows/ci.yml"), /registry-auth|id-token|figentra\/secrets/);
+  assert.doesNotMatch(text("lefthook.yml"), /fflow|@figentra-oss/);
+  const settings = JSON.parse(text(".claude/settings.json"));
+  assert.equal(settings.hooks, undefined);
+  assert.equal(settings.env.GIT_AUTHOR_NAME, undefined);
+  assert.doesNotMatch(
+    outsideGuards(text(".claude/settings.json")).replace(`"${DOCS_ALLOW}"`, ""),
+    /figentra|stackra-bot|fflow/i,
+  );
+  for (const path of ["README.md", "AGENTS.md"])
+    assert.doesNotMatch(
+      text(path),
+      /fflow|Figentra Flow|CODEOWNERS|figentra-usr|ci-box|--admin/,
+      path,
+    );
+  for (const path of minimal.values())
+    assert.doesNotMatch(read(path), /figentra-usr/, `${path} names no Figentra code owner`);
+});
+
+test("every file the minimal profile writes, overlays included, is free of Figentra's process and tools", () => {
+  const found = [];
+  for (const [target, source] of minimal) {
+    const bytes = readFileSync(source);
+    if (bytes.includes(0)) continue;
+    // Only the settings' ask and deny guards may name Figentra's tools; every other line of it is scanned.
+    const body =
+      target === ".claude/settings.json"
+        ? outsideGuards(bytes.toString("utf8"))
+        : bytes.toString("utf8");
+    for (const [index, line] of body.split("\n").entries()) {
+      const hit = OUTSIDE_REFUSED.find((pattern) =>
+        typeof pattern === "string" ? line.includes(pattern) : pattern.test(line),
+      );
+      if (hit !== undefined) found.push(`${target}:${index + 1} ${String(hit)}`);
+    }
+  }
+  assert.deepEqual(found, []);
+});
+
+test("a minimal app has no path under .agents/", () => {
+  assert.deepEqual(
+    [...minimal.keys()].filter((path) => path.startsWith(".agents/")),
+    [],
+  );
+  assert.deepEqual(
+    tracked.filter((path) => path.startsWith(`${OVERLAY_DIR}/.agents/`)),
+    [],
+    "no agent overlay is left under starter/minimal/",
+  );
+  // The template and the opt-in profiles keep the agent setup.
+  for (const path of [".agents/rules/tenancy.md", ".agents/skills/backend-errors/SKILL.md"]) {
+    assert.ok(tracked.includes(path), `${path} is still in the template`);
+    assert.equal(internal.get(path), path, `internal writes ${path}`);
+    assert.equal(full.get(path), path, `full writes ${path}`);
+  }
+});
+
+test("the minimal app's agent entry is its own AGENTS.md, pointing at the docs and the MCP server", () => {
+  for (const path of ["AGENTS.md", "CLAUDE.md"])
+    assert.equal(
+      minimal.get(path),
+      `starter/minimal/${path}`,
+      `${path} comes from starter/minimal/`,
+    );
+  // The app's own short entry: its facts and where the framework's rules are, not the programming model's text.
+  const agents = text("AGENTS.md");
+  assert.match(agents, /^## Rules$/m);
+  assert.match(agents, /Stackra docs/);
+  assert.match(agents, /Stackra MCP server/);
+  assert.doesNotMatch(agents, /^## Grammar$|^## How work flows$|owner decision|\.agents\//m);
+  assert.ok(agents.split("\n").length < 120, "AGENTS.md stays short");
+  assert.equal(text("CLAUDE.md"), "@AGENTS.md\n");
+});
+
+test("the app's front pages pass its own checks and name only paths the app has", () => {
+  for (const page of ["README.md", "AGENTS.md"]) {
+    // The app's formatter and spell checker read both, so neither carries a guard that switches one off.
+    assert.doesNotMatch(text(page), /cspell:disable|prettier-ignore/, `${page} has no guard`);
+    for (const path of namedPaths(text(page)))
+      assert.ok(inApp(path), `${page} names ${path}, which a minimal app does not have`);
+  }
+  assert.deepEqual(
+    namedPaths("`a/b.ts` `--no-verify` `pnpm x` [l](docs/x.md#y) [e](https://x.y/z)"),
+    ["a/b.ts", "docs/x.md"],
+  );
+});
+
+test("the minimal Quality Gate runs both test tiers, reads no credential and says nothing of Figentra's build box", () => {
+  const ci = text(".github/workflows/ci.yml");
+  for (const [name, task] of [
+    ["Test", "test"],
+    ["Integration tests", "test:int"],
+  ])
+    assert.match(
+      ci,
+      new RegExp(
+        `^ {6}- name: ${name}\\n {8}if: steps\\.registry\\.outputs\\.published == 'true'.*\\n(?: {8}.*\\n)*? {8}run: pnpm exec turbo run ${task} \\$\\{AFFECTED:\\+--affected\\}\\n`,
+        "m",
+      ),
+    );
+  assert.doesNotMatch(ci, /STA-2064|on the box|ci-box|testbed/);
+  assert.doesNotMatch(ci, /registry-auth|id-token|secrets\./);
+  assert.match(ci, /^ {8}run: node \.github\/scripts\/registry-probe\.mjs$/m);
+  // The gate's steps name these scripts, so the app has them.
+  for (const path of [
+    ".github/scripts/registry-probe.mjs",
+    ".github/scripts/preview-gate.mjs",
+    ".github/scripts/test-tiers.mjs",
+  ])
+    assert.equal(minimal.get(path), path, `minimal writes ${path}`);
+  assert.throws(
+    () => transforms.ciWorkflow(`${read(".github/workflows/ci.yml")}# tests run on the box\n`),
+    /on the box/,
+  );
+  // The ruleset and the example drift check are not in the app, so its gate names neither.
+  assert.ok(!ci.includes(".github/rulesets"), "ci.yml names no ruleset file");
+  assert.doesNotMatch(ci, /example[ -]drift/);
+  assert.ok(!minimal.has(".github/scripts/example-drift.mjs"));
+  assert.deepEqual(
+    [...minimal.keys()].filter((path) => path.startsWith(".github/rulesets/")),
+    [],
+  );
+  assert.throws(
+    () =>
+      transforms.ciWorkflow(`${read(".github/workflows/ci.yml")}# run the example drift check\n`),
+    /ci\.yml.*example drift/,
+  );
+});
+
+test("the minimal app's MCP server is Stackra's own, its entry exactly as the root has it", () => {
+  const outside = read(minimal.get(".mcp.yaml"));
+  assert.deepEqual(OUTSIDE_MCP, ["stackra"]);
+  assert.deepEqual(servers(outside), OUTSIDE_MCP);
+  assert.ok(entry(read(".mcp.yaml"), "stackra") !== undefined);
+  assert.equal(entry(outside, "stackra"), entry(read(".mcp.yaml"), "stackra"));
+});
+
+test("the derived overlays match their root files (run node .github/scripts/starter-overlays.mjs)", () => {
+  for (const overlay of deriveOverlays(read))
+    assert.ok(
+      sameOverlay(existsSync(overlay.source) ? read(overlay.source) : undefined, overlay),
+      `${overlay.source} is stale`,
+    );
+});
+
+test("every root and tooling path is a choice: written by minimal, Figentra's furniture, on demand or template-only", () => {
+  const undecided = toolingPaths.filter(
+    (path) =>
+      !minimal.has(path) &&
+      !matchesAny(path, FURNITURE) &&
+      !matchesAny(path, ON_DEMAND) &&
+      !TEMPLATE_ONLY.has(path),
+  );
+  assert.deepEqual(undecided, []);
+});
+
+test("what a minimal app adds when it needs it is in the template, written by full and never by minimal", () => {
+  for (const glob of ON_DEMAND) {
+    const matched = tracked.filter((path) => matchesAny(path, [glob]));
+    // A glob that matches nothing is a stale entry.
+    assert.ok(matched.length > 0, `${glob} matches a tracked file`);
+    for (const path of matched) {
+      assert.ok(!minimal.has(path), `minimal never writes ${path}`);
+      assert.equal(full.get(path), path, `full writes ${path}`);
+    }
+  }
+});
+
+/**
+ * Strings that name a file the minimal profile leaves out (the template guide, llms.txt, the drift check, the docs
+ * app, changesets, the pull request template, the ruleset, the agent setup). No file a minimal app gets may hold one.
+ */
+const LEFT_OUT = [
+  "template-guide",
+  "llms.txt",
+  "example-drift",
+  "apps/docs",
+  "pnpm changeset",
+  "pull_request_template",
+  ".github/rulesets",
+  ".agents/",
+];
+
+/**
+ * The hits the minimal profile keeps on purpose, `<path> <string>` to its reason: a file that is byte for byte what
+ * core's `stackra new` writes (never hand-edited; none today), a guard that names a command, not a file, or an
+ * ignore entry for a folder the app may add later (each such entry is one of LATER_AGENT_PATHS, checked below).
+ */
+const LEFT_OUT_EXCEPTIONS = new Map([
+  [
+    ".claude/settings.json pnpm changeset",
+    "the ask and deny rules on changeset commands guard a tool the app may add (ON_DEMAND), so they stay",
+  ],
+  [
+    "lefthook.yml .agents/",
+    "oxlint skips a skill `stackra add` installs under .agents/skills/ later, as it is not the app's code",
+  ],
+  [
+    ".oxfmtrc.jsonc .agents/",
+    "oxfmt keeps the width of a rule or skill the app adds under .agents/ later",
+  ],
+  [
+    ".oxlintrc.jsonc .agents/",
+    "oxlint skips a skill `stackra add` installs under .agents/skills/ later, as it is not the app's code",
+  ],
+]);
+
+test("no file a minimal app gets names a file the profile left out", () => {
+  const found = [];
+  for (const [target, source] of minimal) {
+    const bytes = readFileSync(source);
+    if (bytes.includes(0)) continue;
+    const body = bytes.toString("utf8");
+    for (const piece of LEFT_OUT)
+      if (body.includes(piece) && !LEFT_OUT_EXCEPTIONS.has(`${target} ${piece}`))
+        found.push(`${target}: ${piece}`);
+  }
+  assert.deepEqual(found, []);
+  // Each exception is still needed, so the map cannot go stale.
+  for (const key of LEFT_OUT_EXCEPTIONS.keys()) {
+    const at = key.indexOf(" ");
+    const [target, piece] = [key.slice(0, at), key.slice(at + 1)];
+    assert.ok(minimal.has(target) && text(target).includes(piece), `${key} is still a hit`);
+  }
+});
+
+test("the minimal app's package.json has no release tooling or drift check, and no licence yet", () => {
+  const pkg = JSON.parse(text("package.json"));
+  assert.deepEqual(
+    Object.keys(pkg.scripts).filter((name) => name.startsWith("changeset")),
+    [],
+  );
+  assert.equal(pkg.scripts.validate, "stackra validate");
+  assert.equal(pkg.license, "UNLICENSED");
+  assert.deepEqual(
+    Object.keys(pkg.devDependencies).filter((name) => name.startsWith("@changesets/")),
+    [],
+  );
+});
+
+/** The configuration names of a launch file. */
+const launchNames = (json) => JSON.parse(json).configurations.map((config) => config.name);
+
+/** The `dev: ` task labels of a tasks file (its leading `//` header lines skipped). */
+const devTasks = (source) =>
+  JSON.parse(source.replaceAll(/^\/\/.*$/gm, ""))
+    .tasks.map((task) => task.label)
+    .filter((label) => label.startsWith("dev: "));
+
+test("the minimal app's launch files are the dev servers of the members it has, as gen renders them", () => {
+  // gen renders one configuration per root-runway surface and per app member with a dev port.
+  assert.doesNotMatch(read(minimal.get("runway.yaml")), /^surfaces:/m);
+  const appMembers = [...minimal.keys()]
+    .map((path) => /^apps\/([^/]+)\/package\.json$/.exec(path)?.[1])
+    .filter((name) => name !== undefined);
+  const known = new Set(launchNames(read(".claude/launch.json")));
+  const names = launchNames(text(".claude/launch.json"));
+  assert.deepEqual(names, appMembers.filter((name) => known.has(name)).toSorted());
+  assert.ok(names.length > 0);
+  assert.deepEqual(
+    names.filter((name) => name.startsWith("surface-")),
+    [],
+  );
+  // The `dev: ` tasks mirror the launch configurations one to one.
+  assert.deepEqual(
+    devTasks(text(".vscode/tasks.json")),
+    names.map((name) => `dev: ${name}`),
+  );
+  // Every filter names a package the app has.
+  const packages = new Set(
+    [...minimal]
+      .filter(([target]) => /(^|\/)package\.json$/.test(target))
+      .map(([, source]) => JSON.parse(read(source)).name),
+  );
+  for (const path of [".claude/launch.json", ".vscode/tasks.json"]) {
+    const filters = [...text(path).matchAll(/--filter[= ](@?[\w./-]+)/g)].map((match) =>
+      match[1].replace(/\^?\.\.\.$/, ""),
+    );
+    assert.ok(filters.length > 0, `${path} filters a member`);
+    for (const name of filters) assert.ok(packages.has(name), `${path} filters ${name}`);
+  }
+  // The same two files for `internal`, which has the same members.
+  for (const path of [".claude/launch.json", ".vscode/tasks.json"])
+    assert.equal(internal.get(path), overlaySource("starter/minimal", path), `internal: ${path}`);
+  assert.throws(
+    () => transforms.launchJson(JSON.stringify({ version: "0.0.1", configurations: [] })),
+    /launch\.json: no configuration for console/,
+  );
+  assert.throws(
+    () => transforms.vscodeTasks('// header\n{ "version": "2.0.0", "tasks": [] }\n'),
+    /tasks\.json: no task dev: console/,
+  );
+});
+
+/**
+ * The driver choices of each environment's `defaults.service.config` in a root runway, as `path: value` entries by
+ * environment. Read as text (the YAML subset reader refuses the flow lists the runway has): the block sits under the
+ * environment's `defaults:` and `service:` and holds one entry per leaf, its path the keys above it.
+ */
+function serviceConfigs(yaml) {
+  const configs = {};
+  let section;
+  let env;
+  let inConfig = false;
+  const path = [];
+  for (const line of yaml.split("\n")) {
+    const code = line.replace(/(^|\s)#.*$/, "");
+    if (code.trim() === "") continue;
+    const indent = code.length - code.trimStart().length;
+    if (indent === 0) section = code.trim();
+    if (section !== "environments:") continue;
+    if (indent === 2) env = code.trim().replace(/:$/, "");
+    if (indent <= 8) inConfig = indent === 8 && code.trim() === "config:";
+    if (!inConfig || indent < 10) continue;
+    const [, key, value] = /^\s*([\w.]+):\s*(.*)$/.exec(code);
+    path.length = (indent - 10) / 2;
+    if (value === "") path.push(key);
+    else (configs[env] ??= {})[[...path, key].join(".")] = value;
+  }
+  return configs;
+}
+
+/**
+ * The minimal profile's hand-written overlays (the rest are derived by the script), each with the tests that hold it:
+ * a new one fails here until it has a test of its own.
+ */
+const HAND_WRITTEN = {
+  "README.md": "the front pages pass the app's checks and name only paths it has",
+  "AGENTS.md": "the agent entry points at the docs and the MCP server",
+  ".npmrc": "the Stackra scopes only",
+  "osv-scanner.toml": "a new app ignores no advisory",
+  "runway.yaml": "equal to the root runway but for the named differences",
+};
+
+test("every hand-written overlay of the minimal profile has a test", () => {
+  const derived = new Set(
+    DERIVED.filter(({ profile = "minimal" }) => profile === "minimal").map(({ path }) => path),
+  );
+  const handWritten = Object.keys(manifest.profiles.minimal.overlay).filter(
+    (target) => !derived.has(target),
+  );
+  assert.deepEqual(handWritten.toSorted(), Object.keys(HAND_WRITTEN).toSorted());
+});
+
+test("a new app's dependency scan ignores no advisory", () => {
+  const toml = text("osv-scanner.toml");
+  assert.doesNotMatch(toml, /^\s*\[\[/m, "no ignore table");
+  assert.match(toml, /^# Purpose: .*\n(?:#.*\n)*# Governing contract: /m, "the four-field header");
+});
+
+/** The lines of a runway without comments, blank lines and the given top-level blocks. */
+const runwayLines = (yaml, without = []) => {
+  const lines = [];
+  let skip = false;
+  for (const line of yaml.split("\n")) {
+    if (/^\S/.test(line)) skip = without.some((key) => line.startsWith(`${key}:`));
+    if (!skip && line.trim() !== "" && !/^\s*#/.test(line)) lines.push(line.replace(/\s+#.*$/, ""));
+  }
+  return lines;
+};
+
+/** The lines in `a` that `b` lacks, counted (a multiset difference). */
+const linesOnlyIn = (a, b) => {
+  const left = [...b];
+  return a.filter((line) => {
+    const at = left.indexOf(line);
+    if (at < 0) return true;
+    left.splice(at, 1);
+    return false;
+  });
+};
+
+test("the minimal runway equals the root runway, comments aside, but for the named differences", () => {
+  // The root's surfaces and mobile app are the full product shape; a minimal app has its console member instead.
+  const root = runwayLines(read("runway.yaml"), ["surfaces", "mobile"]);
+  const app = runwayLines(read(minimal.get("runway.yaml")));
+  assert.deepEqual(linesOnlyIn(root, app), [
+    "    app: acme-platform",
+    '  records: [github-deployments, linear-release, "slack:#deploys"]',
+    "  buildOrder: [npm, encore-cloud]",
+  ]);
+  assert.deepEqual(linesOnlyIn(app, root), [
+    '    app: ""',
+    "      web: cloudflare-workers",
+    "      web: cloudflare-workers",
+    "      web: cloudflare-workers",
+    "  cloudflare-workers:",
+    "    members:",
+    "      console:",
+    "        path: apps/console",
+    "  records: [github-deployments]",
+    "  buildOrder: [npm, encore-cloud, cloudflare-workers]",
+  ]);
+});
+
+test("the minimal runway's driver choices equal the root runway's in every environment", () => {
+  const root = serviceConfigs(read("runway.yaml"));
+  const copy = serviceConfigs(read(minimal.get("runway.yaml")));
+  assert.deepEqual(Object.keys(copy), ["dev", "preview", "staging", "production"]);
+  assert.deepEqual(copy, root);
+});
+
+test("the minimal app keeps every ask and deny guard of the root, whatever tool it names", () => {
+  const root = JSON.parse(read(".claude/settings.json")).permissions;
+  const app = JSON.parse(text(".claude/settings.json")).permissions;
+  // A superset, never a filter: no guard leaves a new app because its tool is Figentra's or not installed yet.
+  for (const tier of ["ask", "deny"]) {
+    const missing = root[tier].filter((rule) => !app[tier].includes(rule));
+    assert.deepEqual(missing, [], `${tier}: every root rule is in the minimal app's ${tier} list`);
+  }
+  // Figentra's bot, Linear and secrets import guards are among them.
+  for (const rule of ["Bash(pnpm bot:git *--tags*)", "Bash(pnpm *bot:gh *repo delete*)"])
+    assert.ok(app.ask.includes(rule), `ask: ${rule}`);
+  for (const rule of [
+    "Bash(pnpm bot:token*)",
+    "Bash(figentra bot token*)",
+    "mcp__claude_ai_Linear",
+    "mcp__linear__save_*",
+    "Bash(figentra secrets import* --confirm*)",
+  ])
+    assert.ok(app.deny.includes(rule), `deny: ${rule}`);
+  // The changeset guards stay although the app has no changesets yet (ON_DEMAND).
+  assert.ok(app.ask.some((rule) => rule.includes("changeset")));
+  assert.ok(app.deny.some((rule) => rule.includes("changeset")));
+  // So do the guards on MCP servers a developer may add at user level.
+  for (const rule of ["mcp__cloudflare-api__execute", "mcp__encore-cloud__db_query"])
+    assert.ok(app.ask.includes(rule), `ask: ${rule}`);
+  for (const rule of ["mcp__github", "mcp__plugin_engineering_github__*"])
+    assert.ok(app.deny.includes(rule), `deny: ${rule}`);
+  // And the guards on the secrets inbox and import script: a deny rule leaves a new app only by the owner's decision.
+  const secretGuards = [
+    "Read(~/Secrets-inbox/**)",
+    "Edit(~/Secrets-inbox/**)",
+    "Read(~/.stackra/secrets-confirm.key)",
+    "Bash(pnpm secrets:import* --confirm*)",
+    "Bash(pnpm secrets:import* --env prod*)",
+    "Bash(pnpm secrets:import* --env=prod*)",
+    "Bash(pnpm secrets:import* /ci/gate*)",
+    "Bash(pnpm secrets:import* /ci/registry*)",
+    "Bash(node *secrets-import.mjs* --confirm*)",
+    "Bash(node *secrets-import.mjs* --env prod*)",
+  ];
+  for (const rule of secretGuards) assert.ok(app.deny.includes(rule), `deny: ${rule}`);
+});
+
+/**
+ * The allow rules a minimal app gets, every one named, so a new root allow reaches no app without a choice here. The
+ * root's allows for tools the app does not use (UNUSED_ALLOWS) and for MCP servers it does not ship are not here.
+ */
+const MINIMAL_ALLOWS = [
+  "Bash(turbo *)",
+  "Bash(docker ps*)",
+  "Bash(docker logs *)",
+  "Bash(docker compose *)",
+  "Bash(docker build *)",
+  "Bash(lefthook *)",
+  "Bash(gitleaks *)",
+  "Bash(oxfmt *)",
+  "Bash(oxlint *)",
+  "Bash(shfmt *)",
+  "Bash(jq *)",
+  "WebFetch(domain:code.claude.com)",
+  "WebFetch(domain:docs.anthropic.com)",
+  "WebFetch(domain:turborepo.com)",
+  "WebFetch(domain:pnpm.io)",
+  "WebFetch(domain:heroui.com)",
+  "WebFetch(domain:encore.dev)",
+  "WebFetch(domain:docs.expo.dev)",
+  "WebFetch(domain:developers.cloudflare.com)",
+  "WebFetch(domain:vitest.dev)",
+  "WebFetch(domain:github.com)",
+  "WebFetch(domain:raw.githubusercontent.com)",
+  "WebFetch(domain:ai-sdk.dev)",
+  DOCS_ALLOW,
+  "Bash(pnpm *)",
+  "Bash(mise *)",
+  "Bash(git *)",
+  "Bash(cd *)",
+  "Bash(encore *)",
+];
+
+test("the minimal app allows exactly the named rules, none for a tool it does not use", () => {
+  const root = JSON.parse(read(".claude/settings.json")).permissions;
+  const app = JSON.parse(text(".claude/settings.json")).permissions;
+  assert.deepEqual(app.allow, MINIMAL_ALLOWS);
+  // Each is a root allow, so the app never allows more than the template does.
+  for (const rule of MINIMAL_ALLOWS)
+    assert.ok(root.allow.includes(rule), `${rule} is a root allow`);
+  for (const rule of UNUSED_ALLOWS) assert.ok(!app.allow.includes(rule), `${rule} is not allowed`);
+  // No allow naming Figentra reaches the app but the docs host, kept by exact match.
+  assert.deepEqual(
+    app.allow.filter((rule) => /figentra/i.test(rule)),
+    [DOCS_ALLOW],
+  );
+  // Running any script with node or npx asks first, in the template and in the app (owner's decision 5).
+  for (const rule of ["Bash(node *)", "Bash(npx *)"])
+    for (const [name, permissions] of [
+      ["root", root],
+      ["minimal", app],
+    ]) {
+      assert.ok(!permissions.allow.includes(rule), `${name}: ${rule} is not an allow`);
+      assert.ok(permissions.ask.includes(rule), `${name}: ${rule} asks`);
+    }
+});
+
+/** A file as `stackra create` writes it for the app `name`: the rename list applied in order (core's starterFiles). */
+const renamed = (body, name) => {
+  const values = { name, scope: `@${name}`, key: name.replaceAll(/[^a-z0-9]/g, "") };
+  return manifest.rename.reduce(
+    (result, { from, to }) =>
+      result.replaceAll(
+        from,
+        to.replaceAll(/\{(\w+)\}/g, (_, token) => values[token]),
+      ),
+    body,
+  );
+};
+
+test("a created app's spelling words hold its name and its key, so a hyphenated name passes", () => {
+  for (const name of ["northwind-field-ops", "shop", "w3-shop"]) {
+    const key = name.replaceAll("-", "");
+    for (const [profile, files] of [
+      ["minimal", minimal],
+      ["internal", internal],
+      ["full", full],
+    ]) {
+      const words = renamed(read(files.get("cspell.config.yaml")), name).split("\nwords:\n")[1];
+      for (const word of new Set([name, key]))
+        assert.match(
+          words,
+          new RegExp(`^ {2}- ${word}$`, "m"),
+          `${profile} app ${name} knows ${word}`,
+        );
+    }
+  }
+});
+
+test("the docs app is gone, the full profile has no apps/ folder and no minimal file names the docs app", () => {
+  assert.deepEqual(
+    tracked.filter((path) => path.startsWith("apps/docs/")),
+    [],
+    "no tracked path sits under apps/docs",
+  );
+  assert.deepEqual(
+    [...full.keys()].filter((path) => path.startsWith("apps/")),
+    [],
+    "full writes nothing under apps/",
+  );
+  // full names its folders one by one, so a tracked path it misses is a folder the manifest forgot.
+  assert.deepEqual(
+    tracked.filter(
+      (path) =>
+        !path.startsWith("apps/") &&
+        !path.startsWith("starter/") &&
+        !TEMPLATE_ONLY.has(path) &&
+        !matchesAny(path, TEMPLATE_TOOLING) &&
+        !full.has(path),
+    ),
+    [],
+    "full writes every other tracked path",
+  );
+  const naming = [...minimal]
+    .filter(([, source]) => !readFileSync(source).includes(0) && read(source).includes("apps/docs"))
+    .map(([target]) => target);
+  assert.deepEqual(naming, [], "no file a minimal app gets names apps/docs");
+});
+
+/** The extension ids an extensions.json recommends, one per line. */
+const recommended = (jsonc) =>
+  [...jsonc.matchAll(/^ {4}"([\w.-]+)",?$/gm)].map((match) => match[1]);
+
+test("the minimal app's VS Code files name no OpenCode config and no Expo extension, as it ships neither", () => {
+  assert.ok(!minimal.has("opencode.jsonc"), "a minimal app has no opencode.jsonc");
+  assert.ok(
+    ![...minimal.keys()].some((path) => path.startsWith("apps/mobile/")),
+    "a minimal app has no mobile app",
+  );
+  // The root keeps both, so the transforms have something to drop.
+  assert.match(read(".vscode/settings.json"), /opencode\.jsonc/);
+  assert.match(read(".vscode/extensions.json"), /"expo\.vscode-expo-tools"/);
+  assert.doesNotMatch(text(".vscode/settings.json"), /opencode/);
+  assert.doesNotMatch(text(".vscode/extensions.json"), /expo/i);
+  // Every other recommendation stays.
+  assert.deepEqual(
+    recommended(text(".vscode/extensions.json")),
+    recommended(read(".vscode/extensions.json")).filter((id) => id !== "expo.vscode-expo-tools"),
+  );
+});
+
+/** Each profile, by name, with the files it writes. */
+const PROFILES = [
+  ["minimal", minimal],
+  ["internal", internal],
+  ["full", full],
+];
+
+/**
+ * A backticked path in an agent's body that core's agent check (`checkAgentSources` in `@stackra/repo-checks`, run
+ * by `stackra validate`) holds to the disk: one under a member or agent folder, or one of the named root files.
+ */
+const AGENT_REFERENCE =
+  /^(\.agents|\.claude|\.opencode|apps|packages|services|workers|tools)\/|^(AGENTS|CLAUDE|README)\.md$|^(turbo\.jsonc|pnpm-workspace\.yaml|\.oxlintrc\.jsonc|mise\.toml|lefthook\.yml|opencode\.jsonc)$/;
+
+/** The paths an agent file names that core's agent check reads, as it reads them. */
+const agentReferences = (markdown) =>
+  [...markdown.replace(/^---\n[\s\S]*?\n---\n?/, "").matchAll(/`([^`\s]+)`/g)]
+    .map((match) => match[1].replace(/[:#].*$/, "").replace(/[.,;)]+$/, ""))
+    .filter((ref) => AGENT_REFERENCE.test(ref) && !/[<>*{}]|NNNN|XX/.test(ref));
+
+test("no agent a profile writes names a path that profile does not ship, so `stackra validate` passes in the app", () => {
+  for (const [name, files] of PROFILES) {
+    const has = (ref) => {
+      const folder = ref.endsWith("/") ? ref : `${ref}/`;
+      return files.has(ref) || [...files.keys()].some((path) => path.startsWith(folder));
+    };
+    const missing = [...files]
+      .filter(([target]) => /^\.agents\/agents\/[^/]+\.md$/.test(target))
+      .flatMap(([target, source]) =>
+        agentReferences(read(source))
+          .filter((ref) => !has(ref))
+          .map((ref) => `${target}: ${ref}`),
+      );
+    assert.deepEqual(missing, [], `every path a ${name} app's agent names is in the app`);
+  }
+});
+
+test("no profile writes what belongs to this repository alone", () => {
+  for (const [name, files] of PROFILES) {
+    for (const path of TEMPLATE_ONLY) assert.ok(!files.has(path), `${name} never writes ${path}`);
+    assert.deepEqual(
+      [...files.keys()].filter((path) => matchesAny(path, TEMPLATE_TOOLING)),
+      [],
+      `${name} writes none of this repository's own tooling`,
+    );
+  }
+  // `internal` and `full` take whole folders, so each excludes exactly that tooling (then `internal` what it leaves
+  // out besides), and each entry is still there.
+  assert.deepEqual(manifest.profiles.full.exclude, TEMPLATE_TOOLING, "full excludes it");
+  assert.deepEqual(
+    manifest.profiles.internal.exclude,
+    [...TEMPLATE_TOOLING, ...INTERNAL_LEFT_OUT],
+    "internal excludes it, then what it leaves out",
+  );
+  for (const glob of [...TEMPLATE_TOOLING, ...INTERNAL_LEFT_OUT])
+    assert.ok(
+      tracked.some((path) => matchesAny(path, [glob])),
+      `${glob} matches a tracked file`,
+    );
+});
+
+/**
+ * What names this repository's own tooling or the starter that only it has. Held here, not in the script, so a
+ * transform cannot weaken the check it is judged by.
+ */
+const TEMPLATE_MENTIONS = [
+  "stackra.starter.yaml",
+  "starter/minimal",
+  "starter/internal",
+  "starter/full",
+  "starter-overlays",
+  "pack-starter",
+  "example-drift",
+  "example drift",
+  "starter-create-smoke",
+  "catalog-latest",
+  "stackra-catalog",
+];
+
+/**
+ * The hits a profile keeps on purpose, `<profile> <path> <string>` to its reason. Each is checked to be still needed.
+ */
+const MENTION_EXCEPTIONS = new Map([
+  [
+    "full docs/template-guide.md example-drift",
+    "the template guide ships whole in full (the owner's ruling); its drift lines describe the template",
+  ],
+  [
+    "full docs/template-guide.md example drift",
+    "the template guide ships whole in full (the owner's ruling); its drift lines describe the template",
+  ],
+  [
+    "full docs/template-guide.md catalog-latest",
+    "the template guide ships whole in full (the owner's ruling); its catalog line describes the template",
+  ],
+]);
+
+test("no file a profile writes names this repository's own tooling or the starter", () => {
+  const found = [];
+  const hits = new Set();
+  for (const [name, files] of PROFILES)
+    for (const [target, source] of files) {
+      const bytes = readFileSync(source);
+      if (bytes.includes(0)) continue;
+      const body = bytes.toString("utf8");
+      for (const piece of TEMPLATE_MENTIONS)
+        if (body.includes(piece)) {
+          const key = `${name} ${target} ${piece}`;
+          hits.add(key);
+          if (!MENTION_EXCEPTIONS.has(key)) found.push(key);
+        }
+    }
+  assert.deepEqual(found, []);
+  for (const key of MENTION_EXCEPTIONS.keys()) assert.ok(hits.has(key), `${key} is still a hit`);
+});
+
+test("no Markdown table a profile writes holds a name `stackra create` renames", () => {
+  // A rename changes a cell's width but not its padding, so the app's format check would fail on the table.
+  const names = manifest.rename.map((rule) => rule.from);
+  const found = [];
+  for (const [name, files] of PROFILES)
+    for (const [target, source] of files) {
+      if (!/\.mdx?$/.test(target)) continue;
+      for (const [index, line] of read(source).split("\n").entries())
+        if (line.startsWith("|") && names.some((from) => line.includes(from)))
+          found.push(`${name} ${target}:${index + 1}`);
+    }
+  assert.deepEqual(found, []);
+});
+
+/**
+ * The tools a root package.json script may start, each with what provides it: a devDependency of the root, or a
+ * tool mise.toml pins (`mise:<name>`).
+ */
+const SCRIPT_BINARIES = {
+  stackra: "@stackra/cli",
+  turbo: "turbo",
+  oxfmt: "oxfmt",
+  cspell: "cspell",
+  changeset: "@changesets/cli",
+  "cyclonedx-npm": "@cyclonedx/cyclonedx-npm",
+  gitleaks: "mise:gitleaks",
+  lefthook: "lefthook",
+  node: "mise:node",
+};
+
+/** The shell words a script may put around its tools (`prepare`'s `if [ -e .git ]; then …; fi`): they start none. */
+const SHELL_WORDS = new Set(["if", "fi", "echo"]);
+
+test("every root package.json script of each profile starts a tool it has, on files it ships", () => {
+  for (const [name, files] of PROFILES) {
+    const pkg = JSON.parse(read(files.get("package.json")));
+    const mise = read(files.get("mise.toml"));
+    for (const [script, command] of Object.entries(pkg.scripts))
+      for (const step of command.split(/&&|\|\||;/)) {
+        const [binary, ...args] = step
+          .trim()
+          .replace(/^(?:then|else)\s+/, "")
+          .split(/\s+/);
+        if (SHELL_WORDS.has(binary)) continue;
+        const provider = SCRIPT_BINARIES[binary];
+        assert.ok(provider !== undefined, `${name} ${script}: ${binary} is a known tool`);
+        if (provider.startsWith("mise:"))
+          assert.match(mise, new RegExp(`^${provider.slice(5)} = `, "m"), `${name} ${script}`);
+        else
+          assert.ok(
+            provider in (pkg.devDependencies ?? {}),
+            `${name} ${script}: ${provider} is a devDependency`,
+          );
+        // A repository file a script names is one the profile writes.
+        for (const arg of args.filter((word) => /^\.?[\w-]+\/.*\.\w+$/.test(word)))
+          assert.ok(files.has(arg), `${name} ${script} runs ${arg}, which the profile writes`);
+      }
+  }
+});
+
+/** The surfaces of a root runway (`surfaces:` entries), which gen renders as `surface-<name>` dev servers. */
+const surfaces = (yaml) =>
+  [...(/^surfaces:\n((?:(?: .*)?\n)*)/m.exec(yaml)?.[1] ?? "").matchAll(/^ {2}([\w-]+):/gm)].map(
+    (match) => match[1],
+  );
+
+test("each profile's launch files name only the dev servers it has: its app members and its surfaces", () => {
+  assert.deepEqual(surfaces(read("runway.yaml")), ["console", "landing"]);
+  for (const [name, files] of PROFILES) {
+    const members = [...files.keys()]
+      .map((path) => /^apps\/([^/]+)\/package\.json$/.exec(path)?.[1])
+      .filter((member) => member !== undefined);
+    const devServers = new Set([
+      ...members,
+      ...surfaces(read(files.get("runway.yaml"))).map((surface) => `surface-${surface}`),
+    ]);
+    const names = launchNames(read(files.get(".claude/launch.json")));
+    assert.ok(names.length > 0, `${name} has a dev server`);
+    for (const server of names) assert.ok(devServers.has(server), `${name} launches ${server}`);
+    assert.deepEqual(
+      devTasks(read(files.get(".vscode/tasks.json"))),
+      names.map((server) => `dev: ${server}`),
+      `${name}: one dev task per launch configuration`,
+    );
+    // Every filter names a package the profile writes.
+    const packages = new Set(
+      [...files]
+        .filter(([target]) => /(^|\/)package\.json$/.test(target))
+        .map(([, source]) => JSON.parse(read(source)).name),
+    );
+    for (const path of [".claude/launch.json", ".vscode/tasks.json"])
+      for (const [, filter] of read(files.get(path)).matchAll(/--filter[= ](@?[\w./-]+)/g))
+        assert.ok(packages.has(filter.replace(/\^?\.\.\.$/, "")), `${name} ${path}: ${filter}`);
+  }
+  assert.deepEqual(launchNames(read(full.get(".claude/launch.json"))), [
+    "surface-console",
+    "surface-landing",
+  ]);
+});
+
+test("the internal profile keeps Figentra's setup for an app Figentra runs", () => {
+  for (const path of [
+    ".github/CODEOWNERS",
+    ".github/workflows/deploy.yml",
+    ".agents/agents/git-steward.md",
+    ".agents/rules/linear.md",
+  ])
+    assert.equal(internal.get(path), path, `internal writes ${path}`);
+  for (const path of [".npmrc", ".mcp.yaml", ".claude/settings.json", "pnpm-workspace.yaml"])
+    assert.equal(internal.get(path), path, `internal keeps the root ${path}`);
+  // The policies, the GitHub templates and the ruleset stay (owner's ruling, STA-2877).
+  for (const path of [
+    "SECURITY.md",
+    ".github/rulesets/main.json",
+    ".github/ISSUE_TEMPLATE/config.yml",
+    "stackra.lock.yaml",
+  ])
+    assert.equal(internal.get(path), path, `internal keeps the root ${path}`);
+  // Its own front pages and package.json: the app's, not the template's.
+  for (const path of [
+    "package.json",
+    "README.md",
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    ".gitattributes",
+    ".github/pull_request_template.md",
+    ".github/workflows/ci.yml",
+  ])
+    assert.equal(internal.get(path), `starter/internal/${path}`, `internal: ${path}`);
+  // The workflow's commands are the `--product` build and deploy, which publish only surfaces and mobile apps; the
+  // internal runway has neither, so its front page must not say the workflow deploys the app.
+  const runway = read(internal.get("runway.yaml"));
+  assert.doesNotMatch(runway, /^(surfaces|mobile):/m);
+  assert.match(read(".github/workflows/deploy.yml"), /stackra build --product /);
+  const front = read(internal.get("README.md"));
+  assert.match(front, /deploy\.yml`\s+does not deploy this app yet/);
+  assert.doesNotMatch(front, /deploy\.yml`\s+deploys/);
+  const pkg = JSON.parse(read(internal.get("package.json")));
+  assert.equal(pkg.scripts.validate, "stackra validate");
+  assert.deepEqual(Object.keys(pkg.stackra.layout.allow), ["apps"]);
+  // The same app otherwise: the console and the service.
+  for (const path of tracked.filter((file) => /^(apps\/console|services)\//.test(file)))
+    assert.ok(minimal.has(path) && internal.has(path), `${path} in both`);
+});
+
+test("the internal and full front pages describe the app they ship, not the template", () => {
+  // The example service carries the `notes` module, so it is no longer exactly what `stackra new` writes.
+  for (const [name, files] of [
+    ["internal", internal],
+    ["full", full],
+  ]) {
+    const agents = read(files.get("AGENTS.md"));
+    assert.doesNotMatch(agents, /exactly\s+what/, `${name} AGENTS.md`);
+    assert.match(agents, /started\s+as\s+what\s+`stackra\s+new`\s+writes/, `${name} AGENTS.md`);
+  }
+  // An internal app has no package, surface, mobile app or mobile, store or landing assets.
+  const agents = read(internal.get("AGENTS.md"));
+  for (const piece of ["`mobile/<app>/`", "`store/<app>/<locale>/`", "loaded by a surface"])
+    assert.ok(!agents.includes(piece), `internal AGENTS.md names ${piece}`);
+  assert.deepEqual(
+    [...internal.keys()].filter((path) =>
+      /^(packages|assets\/(mobile|store|landing))\//.test(path),
+    ),
+    [],
+  );
+  // A full app is made from the lean starter; it is not the starter.
+  const readme = read(full.get("README.md"));
+  assert.doesNotMatch(readme, /the \*\*lean starter\*\*|: the lean starter;|D16/);
+});
+
+test("the internal profile has no licence, brand images, changesets or package release", () => {
+  for (const path of [
+    "LICENSE",
+    "NOTICE",
+    ".github/assets/NOTICE",
+    ".changeset/config.json",
+    ".github/workflows/release.yml",
+    ".github/scripts/publish-service-contracts.sh",
+    "docs/template-guide.md",
+  ]) {
+    assert.ok(tracked.includes(path), `${path} is still in the template`);
+    assert.ok(!internal.has(path), `internal never writes ${path}`);
+  }
+  assert.deepEqual(
+    [...internal.keys()].filter((path) => /^(\.changeset|\.github\/assets|docs)\//.test(path)),
+    [],
+  );
+  const pkg = JSON.parse(read(internal.get("package.json")));
+  assert.equal(pkg.license, "UNLICENSED");
+  assert.deepEqual(
+    Object.keys(pkg.scripts).filter((name) => name.startsWith("changeset")),
+    [],
+    "no changeset script",
+  );
+  assert.deepEqual(
+    Object.keys(pkg.devDependencies).filter((name) => name.startsWith("@changesets/")),
+    [],
+    "no changesets dependency",
+  );
+  // The pages it writes name none of what it left out. The agent setup (`.agents/`), the guard lists that refuse
+  // release commands (.claude/settings.json, opencode.jsonc), the code owners, the spelling words and the members'
+  // changelogs keep the root's text on purpose.
+  const pages = [
+    "README.md",
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    ".gitattributes",
+    ".github/pull_request_template.md",
+    ".github/workflows/README.md",
+  ];
+  for (const path of pages)
+    for (const piece of ["changeset", "Changesets", "NOTICE", "MIT licen", "release.yml"])
+      assert.ok(!read(internal.get(path)).includes(piece), `internal ${path} names ${piece}`);
+});
+
+/** The job ids of a workflow, in order. */
+const jobs = (yaml) =>
+  [...yaml.split(/^jobs:\n/m)[1].matchAll(/^ {2}([\w-]+):$/gm)].map((match) => match[1]);
+
+test("the full profile's release workflow has every job but the one that publishes this template", () => {
+  assert.deepEqual(jobs(read(".github/workflows/release.yml")), [
+    "preflight",
+    "release",
+    "starter",
+    "contracts",
+    "sbom",
+  ]);
+  const release = read(full.get(".github/workflows/release.yml"));
+  assert.deepEqual(jobs(release), ["preflight", "release", "contracts", "sbom"]);
+  assert.doesNotMatch(release, /starter|pack-starter/);
+  const pkg = JSON.parse(read(full.get("package.json")));
+  assert.equal(pkg.scripts.validate, "stackra validate");
+  assert.equal(pkg.stackra.layout, undefined, "a full app has no apps/ or starter/ to allow");
+});
+
+test("a profile transform whose anchor is gone fails instead of shipping the root text", () => {
+  assert.throws(
+    () => edit("x.md", "a b", [["c", "d"]]),
+    /x\.md: the file changed shape and has no "c"; teach/,
+  );
+  // A multi-line anchor prints whole, on one line; a pattern prints as its source.
+  assert.throws(
+    () =>
+      edit("x.md", "a", [
+        ["one\ntwo three four five six seven eight nine ten eleven twelve thirteen end", "d"],
+      ]),
+    (error) =>
+      error.message.includes('"one\\ntwo three') &&
+      error.message.includes('thirteen end"') &&
+      !error.message.includes("\n"),
+  );
+  assert.throws(() => edit("x.md", "a", [[/^c\n/m, "d"]]), /has no \/\^c\\n\/m;/);
+  // A refused leftover names the file the copy came from.
+  assert.throws(
+    () =>
+      transforms.packageJson(
+        read("package.json").replace('"description"', '"changeset-x": "", "description"'),
+      ),
+    /package\.json: the file changed shape and its derived copy still holds changeset/,
+  );
+  assert.equal(edit("x.md", "a\nb c", [["a b", "z"]]), "z c");
+  assert.throws(() => transforms.productRelease("name: Release\n"), /release\.yml.*no/);
+  assert.throws(() => transforms.fullReadme("# x\n"), /README\.md.*no/);
+  assert.throws(() => transforms.fullAgents("# x\n"), /AGENTS\.md.*no/);
+  assert.throws(() => transforms.internalAgents("# x\n"), /AGENTS\.md.*no/);
+  // The internal README derives from the minimal one, and its error names that file.
+  assert.throws(
+    () => transforms.internalReadme("# x\n"),
+    /^Error: starter\/minimal\/README\.md: the file changed shape and has no /,
+  );
+  assert.throws(() => transforms.workflowsReadme("# x\n", "full"), /workflows\/README\.md.*no/);
+  assert.throws(() => transforms.internalContributing("# x\n"), /CONTRIBUTING\.md.*no/);
+  assert.throws(() => transforms.internalPullRequestTemplate("# x\n"), /pull_request.*no/);
+  assert.throws(() => transforms.gitattributes("* text\n"), /\.gitattributes.*no/);
+  assert.throws(() => transforms.productCiWorkflow("name: CI\n"), /ci\.yml.*no/);
+});
+
+/**
+ * What each derived overlay's transform gets when its root file has none of the text it edits: an empty JSON object
+ * for a JSON file (and the tasks file, whose body is JSON) or a one-line document for the rest.
+ */
+const reshaped = ({ path, json }) =>
+  json || path === ".vscode/tasks.json" ? "{}" : "# reshaped\n";
+
+test("every transform throws when its root file lacks an anchor it edits", async (t) => {
+  for (const overlay of DERIVED) {
+    const { profile = "minimal", path, from = path, derive } = overlay;
+    await t.test(`${profile} ${path}`, () => {
+      assert.doesNotThrow(() => derive(read(from)), "the root file as it is derives");
+      assert.throws(
+        () => derive(reshaped(overlay)),
+        /changed shape and has no|: no /,
+        "a root file without the anchors fails",
+      );
+    });
+  }
+});
+
+test("a transform drops what it names and refuses a Figentra token it cannot place", () => {
+  const pkg = JSON.parse(
+    transforms.packageJson(
+      JSON.stringify({
+        description: "the template",
+        license: "MIT",
+        scripts: {
+          validate: "stackra validate && node .github/scripts/example-drift.mjs",
+          changeset: "changeset",
+          "changeset:status": "changeset status",
+          verify: "stackra verify",
+        },
+        devDependencies: {
+          "@changesets/changelog-git": "catalog:release",
+          "@changesets/cli": "catalog:release",
+          oxfmt: "catalog:quality",
+        },
+        stackra: { layout: { allow: { apps: "a", starter: "b", "stackra.starter.yaml": "c" } } },
+      }),
+    ),
+  );
+  assert.deepEqual(pkg, {
+    description:
+      "A Stackra app: one pnpm and Turborepo workspace with a web console and one service.",
+    license: "UNLICENSED",
+    scripts: { validate: "stackra validate", verify: "stackra verify" },
+    devDependencies: { oxfmt: "catalog:quality" },
+    stackra: {
+      layout: { allow: { apps: "apps/console, this app's web console (Stackra ADR 0515)" } },
+    },
+  });
+  // A reshaped root file whose leftover the transform does not know fails loudly.
+  const rootPackage = JSON.parse(read("package.json"));
+  const withPackage = (change) => JSON.stringify(change(structuredClone(rootPackage)));
+  assert.throws(
+    () =>
+      transforms.packageJson(
+        withPackage((value) => {
+          value.scripts.check = "node .github/scripts/example-drift.mjs --all";
+          return value;
+        }),
+      ),
+    /package\.json.*example-drift/,
+  );
+  assert.throws(
+    () =>
+      transforms.packageJson(
+        withPackage((value) => {
+          value.scripts.release = "changeset publish";
+          return value;
+        }),
+      ),
+    /package\.json.*changeset/,
+  );
+  assert.throws(
+    () =>
+      transforms.packageJson(
+        withPackage((value) => {
+          value.devDependencies["@figentra-oss/flow"] = "catalog:";
+          return value;
+        }),
+      ),
+    /package\.json.*@figentra-oss/,
+  );
+  assert.throws(
+    () =>
+      transforms.lefthook(
+        `${read("lefthook.yml")}\npre-push:\n  jobs:\n    - run: npx fflow gate\n`,
+      ),
+    /lefthook\.yml.*fflow/,
+  );
+  assert.throws(
+    () =>
+      transforms.pnpmWorkspace(`${read("pnpm-workspace.yaml")}\n  "@figentra-oss/cli": 1.0.0\n`),
+    /@figentra-oss/,
+  );
+  assert.throws(
+    () => transforms.mcpYaml("mcpServers:\n  heroui-react:\n    command: npx\n"),
+    /no stackra server/,
+  );
+  const guards = {
+    ask: ["Bash(pnpm *bot:gh *repo delete*)", "mcp__encore-cloud__db_query"],
+    deny: [
+      "Bash(figentra bot *)",
+      "Read(~/Secrets-inbox/**)",
+      "mcp__linear__save_*",
+      "mcp__claude_ai_Linear",
+      "mcp__github",
+    ],
+  };
+  const rootSettings = {
+    env: {
+      GIT_EDITOR: "true",
+      GIT_AUTHOR_NAME: "bot",
+      GIT_AUTHOR_EMAIL: "bot@example.com",
+      GIT_COMMITTER_NAME: "bot",
+      GIT_COMMITTER_EMAIL: "bot@example.com",
+    },
+    permissions: {
+      allow: [
+        "mcp__linear__get_*",
+        "WebFetch(domain:linear.app)",
+        "mcp__stackra",
+        "Bash(jq *)",
+        ...UNUSED_ALLOWS,
+      ],
+      ...guards,
+    },
+    hooks: { PreToolUse: [] },
+    enableAllProjectMcpServers: true,
+  };
+  // Only allows leave: every ask and deny guard stays, Figentra's bot and Linear ones included.
+  assert.deepEqual(JSON.parse(transforms.claudeSettings(JSON.stringify(rootSettings))), {
+    env: { GIT_EDITOR: "true" },
+    permissions: { allow: ["mcp__stackra", "Bash(jq *)"], ...guards },
+  });
+  // An unused allow the root has already dropped is done: the app still allows none of them.
+  const withoutUnused = {
+    ...rootSettings,
+    permissions: {
+      ...rootSettings.permissions,
+      allow: rootSettings.permissions.allow.filter((rule) => !UNUSED_ALLOWS.includes(rule)),
+    },
+  };
+  assert.deepEqual(
+    JSON.parse(transforms.claudeSettings(JSON.stringify(withoutUnused))).permissions.allow,
+    ["mcp__stackra", "Bash(jq *)"],
+  );
+  // Figentra's name outside the guards is refused.
+  assert.throws(
+    () =>
+      transforms.claudeSettings(
+        JSON.stringify({ ...rootSettings, env: { ...rootSettings.env, OWNER: "figentra" } }),
+      ),
+    /outside the ask and deny guards/,
+  );
+});
+
+test("a tool config names of .agents/ only the folders a minimal app may add later", () => {
+  // The personas and the Encore reference are furniture, so their entries go, with the comments above them.
+  assert.equal(
+    transforms.withoutAgentPaths(
+      'a\n// personas\n// of the team\n".agents/agents/**",\n// kept\n"dist",\n',
+    ),
+    'a\n// kept\n"dist",\n',
+  );
+  assert.equal(
+    transforms.withoutAgentPaths("exclude:\n  - .agents/reference/**\nrun: x\n"),
+    "exclude:\nrun: x\n",
+  );
+  // Of `.agents/`, a config names only a folder the app may add later; a rule or skill there is not app code.
+  assert.equal(
+    transforms.withoutAgentPaths('// skills\n".agents/skills/**",\n".agents/models.yaml",\n'),
+    '// skills\n".agents/skills/**",\n',
+  );
+  for (const path of [".oxfmtrc.jsonc", ".oxlintrc.jsonc", "cspell.config.yaml", "lefthook.yml"])
+    for (const [, glob] of text(path).matchAll(/"?(\.agents\/[^"\s,]+)"?/g))
+      assert.ok(
+        LATER_AGENT_PATHS.includes(glob),
+        `${path} names ${glob}, a folder the app may add`,
+      );
+  assert.doesNotMatch(text("lefthook.yml"), /^ {6}exclude:\n(?! {8}- )/m);
+  // The app's oxfmt config: valid JSONC with no trailing comma, no example package (no `packages/`) and no drift check.
+  const oxfmt = text(".oxfmtrc.jsonc");
+  const config = JSON.parse(oxfmt.replaceAll(/^\s*\/\/.*$/gm, ""));
+  assert.ok(config.ignorePatterns.some((glob) => glob.startsWith("services/example/")));
+  assert.doesNotMatch(oxfmt, /example-drift|packages\/application\/example/);
+  assert.throws(
+    () => transforms.oxfmtConfig(`${read(".oxfmtrc.jsonc")}// see example-drift.mjs\n`),
+    /\.oxfmtrc\.jsonc.*example-drift/,
+  );
+});
+
+test("the manifest reader keeps to its YAML subset", () => {
+  assert.deepEqual(
+    readYamlSubset('a: 1\nb:\n  - "x" # c\n  - from: y\n    to: "z#"\nc:\n  d: e\n'),
+    {
+      a: 1,
+      b: ["x", { from: "y", to: "z#" }],
+      c: { d: "e" },
+    },
+  );
+  assert.throws(() => readYamlSubset("a: [x]\n"), /unsupported YAML/);
+  assert.throws(() => readYamlSubset("a: &x y\n"), /unsupported YAML/);
+});

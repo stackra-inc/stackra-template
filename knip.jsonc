@@ -41,10 +41,6 @@
       "entry": [".stackra/entry/*.ts", ".stackra/gen/*.ts", "stackra.config.ts", "src/*.module.ts"],
       // `.mail.tsx` bodies sit beside their notifications in resources/<model>/.
       "project": ["src/**/*.{ts,tsx}"]
-    },
-    "apps/docs": {
-      // Mintlify content is MDX rendered by the `mint` CLI; there is no JS entry.
-      "project": []
     }
   },
   "ignore": ["**/__tests__/fixtures/**"],

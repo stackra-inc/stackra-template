@@ -1,6 +1,6 @@
 <!--
 Stackra file contract:
-Purpose: the front page of an app made by `stackra create`: its name and description, a small block saying it is built with Stackra (the unmodified mark from .github/assets/brand/, its versions and an introduction; the app's owner may delete it), what it holds, how to start it, and every package.json script by group (a test holds the two equal).
+Purpose: the front page of an app made by `stackra create`: its name and description, a block saying it is built with Stackra (the unmodified Stackra banner from .github/assets/brand/, its versions and an introduction; the app's owner may delete it), what it holds, how to start it, and every package.json script by group (a test holds the two equal).
 Boundary: orientation only; the rules are AGENTS.md and the framework is the Stackra docs.
 Runtime: none (documentation)
 Governing contract: Stackra ADR 0515 (the starter's internal profile)
@@ -14,13 +14,11 @@ rename, replace or delete anything here.
 
 <!-- Built with Stackra: start. Delete from here to the end marker to drop this block. -->
 
-<p>
-  <a href="https://docs.stackra.figentra.com">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset=".github/assets/brand/stackra-horizontal.dark.en.svg" />
-      <img src=".github/assets/brand/stackra-horizontal.light.en.svg" alt="Stackra" height="32" />
-    </picture>
-  </a>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/brand/readme-banner-dark.png" />
+    <img src=".github/assets/brand/readme-banner-light.png" alt="Stackra. One backend, every surface." width="100%" />
+  </picture>
 </p>
 
 <p>

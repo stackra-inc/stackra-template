@@ -11,7 +11,7 @@
  *          driver choices in every environment, and its derived overlays match their root files; the docs app and
  *          the console are gone, no profile writes an `apps/` folder, `full` writes every other tracked path a
  *          profile may write, and no minimal file names the docs app; the opt-in
- *          `internal` profile keeps that setup but no licence, template brand images (only the Stackra mark and its
+ *          `internal` profile keeps that setup but no licence, template brand images (only the Stackra banner and its
  *          notice, for the README's Built with Stackra block, owner 2026-12-04), changesets or package release
  *          (INTERNAL_LEFT_OUT), every root and tooling path is a deliberate choice, each
  *          transform removes what it names even from a reshaped file or refuses it, every profile's spelling
@@ -59,6 +59,7 @@ const {
   TEMPLATE_BRAND_IMAGES,
   TEMPLATE_TOOLING,
   UNUSED_ALLOWS,
+  UNUSED_IN_APPS,
   deriveOverlays,
   edit,
   htmlTargets,
@@ -493,12 +494,13 @@ test("the derived overlays match their root files (run node .github/scripts/star
     );
 });
 
-test("every root and tooling path is a choice: written by minimal, Figentra's furniture, on demand or template-only", () => {
+test("every root and tooling path is a choice: written by minimal, furniture, on demand, unused or template-only", () => {
   const undecided = toolingPaths.filter(
     (path) =>
       !minimal.has(path) &&
       !matchesAny(path, FURNITURE) &&
       !matchesAny(path, ON_DEMAND) &&
+      !matchesAny(path, UNUSED_IN_APPS) &&
       !TEMPLATE_ONLY.has(path),
   );
   assert.deepEqual(undecided, []);
@@ -1228,6 +1230,7 @@ test("no app member is left: no profile has an apps/ folder and no minimal file 
         !path.startsWith("starter/") &&
         !TEMPLATE_ONLY.has(path) &&
         !matchesAny(path, TEMPLATE_TOOLING) &&
+        !matchesAny(path, UNUSED_IN_APPS) &&
         !full.has(path),
     ),
     [],
@@ -1309,7 +1312,11 @@ test("no profile writes what belongs to this repository alone", () => {
   }
   // `internal` and `full` take whole folders, so each excludes exactly that tooling (then `internal` what it leaves
   // out besides), and each entry is still there.
-  assert.deepEqual(manifest.profiles.full.exclude, TEMPLATE_TOOLING, "full excludes it");
+  assert.deepEqual(
+    manifest.profiles.full.exclude,
+    [...TEMPLATE_TOOLING, ...UNUSED_IN_APPS],
+    "full excludes it, then what no app uses",
+  );
   assert.deepEqual(
     manifest.profiles.internal.exclude,
     [...TEMPLATE_TOOLING, ...INTERNAL_LEFT_OUT],
@@ -1834,7 +1841,7 @@ test("every relative image, source and link of each created app's README is a fi
   }
 });
 
-test("a created app's README opens with its own title, then a small Built with Stackra block", () => {
+test("a created app's README opens with its own title, then a Built with Stackra block with the banner", () => {
   for (const [name, files] of PROFILES) {
     const page = read(files.get("README.md"));
     const [title, start, end] = ["# acme-platform\n", STRIP_START, STRIP_END].map((piece) =>
@@ -1847,12 +1854,22 @@ test("a created app's README opens with its own title, then a small Built with S
       `${name}: the block sits before the first section`,
     );
     const block = page.slice(start, end);
-    // A strip, not a banner: the mark at a small height, no template banner or social preview.
+    // The Stackra banner in the template front page's light and dark markup (owner, 2026-12-04), below the app's own
+    // title: no second heading, no social preview and no horizontal mark.
+    const picture =
+      /<picture>\s*<source media="\(prefers-color-scheme: dark\)" srcset="([^"]+)" \/>\s*<img src="([^"]+)"/;
+    assert.deepEqual(
+      picture.exec(block)?.slice(1),
+      picture.exec(read("README.md"))?.slice(1),
+      name,
+    );
     assert.match(
       block,
-      /<img src="\.github\/assets\/brand\/stackra-horizontal\.light\.en\.svg" [^>]*height="32"/,
+      /alt="Stackra\. One backend, every surface\." width="100%"/,
+      `${name}: the banner`,
     );
-    assert.doesNotMatch(block, /readme-banner|social-preview|<h1/);
+    assert.doesNotMatch(block, /stackra-horizontal|social-preview|<h1/);
+    assert.match(block, /may be shown only unmodified/, `${name}: the notice sentence`);
     assert.match(block, /One backend, every surface\./, `${name}: the tagline`);
     assert.match(block, /Delete it, or put your own brand here/, `${name}: the owner may drop it`);
   }
@@ -1861,7 +1878,7 @@ test("a created app's README opens with its own title, then a small Built with S
   assert.equal(fullBlock.replaceAll(/\s+/g, " "), strip(text("README.md")).replaceAll(/\s+/g, " "));
 });
 
-test("a profile that shows the Stackra mark ships the mark and its notice, and no template banner", () => {
+test("a profile that shows the Stackra banner ships it and its notice, and no unused mark", () => {
   for (const path of BRAND_MARKS) assert.ok(tracked.includes(path), `${path} is in the template`);
   for (const [name, files] of PROFILES) {
     const shows = read(files.get("README.md")).includes(STRIP_START);
@@ -1869,10 +1886,21 @@ test("a profile that shows the Stackra mark ships the mark and its notice, and n
       assert.equal(
         files.has(path),
         shows,
-        `${name} writes ${path} exactly when its README shows the mark`,
+        `${name} writes ${path} exactly when its README shows the banner`,
       );
+    // The horizontal mark the block showed before is named by no file of any profile, so none writes it.
+    for (const path of UNUSED_IN_APPS) {
+      assert.ok(tracked.includes(path), `${path} is still in the template`);
+      assert.ok(!files.has(path), `${name} never writes ${path}`);
+      for (const [target, source] of files)
+        if (!/\.(png|svg)$/.test(target))
+          assert.ok(
+            !read(source).includes(path.split("/").pop()),
+            `${name}: ${target} names ${path}`,
+          );
+    }
   }
-  // The template's own banners, social preview and lockups stay Figentra's furniture.
+  // The template's own social preview and lockups stay Figentra's furniture.
   for (const glob of TEMPLATE_BRAND_IMAGES) {
     const matched = tracked.filter((path) => matchesAny(path, [glob]));
     assert.ok(matched.length > 0, `${glob} matches a tracked file`);
@@ -1893,7 +1921,7 @@ test("the internal profile has no licence, template brand images, changesets or 
     "LICENSE",
     "NOTICE",
     ".github/assets/social-preview.png",
-    ".github/assets/brand/readme-banner-light.png",
+    ".github/assets/brand/stackra-horizontal.light.en.svg",
     ".changeset/config.json",
     ".github/workflows/release.yml",
     ".github/scripts/publish-service-contracts.sh",
@@ -1907,7 +1935,7 @@ test("the internal profile has no licence, template brand images, changesets or 
     [],
   );
   // The owner amended STA-2877 on 2026-12-04: of `.github/assets/`, an internal app ships exactly the unmodified
-  // Stackra mark and its notice (BRAND_MARKS), which its README's Built with Stackra block shows; never the MIT
+  // Stackra banner and its notice (BRAND_MARKS), which its README's Built with Stackra block shows; never the MIT
   // LICENSE or the root NOTICE.
   assert.deepEqual(
     [...internal.keys()].filter((path) => path.startsWith(".github/assets/")).toSorted(),

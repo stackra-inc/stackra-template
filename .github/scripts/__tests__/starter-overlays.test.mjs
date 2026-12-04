@@ -1005,8 +1005,8 @@ const MENTION_EXCEPTIONS = new Map([
     "full docs/template-guide.md catalog-latest",
     "the template guide ships whole in full (the owner's ruling); its catalog line describes the template",
   ],
-  // The agent guard's test ships byte for byte with the guard (it is frozen), and holds this repository's overlay
-  // check as a sample command the guard reads, not as a file the app runs.
+  // The agent guard's test ships to every profile as it is here, beside the guard, and holds this repository's
+  // overlay check as a sample command the guard reads, not as a file the app runs.
   ...PROFILES.map(([name]) => [
     `${name} .github/scripts/__tests__/agent-guard.test.mjs starter-overlays`,
     "the guard's test checks that the overlay check, an everyday command here, is allowed",

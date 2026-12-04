@@ -1,12 +1,14 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/streetsidesoftware/cspell/v10.4.0/packages/cspell-types/cspell.schema.json
 # Stackra file contract:
-# Purpose: spelling for code and docs, enforced on staged files by lefthook and on the whole
-#          repository by CI, and shown in the editor by Code Spell Checker. British English first
-#          (the docs' spelling), US English accepted, plus the project's own words below.
-#          The word list holds only words a checked file uses, in groups under a comment heading,
-#          each group sorted without regard to case. To add a word: first reword if the word is a
-#          typo or can be avoided, else add it to the group it belongs to, in order. A word no
-#          checked file uses any more goes.
+# Purpose: this app's spelling for code and docs, enforced on staged files by lefthook and on the
+#          whole repository by CI, and shown in the editor by Code Spell Checker. British English
+#          first (the docs' spelling), US English accepted, plus the app's own words below.
+#          The word list has three groups, each sorted without regard to case: the Stackra
+#          vocabulary, this app's name, and the words this app's files use. To add a word: first
+#          reword if the word is a typo or can be avoided; else add a name or concept of Stackra or
+#          of its stack to the Stackra vocabulary, which may hold words the app does not use yet
+#          and can be extended, and any other word to this app's words, in order. A word of this
+#          app's words that no file uses any more can go.
 # Boundary: dictionaries, ignores and project words only. A word goes here, never into a user's
 #           settings; a file is ignored only when it is generated, vendored or not English.
 # Runtime: node
@@ -50,9 +52,8 @@ ignoreRegExpList:
   # GitHub advisory ids (GHSA-xxxx-xxxx-xxxx), named beside the overrides that fix them.
   - "/GHSA(-[0-9a-z]{4}){3}/g"
 words:
-  # Stackra vocabulary: Stackra, the stack every Stackra app runs on and the framework's concepts,
-  # as Stackra core's own spelling list names them (Figentra's process words and plain English left
-  # out), and `mikro` for MikroORM's package scope. Every app gets this group whole, used or not.
+  # Stackra vocabulary: Stackra, the stack its apps run on and the framework's concepts, kept
+  # whether this app uses them yet or not. Extend it with the Stackra words the app meets.
   - changesets
   - commitlint
   - encore
@@ -87,125 +88,54 @@ words:
   - vitest
   - zitadel
   - zod
-  # The app's name: the root package name and the product key. `stackra create` writes the new
-  # app's own name and key here, so a hyphenated name (cspell checks its parts one by one) is a known
-  # word in the app.
+  # This app's name: its root package name and its product key, so a hyphenated name (cspell checks
+  # its parts one by one) is a known word.
   - acme
   - acme-platform
-  # Tools, libraries and services: product, package and config file names.
+  # This app's words: tools, terms and names its own files use.
   - axios
-  - betterstack
+  - bypassrls
   - cacache
-  - changeset
   - commitlintrc
-  - cosign
   - cyclonedx
-  - debezium
-  - elasticsuite
+  - deployable
   - esbuild
   - fflate
-  - infisical
+  - figentra
+  - gorhom
   - isbot
   - jsdom
-  - keygen
-  - lgtm
   - lhci
   - libxmljs
-  - meilisearch
-  - minimatch
-  - mkcert
-  - mmkv
-  - npmjs
-  - opencode
-  - opensearch
-  - otel
-  - otlp
-  - oxfmtrc
-  - oxlintrc
-  - posthog
-  - pressable
-  - protobufjs
-  - pulumi
-  - redpanda
-  - sentryclirc
-  - shellcheck
-  - shfmt
-  - smol
-  - spicedb
-  - syft
-  - tauri
-  - testflight
-  - trivy
-  - tsgo
-  - typegen
-  - typesense
-  - undici
-  - upstash
-  - valkey
-  - vite
-  - worklets
-  - zizmor
-  # Domain terms: security, operations, data protection, accessibility and engineering words.
-  - codemod
-  - deployable
-  - docblock
-  - docblocks
-  - dtos
-  - frontmatter
-  - hsts
-  - negotiables
-  - nnnn
-  - nonprod
-  - paginators
-  - PDPL
-  - pitr
-  - precaching
-  - prerender
-  - provenanced
-  - retryable
-  - sbom
-  - slis
-  - slos
-  - stylesheet
-  - typecheck
-  - udid
-  - wcag
-  - worktrees
-  # Code words: Postgres catalog columns, roles and extensions, shell builtins and options, jq
-  # functions and the health endpoints.
-  - bypassrls
-  - citext
-  - compgen
-  - esac
-  - getenv
-  - healthz
-  - inplace
-  - ltree
+  - lukekarrys
   - mapfile
+  - minimatch
+  - mmkv
   - nobypassrls
   - nologin
   - nspname
-  - oneline
-  - osascript
-  - pgaudit
-  - pgcrypto
-  - pgvector
-  - pipefail
-  - procinfo
-  - readyz
+  - opencode
+  - oxfmtrc
+  - oxlintrc
+  - PDPL
+  - posthog
+  - precaching
+  - protobufjs
+  - provenanced
   - regclass
   - relforcerowsecurity
   - relrowsecurity
+  - retryable
   - rolname
-  - startswith
-  - stmts
-  - trgm
-  - varchar
-  - ZDOTDIR
-  # People and handles: npm scopes and GitHub accounts named in pins and ignores.
-  - encoredev
-  - gorhom
-  - lukekarrys
   - sbdchd
-  # This template's own terms: Figentra, which builds Stackra and this template.
-  - figentra
+  - sbom
+  - smol
+  - stmts
+  - stylesheet
+  - typecheck
+  - typegen
+  - undici
+  - varchar
+  - vite
+  - worklets
+  - worktrees

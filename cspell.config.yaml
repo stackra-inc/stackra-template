@@ -3,12 +3,17 @@
 # Purpose: spelling for code and docs, enforced on staged files by lefthook and on the whole
 #          repository by CI, and shown in the editor by Code Spell Checker. British English first
 #          (the docs' spelling), US English accepted, plus the project's own words below.
-#          The word list holds only words a checked file uses, in groups under a comment heading,
-#          each group sorted without regard to case. To add a word: first reword if the word is a
-#          typo or can be avoided, else add it to the group it belongs to, in order. A word no
-#          checked file uses any more goes.
+#          The word list holds only words a checked file uses (the Stackra vocabulary and the app's
+#          name aside), in groups under a comment heading, each group sorted without regard to case.
+#          To add a word: first reword if the word is a typo or can be avoided, else add it to the
+#          group it belongs to, in order. A word no checked file uses any more goes. The script
+#          tests (.github/scripts/__tests__/starter-overlays.test.mjs) hold these rules.
 # Boundary: dictionaries, ignores and project words only. A word goes here, never into a user's
-#           settings; a file is ignored only when it is generated, vendored or not English.
+#           settings; a file is ignored only when it is generated, vendored or not English. Each
+#           starter profile's list (starter/<profile>/cspell.config.yaml) is written from this one
+#           by .github/scripts/starter-overlays.mjs: these settings, the Stackra vocabulary and the
+#           app's name whole (groups it finds by their headings), and of the other groups only the
+#           words the profile's own checked files use.
 # Runtime: node
 # Governing contract: Stackra ADR 0300 decision 5 (enforced spell checking, British English with
 #                     the en fallback), Stackra ADR 0007 (documentation standard)

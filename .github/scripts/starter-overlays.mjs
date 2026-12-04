@@ -27,7 +27,10 @@
  *          `full` release.yml (no job that publishes this template) and the launch files (its two surfaces). An
  *          internal app also has no brand images, NOTICE, licence, changesets or package release
  *          (INTERNAL_LEFT_OUT), so its package.json is `UNLICENSED` and its CONTRIBUTING.md, pull request
- *          template and .gitattributes drop what names them.
+ *          template and .gitattributes drop what names them. Every profile's spelling list (cspell.config.yaml)
+ *          is written from the root one by `spellingOverlays`, after the other overlays: the app's own header,
+ *          the root settings, the Stackra vocabulary and the app's name whole, and of the other words only those
+ *          the profile's own checked files use.
  * Boundary: reads the root files and writes `starter/<profile>/<path>` (or, with `--check`, writes nothing and exits
  *           1 listing each overlay that differs from what it derives). A JSON or JSONC source carries
  *           OVERLAY_SUFFIX, so core's `json-configs` check, which allows those names only at fixed paths, has nothing
@@ -1467,7 +1470,7 @@ const DERIVED = [
   { path: "CLAUDE.md", derive: claudeMd },
   { path: ".oxfmtrc.jsonc", derive: oxfmtConfig },
   { path: ".oxlintrc.jsonc", derive: agentConfig(".oxlintrc.jsonc") },
-  { path: "cspell.config.yaml", derive: agentConfig("cspell.config.yaml") },
+  // Every profile's cspell.config.yaml comes from spellingOverlays, which reads the profile's other files.
   { path: ".claude/launch.json", derive: launchJson, json: true },
   { path: ".vscode/tasks.json", derive: vscodeTasks },
   { path: ".vscode/settings.json", derive: vscodeSettings },
@@ -1599,6 +1602,364 @@ function sameOverlay(committed, overlay) {
   }
 }
 
+/*
+ * Each profile's spelling word list (cspell.config.yaml). The root list is grouped under comment headings; this
+ * part writes, for every profile, a list that holds the root's Stackra vocabulary whole (words an app meets as soon
+ * as it grows, used or not), the app's name (which `stackra create` renames), and of every other root group only the
+ * words the profile's own checked files use, merged into one sorted group. Words that cspell accepts only in some
+ * files (the root's `overrides`) keep their file globs, with only the words those files of the profile use.
+ */
+
+/** The spelling config, at the root of the template and of every app. */
+const SPELLING_CONFIG = "cspell.config.yaml";
+
+/**
+ * The root list's group headings this part reads, each the first comment line of its group up to the first colon:
+ * the Stackra vocabulary (copied whole) and the app's name (copied whole, renamed by `stackra create`). Every other
+ * group is filtered to the words the profile uses.
+ */
+const SPELLING_GROUPS = { vocabulary: "Stackra vocabulary", name: "The app's name" };
+
+/**
+ * A fixed app name for the rename list while a profile's word use is measured: the rename turns the template's
+ * Figentra package scope into the app's own, so a word only that scope holds is not counted as the app's.
+ */
+const SPELLING_SAMPLE_NAME = "app";
+
+/** The header of an app's word list: it is the app's own file, so it says nothing of where it came from. */
+const APP_SPELLING_HEADER = `# yaml-language-server: $schema=https://raw.githubusercontent.com/streetsidesoftware/cspell/v10.4.0/packages/cspell-types/cspell.schema.json
+# Stackra file contract:
+# Purpose: this app's spelling for code and docs, enforced on staged files by lefthook and on the
+#          whole repository by CI, and shown in the editor by Code Spell Checker. British English
+#          first (the docs' spelling), US English accepted, plus the app's own words below.
+#          The word list has three groups, each sorted without regard to case: the Stackra
+#          vocabulary, this app's name, and the words this app's files use. To add a word: first
+#          reword if the word is a typo or can be avoided; else add a name or concept of Stackra or
+#          of its stack to the Stackra vocabulary, which may hold words the app does not use yet
+#          and can be extended, and any other word to this app's words, in order. A word of this
+#          app's words that no file uses any more can go.
+# Boundary: dictionaries, ignores and project words only. A word goes here, never into a user's
+#           settings; a file is ignored only when it is generated, vendored or not English.
+# Runtime: node
+# Governing contract: Stackra ADR 0300 decision 5 (enforced spell checking, British English with
+#                     the en fallback), Stackra ADR 0007 (documentation standard)
+`;
+
+/** The headings of an app's three groups, in the order its list has them. */
+const APP_SPELLING_HEADINGS = {
+  vocabulary: [
+    "# Stackra vocabulary: Stackra, the stack its apps run on and the framework's concepts, kept",
+    "# whether this app uses them yet or not. Extend it with the Stackra words the app meets.",
+  ],
+  name: [
+    "# This app's name: its root package name and its product key, so a hyphenated name (cspell checks",
+    "# its parts one by one) is a known word.",
+  ],
+  words: ["# This app's words: tools, terms and names its own files use."],
+};
+
+/** A word list's order: without regard to case, then by code unit. */
+const byWord = (a, b) => {
+  const [x, y] = [a.toLowerCase(), b.toLowerCase()];
+  return x === y ? (a < b ? -1 : a > b ? 1 : 0) : x < y ? -1 : 1;
+};
+
+/** A word as a YAML list item: plain when it is letters, digits and hyphens, else double-quoted. */
+const wordItem = (indent, word) =>
+  `${indent}- ${/^[\w-]+$/.test(word) ? word : JSON.stringify(word)}`;
+
+/** A word group as YAML lines: its heading comments, then its words, at the word list's indent. */
+const wordBlock = (heading, words) => [
+  ...heading.map((line) => `  ${line}`),
+  ...words.map((word) => wordItem("  ", word)),
+];
+
+/** A YAML list item's scalar, quoted or plain. */
+const itemValue = (line) => {
+  const value = line.replace(/^\s*- /, "").trim();
+  return /^["']/.test(value) ? value.slice(1, -1) : value;
+};
+
+/**
+ * Splits a cspell config into its parts: the header (the comment lines before `version:`), the settings (from
+ * `version:` up to `words:`), the word groups and the per-file overrides. A group is a run of comment lines (its
+ * heading) and the list items under it; its name is its first heading line up to the first colon.
+ * @param text - the config's text, written in the shape this repository uses.
+ * @returns `{ header, settings, groups: [{ name, heading, words }], overrides: [{ heading, filenames, words }] }`.
+ * @throws Error when the config has no `version:` or `words:` line, or a word outside a group.
+ * @example
+ * spellingParts('version: "0.2"\nwords:\n  # A: b\n  - c\n').groups; // [{ name: "A", heading: ["# A: b"], words: ["c"] }]
+ */
+function spellingParts(text) {
+  const lines = text.replace(/\n$/, "").split("\n");
+  const version = lines.indexOf('version: "0.2"');
+  const words = lines.indexOf("words:");
+  const overridesAt = lines.indexOf("overrides:");
+  anchored(SPELLING_CONFIG, [
+    ...(version === -1 ? ['`version: "0.2"`'] : []),
+    ...(words === -1 ? ["`words:`"] : []),
+  ]);
+  const end = overridesAt === -1 ? lines.length : overridesAt;
+  const groups = [];
+  let heading = [];
+  for (const line of lines.slice(words + 1, end)) {
+    if (/^ {2}#/.test(line)) {
+      // A comment after a word starts the next group's heading.
+      if (heading.length === 0 || groups.at(-1)?.heading === heading) heading = [];
+      heading.push(line.trim());
+    } else if (/^ {2}- /.test(line)) {
+      if (heading.length === 0)
+        throw new Error(`${SPELLING_CONFIG}: ${line.trim()} has no heading`);
+      if (groups.at(-1)?.heading !== heading)
+        groups.push({ name: heading[0].replace(/^# /, "").split(":")[0], heading, words: [] });
+      groups.at(-1).words.push(itemValue(line));
+    } else throw new Error(`${SPELLING_CONFIG}: unexpected line in words: ${line}`);
+  }
+  // Each override: its heading comments, its `filename:` globs and its `words:`, at the indents written here.
+  const overrides = [];
+  let at = null;
+  let list = null;
+  for (const line of overridesAt === -1 ? [] : lines.slice(overridesAt + 1)) {
+    if (/^ {2}#/.test(line)) {
+      if (at === null || at.words.length > 0)
+        overrides.push((at = { heading: [], filenames: [], words: [] }));
+      at.heading.push(line.trim());
+    } else if (/^ {2}- filename:$/.test(line)) list = "filenames";
+    else if (/^ {4}words:$/.test(line)) list = "words";
+    else if (/^ {6}- /.test(line) && at !== null && list !== null) at[list].push(itemValue(line));
+    else throw new Error(`${SPELLING_CONFIG}: unexpected line in overrides: ${line}`);
+  }
+  return {
+    header: lines.slice(0, version).join("\n"),
+    settings: lines.slice(version, words).join("\n"),
+    groups,
+    overrides,
+  };
+}
+
+/**
+ * The text of a spelling config as cspell reads it for words: everything but the list items of its word lists, which
+ * declare words and use none.
+ * @param text - a cspell config's text.
+ * @returns the text without those items.
+ */
+const spellingConfigText = (text) => {
+  const [before, after = ""] = text.split("\nwords:\n");
+  return `${before}\n${after.replaceAll(/^ {2,}- .*$/gm, "")}`;
+};
+
+/**
+ * The text cspell reads for words: without the regions between `cspell:disable` and `cspell:enable` (or the end).
+ * @param text - a file's text.
+ * @returns the text it checks.
+ */
+function spellingText(text) {
+  let out = "";
+  let rest = text;
+  for (
+    let at = rest.search(/cspell:disable(?!-)/);
+    at !== -1;
+    at = rest.search(/cspell:disable(?!-)/)
+  ) {
+    out += rest.slice(0, at);
+    const enable = rest.indexOf("cspell:enable", at);
+    rest = enable === -1 ? "" : rest.slice(enable);
+  }
+  return out + rest;
+}
+
+/**
+ * The words a text uses, lower case, as cspell splits it: each run of letters (apostrophes inside it), and the parts
+ * of a camel-case run.
+ * @param text - the text.
+ * @returns the set of words.
+ * @example
+ * spellingWords("mikroOrm x"); // Set { "mikroorm", "mikro", "orm", "x" }
+ */
+function spellingWords(text) {
+  const words = new Set();
+  for (const [run] of text.matchAll(/\p{L}(?:[\p{L}'’]*\p{L})?/gu)) {
+    words.add(run.toLowerCase());
+    for (const part of run.split(/(?<=\p{Ll})(?=\p{Lu})|(?<=\p{Lu})(?=\p{Lu}\p{Ll})/u))
+      words.add(part.toLowerCase());
+  }
+  return words;
+}
+
+/**
+ * Whether a list word is used by a text: a word of letters by the text's words, a word with a hyphen or digit (which
+ * cspell checks in parts) by its literal text.
+ * @param word - the list word.
+ * @param words - the text's words (`spellingWords`).
+ * @param text - the text, lower case.
+ * @returns true when used.
+ */
+const usesWord = (word, words, text) =>
+  /^[\p{L}'’]+$/u.test(word) ? words.has(word.toLowerCase()) : text.includes(word.toLowerCase());
+
+/**
+ * The files the spelling check of a tree reads, with the text it reads in each: those with an extension of the
+ * `spell` script's glob that no `ignorePaths` entry matches (an entry without a slash matches at any depth), the
+ * regions under `cspell:disable` dropped, and of a spelling config only what declares no word.
+ * @param files - target path to its text, for every file of the tree.
+ * @param spellScript - the tree's `spell` package.json script.
+ * @param settings - the settings part of the tree's spelling config (`spellingParts`).
+ * @returns target path to the text checked.
+ * @throws Error when the script has no `**\/*.{...}` glob.
+ */
+function spellingChecked(files, spellScript, settings) {
+  const glob = /\*\*\/\*\.\{([^}]+)\}/.exec(spellScript ?? "");
+  if (glob === null) throw new Error(`the spell script has no **/*.{...} glob: ${spellScript}`);
+  const extensions = glob[1].split(",");
+  const ignores = (/^ignorePaths:\n((?: {2}.*\n?)*)/m.exec(settings)?.[1] ?? "")
+    .split("\n")
+    .filter((line) => /^ {2}- /.test(line))
+    .map((line) => itemValue(line))
+    .map((path) => (path.replace(/\/$/, "").includes("/") ? path : `**/${path}`));
+  const checked = new Map();
+  for (const [target, text] of files) {
+    if (!extensions.some((extension) => target.endsWith(`.${extension}`))) continue;
+    if (matchesAny(target, ignores)) continue;
+    const name = target.split("/").at(-1);
+    checked.set(target, spellingText(name === SPELLING_CONFIG ? spellingConfigText(text) : text));
+  }
+  return checked;
+}
+
+/**
+ * Of a list of words, the ones the texts use, sorted.
+ * @param words - the candidate words.
+ * @param texts - the checked texts.
+ * @returns the words used, in `byWord` order.
+ */
+function wordsUsed(words, texts) {
+  const used = new Set();
+  for (const text of texts) {
+    const found = spellingWords(text);
+    const lower = text.toLowerCase();
+    for (const word of words) if (usesWord(word, found, lower)) used.add(word);
+  }
+  return [...used].toSorted(byWord);
+}
+
+/**
+ * A profile's spelling config: the root's settings (a minimal app's without the `.agents/` entries it drops, as
+ * `agentConfig` does for the other tool configs), the root's Stackra vocabulary and app name whole, the words of the
+ * root's other groups that the profile's checked files use, and each root override whose files the profile ships,
+ * with the words those files use.
+ * @param profile - the profile's name.
+ * @param root - the root cspell.config.yaml.
+ * @param files - target path to text for every other file the profile writes, as `stackra create` writes it.
+ * @returns the profile's cspell.config.yaml.
+ * @throws Error when the root list lacks the Stackra vocabulary or the app's name.
+ */
+function profileSpelling(profile, root, files) {
+  const parts = spellingParts(root);
+  const group = (name) => parts.groups.find((entry) => entry.name === name);
+  anchored(
+    SPELLING_CONFIG,
+    Object.values(SPELLING_GROUPS)
+      .filter((name) => group(name) === undefined)
+      .map((name) => `"${name}" group`),
+  );
+  const settings =
+    profile === "minimal" ? agentConfig(SPELLING_CONFIG)(parts.settings) : parts.settings;
+  const vocabulary = group(SPELLING_GROUPS.vocabulary).words;
+  const name = group(SPELLING_GROUPS.name).words;
+  // The app's own config is checked too: its header, settings and headings use words like any file.
+  const skeleton = [
+    APP_SPELLING_HEADER,
+    settings,
+    ...Object.values(APP_SPELLING_HEADINGS).flat(),
+    ...parts.overrides.flatMap((override) => override.heading),
+  ].join("\n");
+  const checked = spellingChecked(
+    new Map([...files, [SPELLING_CONFIG, skeleton]]),
+    JSON.parse(files.get("package.json")).scripts?.spell,
+    settings,
+  );
+  const known = new Set([...vocabulary, ...name].map((word) => word.toLowerCase()));
+  const candidates = parts.groups
+    .filter((entry) => !Object.values(SPELLING_GROUPS).includes(entry.name))
+    .flatMap((entry) => entry.words)
+    .filter((word) => !known.has(word.toLowerCase()));
+  const words = wordsUsed(candidates, checked.values());
+  const overrides = parts.overrides.flatMap((override) => {
+    const texts = [...checked].filter(([target]) => matchesAny(target, override.filenames));
+    const used = wordsUsed(
+      override.words,
+      texts.map(([, text]) => text),
+    );
+    if (used.length === 0) return [];
+    return [
+      ...override.heading.map((line) => `  ${line}`),
+      "  - filename:",
+      ...override.filenames.map((glob) => wordItem("      ", glob)),
+      "    words:",
+      ...used.map((word) => wordItem("      ", word)),
+    ];
+  });
+  const text = [
+    APP_SPELLING_HEADER.replace(/\n$/, ""),
+    settings,
+    "words:",
+    ...wordBlock(APP_SPELLING_HEADINGS.vocabulary, vocabulary.toSorted(byWord)),
+    ...wordBlock(APP_SPELLING_HEADINGS.name, name.toSorted(byWord)),
+    ...wordBlock(APP_SPELLING_HEADINGS.words, words),
+    ...(overrides.length > 0 ? ["overrides:", ...overrides] : []),
+  ].join("\n");
+  return `${text}\n`;
+}
+
+/**
+ * Every profile's spelling config, from the root one and the files the profile writes, renamed as `stackra create`
+ * renames them (with SPELLING_SAMPLE_NAME). Kept apart from DERIVED because it reads every file of the profile, the
+ * other overlays included: run it after they are written.
+ * @param read - returns a file's text by path from the repository root.
+ * @param tracked - the template's tracked paths.
+ * @param manifest - the parsed stackra.starter.yaml.
+ * @returns each profile's overlay, shaped as `deriveOverlays` returns them.
+ * @throws Error when a profile has no spelling overlay.
+ */
+function spellingOverlays(read, tracked, manifest) {
+  const values = {
+    name: SPELLING_SAMPLE_NAME,
+    scope: `@${SPELLING_SAMPLE_NAME}`,
+    key: SPELLING_SAMPLE_NAME.replaceAll(/[^a-z0-9]/g, ""),
+  };
+  const renamed = (text) =>
+    (manifest.rename ?? []).reduce(
+      (body, { from, to }) =>
+        body.replaceAll(
+          from,
+          to.replaceAll(/\{(\w+)\}/g, (_, token) => values[token] ?? ""),
+        ),
+      text,
+    );
+  return Object.keys(manifest.profiles).map((profile) => {
+    const files = profileFiles(manifest, profile, tracked);
+    const source = files.get(SPELLING_CONFIG);
+    if (source !== overlaySource(`starter/${profile}`, SPELLING_CONFIG))
+      throw new Error(`stackra.starter.yaml: ${profile} has no ${SPELLING_CONFIG} overlay`);
+    const texts = new Map();
+    for (const [target, from] of files) {
+      if (target === SPELLING_CONFIG) continue;
+      const text = read(from);
+      // Binary files (images, fonts) hold no words, and `stackra create` does not rename them.
+      if (!text.includes("\0")) texts.set(target, renamed(text));
+    }
+    const text = profileSpelling(profile, read(SPELLING_CONFIG), texts);
+    return {
+      profile,
+      path: SPELLING_CONFIG,
+      source,
+      text: profile === "minimal" ? clean(SPELLING_CONFIG, text) : text,
+      json: false,
+      markdown: false,
+    };
+  });
+}
+
 /** What the tests reach. */
 export const STARTER_OVERLAYS = {
   DEV_SERVERS,
@@ -1611,6 +1972,7 @@ export const STARTER_OVERLAYS = {
   OVERLAY_DIR,
   OVERLAY_SUFFIX,
   DERIVED,
+  SPELLING_GROUPS,
   TEMPLATE_PIECES,
   TEMPLATE_TOOLING,
   UNUSED_ALLOWS,
@@ -1621,6 +1983,7 @@ export const STARTER_OVERLAYS = {
   profileFiles,
   readYamlSubset,
   sameOverlay,
+  spelling: { byWord, spellingChecked, spellingOverlays, spellingParts, wordsUsed },
   table,
   transforms: {
     ciWorkflow,
@@ -1676,15 +2039,16 @@ function formatted(root, target, text) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const root = process.cwd();
   const check = process.argv.includes("--check");
-  const overlays = deriveOverlays((path) => readFileSync(join(root, path), "utf8"));
+  const read = (path) => readFileSync(join(root, path), "utf8");
   const stale = [];
-  for (const overlay of overlays) {
+  /** Writes an overlay that differs from its committed file, or with `--check` records it as stale. */
+  const settle = (overlay) => {
     const file = join(root, overlay.source);
     const committed = existsSync(file) ? readFileSync(file, "utf8") : undefined;
-    if (sameOverlay(committed, overlay)) continue;
+    if (sameOverlay(committed, overlay)) return;
     if (check) {
       stale.push(overlay.source);
-      continue;
+      return;
     }
     mkdirSync(dirname(file), { recursive: true });
     // Only JSON and Markdown are compared without their layout, so only they may be reformatted; the rest is
@@ -1692,7 +2056,21 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     const reformat = overlay.json || overlay.markdown;
     writeFileSync(file, reformat ? formatted(root, overlay.path, overlay.text) : overlay.text);
     console.log(`wrote ${overlay.source}`);
-  }
+  };
+  for (const overlay of deriveOverlays(read)) settle(overlay);
+  // The word lists read every file a profile writes, the overlays above included, so they are derived only once
+  // those are written (`spellingOverlays`), from the files git tracks.
+  const git = spawnSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" });
+  if (git.status !== 0) throw new Error(`git ls-files failed: ${git.stderr}`);
+  const tracked = git.stdout
+    .split("\0")
+    .filter((path) => path !== "" && existsSync(join(root, path)));
+  for (const overlay of spellingOverlays(
+    read,
+    tracked,
+    readYamlSubset(read("stackra.starter.yaml")),
+  ))
+    settle(overlay);
   if (check) {
     for (const source of stale)
       console.error(

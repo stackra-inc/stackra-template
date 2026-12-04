@@ -13,7 +13,10 @@
  *          `internal` profile keeps that setup but no licence, brand images, changesets or package release
  *          (INTERNAL_LEFT_OUT), every root and tooling path is a deliberate choice, each
  *          transform removes what it names even from a reshaped file or refuses it, every profile's spelling
- *          words hold the created app's name and key once renamed, and no file under `starter/` has a name core's
+ *          words hold the created app's name and key once renamed, each profile's spelling list is what the script
+ *          writes, every spelling list (the root's and each app's) holds, besides the Stackra vocabulary and the
+ *          app's name, only words a file its check reads uses, sorted within each group and none twice, and no
+ *          file under `starter/` has a name core's
  *          `json-configs` check would flag. No profile writes this repository's own tooling (TEMPLATE_TOOLING) or a
  *          file that names it or the starter, each profile's root scripts start a tool it has on files it ships,
  *          its launch files name only its dev servers, `full`'s release workflow has no job that publishes this
@@ -42,6 +45,7 @@ const {
   OVERLAY_DIR,
   OVERLAY_SUFFIX,
   DERIVED,
+  SPELLING_GROUPS,
   TEMPLATE_TOOLING,
   UNUSED_ALLOWS,
   deriveOverlays,
@@ -51,6 +55,7 @@ const {
   profileFiles,
   readYamlSubset,
   sameOverlay,
+  spelling,
   transforms,
 } = STARTER_OVERLAYS;
 
@@ -660,9 +665,11 @@ const HAND_WRITTEN = {
 };
 
 test("every hand-written overlay of the minimal profile has a test", () => {
-  const derived = new Set(
-    DERIVED.filter(({ profile = "minimal" }) => profile === "minimal").map(({ path }) => path),
-  );
+  // The spelling list is derived too, by spellingOverlays rather than DERIVED.
+  const derived = new Set([
+    ...DERIVED.filter(({ profile = "minimal" }) => profile === "minimal").map(({ path }) => path),
+    "cspell.config.yaml",
+  ]);
   const handWritten = Object.keys(manifest.profiles.minimal.overlay).filter(
     (target) => !derived.has(target),
   );
@@ -892,6 +899,106 @@ test("a created app's spelling words hold its name and its key, so a hyphenated 
           `${profile} app ${name} knows ${word}`,
         );
     }
+  }
+});
+
+test("each profile's spelling list is what the script writes (run node .github/scripts/starter-overlays.mjs)", () => {
+  const lists = spelling.spellingOverlays(read, tracked, manifest);
+  assert.deepEqual(
+    lists.map((list) => list.profile),
+    Object.keys(manifest.profiles),
+  );
+  for (const list of lists)
+    assert.ok(
+      sameOverlay(existsSync(list.source) ? read(list.source) : undefined, list),
+      `${list.source} is stale`,
+    );
+});
+
+/**
+ * The trees whose spelling lists are held to their use: the template itself, and each profile's app as `stackra
+ * create` writes it (renamed with a hyphenated name, the case cspell splits), each with the texts of its files
+ * (binary files left out) and its own spelling config.
+ */
+const SPELLING_TREES = [
+  ["the template", new Map(tracked.map((path) => [path, path]))],
+  ["minimal", minimal],
+  ["internal", internal],
+  ["full", full],
+].map(([name, files]) => {
+  const texts = new Map();
+  for (const [target, source] of files) {
+    const body = read(source);
+    if (!body.includes("\0"))
+      texts.set(target, name === "the template" ? body : renamed(body, "northwind-field-ops"));
+  }
+  return [name, texts];
+});
+
+test("every spelling list holds only words its tree's checked files use, each group sorted, no word twice", () => {
+  const { byWord, spellingChecked, spellingParts, wordsUsed } = spelling;
+  const rootVocabulary = spellingParts(read("cspell.config.yaml")).groups.find(
+    (group) => group.name === SPELLING_GROUPS.vocabulary,
+  );
+  assert.ok(rootVocabulary?.words.length > 0, "the root list has a Stackra vocabulary group");
+  for (const [name, texts] of SPELLING_TREES) {
+    // In an app the list's own name group holds the renamed name, so the template's text is read for its shape.
+    const config = texts.get("cspell.config.yaml");
+    const parts = spellingParts(config);
+    const checked = spellingChecked(
+      texts,
+      JSON.parse(texts.get("package.json")).scripts.spell,
+      parts.settings,
+    );
+    // No word twice; in an app the name and the key are one word when the name has no hyphen.
+    const all = parts.groups
+      .filter((group) => name === "the template" || !/\bname\b/.test(group.name))
+      .flatMap((group) => group.words.map((word) => word.toLowerCase()));
+    assert.deepEqual(
+      all.filter((word, at) => all.indexOf(word) !== at),
+      [],
+      `${name}: no word twice`,
+    );
+    for (const group of parts.groups) {
+      // The name group is the one `stackra create` renames, so it is held only before the rename.
+      const named = /\bname\b/.test(group.name);
+      if (!named || name === "the template")
+        assert.deepEqual(
+          group.words,
+          group.words.toSorted(byWord),
+          `${name}: ${group.name} sorted`,
+        );
+      // The Stackra vocabulary is kept whether used or not, and the name whatever the app's files say.
+      if (group.name === SPELLING_GROUPS.vocabulary || named) continue;
+      const unused = group.words.filter(
+        (word) => !wordsUsed([word], checked.values()).includes(word),
+      );
+      assert.deepEqual(unused, [], `${name}: every word of ${group.name} is used`);
+    }
+    for (const override of parts.overrides) {
+      assert.deepEqual(override.words, override.words.toSorted(byWord), `${name}: override sorted`);
+      assert.equal(new Set(override.words).size, override.words.length, `${name}: override once`);
+      const files = [...checked].filter(([target]) => matchesAny(target, override.filenames));
+      assert.ok(files.length > 0, `${name}: ${override.filenames.join(", ")} are checked files`);
+      assert.deepEqual(
+        override.words.filter(
+          (word) =>
+            !wordsUsed(
+              [word],
+              files.map(([, body]) => body),
+            ).includes(word),
+        ),
+        [],
+        `${name}: every word of the override for ${override.filenames.join(", ")} is used there`,
+      );
+    }
+    // An app keeps the root's Stackra vocabulary whole.
+    if (name !== "the template")
+      assert.deepEqual(
+        parts.groups.find((group) => group.name === SPELLING_GROUPS.vocabulary)?.words,
+        rootVocabulary.words.toSorted(byWord),
+        `${name}: the Stackra vocabulary is the root's`,
+      );
   }
 });
 

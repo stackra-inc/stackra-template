@@ -190,6 +190,8 @@ profiles:
       .github/workflows/README.md: starter/internal/.github/workflows/README.md
       .github/workflows/ci.yml: starter/internal/.github/workflows/ci.yml
       .oxfmtrc.jsonc: starter/internal/.oxfmtrc.jsonc.overlay
+      # The Stackra vocabulary and the words this profile's own files use (spellingOverlays).
+      cspell.config.yaml: starter/internal/cspell.config.yaml
   full:
     # Everything tracked but `apps/` (ADR 0515 decision 6: no app member here, so no `apps/` folder; the surfaces
     # and the mobile app come from the root runway), with Figentra's setup, as `internal`. The dot folders are named
@@ -236,3 +238,5 @@ profiles:
       .oxfmtrc.jsonc: starter/full/.oxfmtrc.jsonc.overlay
       .claude/launch.json: starter/full/.claude/launch.json.overlay
       .vscode/tasks.json: starter/full/.vscode/tasks.json.overlay
+      # The Stackra vocabulary and the words this profile's own files use (spellingOverlays).
+      cspell.config.yaml: starter/full/cspell.config.yaml

@@ -194,7 +194,8 @@ words:
   - wcag
   - worktrees
   # Code words: Postgres catalog columns, roles and extensions, shell builtins, commands and options,
-  # git, tar and jq words, editor settings, cache eviction policies and the health endpoints.
+  # git, tar and jq words, editor settings, cache eviction policies, the health endpoints and the
+  # OSV-Scanner ignore table (`IgnoredVulns`).
   - allkeys
   - argjson
   - auxe
@@ -234,6 +235,7 @@ words:
   - untar
   - ustar
   - varchar
+  - Vulns
   - ZDOTDIR
   # People and handles: npm scopes and GitHub accounts named in pins and ignores.
   - encoredev

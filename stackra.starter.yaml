@@ -114,8 +114,6 @@ profiles:
       services/README.md: starter/minimal/services/README.md
       assets/README.md: starter/minimal/assets/README.md
       AGENTS.md: starter/minimal/AGENTS.md
-      # The dependency scan's ignores, none in a new app.
-      osv-scanner.toml: starter/minimal/osv-scanner.toml
       # The Stackra scopes only; no Figentra scope.
       .npmrc: starter/minimal/.npmrc
       # Derived from the root files by .github/scripts/starter-overlays.mjs.
@@ -165,8 +163,8 @@ profiles:
     # This repository's own tooling (TEMPLATE_TOOLING in .github/scripts/starter-overlays.mjs): the overlay, pack,
     # drift and catalog scripts with their tests, the workflows that test the starter and bump the catalog, the
     # secret-scan fingerprints of its history and the agent guard's corpus. Then what an internal app does not have
-    # (INTERNAL_LEFT_OUT): the template's own brand images (social preview, lockups) and the horizontal mark no app
-    # uses (UNUSED_IN_APPS), the root NOTICE and the licence (it is UNLICENSED), and the package release with its
+    # (INTERNAL_LEFT_OUT): the template's own brand images (social preview, lockups) and what no app uses (the
+    # horizontal mark and the empty osv-scanner.toml, UNUSED_IN_APPS), the root NOTICE and the licence (it is UNLICENSED), and the package release with its
     # contracts script. The owner amended STA-2877 on 2026-12-04: the unmodified Stackra banner and
     # .github/assets/NOTICE ship (they are under `.github/**` and not excluded), for the README's Built with Stackra
     # block; the MIT licence stays out.
@@ -188,6 +186,7 @@ profiles:
       - ".github/assets/brand/stackra-endorsed-*.svg"
       - ".github/assets/brand/stackra-horizontal.light.en.svg"
       - ".github/assets/brand/stackra-horizontal.dark.en.svg"
+      - "osv-scanner.toml"
       - "NOTICE"
       - "LICENSE"
       - ".github/workflows/release.yml"
@@ -252,9 +251,10 @@ profiles:
       - ".github/scripts/__tests__/agent-guard-corpus.mjs"
       - ".github/scripts/__tests__/readme-badges.test.mjs"
       # Then what no created app uses (UNUSED_IN_APPS): the horizontal mark the Built with Stackra block no longer
-      # shows.
+      # shows, and the dependency scan's ignore file, which has no entry (the scan runs the same without it).
       - ".github/assets/brand/stackra-horizontal.light.en.svg"
       - ".github/assets/brand/stackra-horizontal.dark.en.svg"
+      - "osv-scanner.toml"
     overlay:
       # Derived from the root files by .github/scripts/starter-overlays.mjs: without the starter, the drift check
       # and the job that publishes this template; the launch files name the surfaces.

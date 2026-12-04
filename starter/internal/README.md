@@ -116,6 +116,17 @@ Every script in `package.json`, by what it is for. Run each from the repository 
 | `pnpm spell`        | spell-checks the docs, code and config; add real words to `cspell.config.yaml`               |
 | `pnpm secrets:scan` | scans the whole git history for secrets; run it before you share the repository              |
 
+CI also scans the dependencies with OSV-Scanner. A new app ignores no advisory, so it has no
+`osv-scanner.toml`; fix an advisory first (a catalog bump or an override in `pnpm-workspace.yaml`),
+and when one must wait, create that file next to `pnpm-lock.yaml` with one entry per advisory:
+
+```toml
+[[IgnoredVulns]]
+id = "<advisory id>"
+ignoreUntil = <YYYY-MM-DD>
+reason = "<the package that pulls it in, and why the fix waits>"
+```
+
 ### Tests
 
 | Command              | What it does                                                                 |

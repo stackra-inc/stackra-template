@@ -40,7 +40,7 @@
  *           to flag under `starter/`. Every transform finds each anchor it edits or throws (`edit`, `anchored`), so
  *           a reshaped root file fails loudly instead of shipping its root text; then a minimal transform refuses any
  *           Figentra token left over (FIGENTRA_TOKENS) and an opt-in one any mention of the template's own tooling. The hand-written overlays (README.md, AGENTS.md,
- *           .npmrc, osv-scanner.toml, runway.yaml) are listed in stackra.starter.yaml, not derived. JSON is compared
+ *           .npmrc, runway.yaml) are listed in stackra.starter.yaml, not derived. JSON is compared
  *           parsed and Markdown without its layout, since oxfmt owns both layouts and the format check holds them; a
  *           write formats them through oxfmt under the target's name, with the workspace's oxfmt, or the
  *           mise-pinned one where no install has it. The root AGENTS.md is one `prettier-ignore` block, so its
@@ -146,14 +146,18 @@ const TEMPLATE_BRAND_IMAGES = [
 ];
 
 /**
- * Tracked files no created app uses, so no profile writes them: the small horizontal Stackra mark, which the Built
- * with Stackra block showed before the banner replaced it (owner, 2026-12-04) and no other file of any profile names.
- * The template keeps it in its brand folder. `minimal` does not include it, and `internal` and `full` exclude it (the
- * test holds `full`'s `exclude` equal to TEMPLATE_TOOLING followed by this list).
+ * Tracked files no created app uses, so no profile writes them (owner, 2026-12-04: no file that is only a header).
+ * The small horizontal Stackra mark, which the Built with Stackra block showed before the banner replaced it and no
+ * other file of any profile names. osv-scanner.toml, the dependency scan's ignore list, which has no entry: the
+ * scanner reads the file next to the lockfile only when it exists and runs the same without it, and an app's README
+ * (minimal, internal) and SECURITY.md (internal, full) say how to add it when an advisory must be ignored. The
+ * template keeps both. `minimal` does not include them, and `internal` and `full` exclude them (the test holds
+ * `full`'s `exclude` equal to TEMPLATE_TOOLING followed by this list).
  */
 const UNUSED_IN_APPS = [
   ".github/assets/brand/stackra-horizontal.light.en.svg",
   ".github/assets/brand/stackra-horizontal.dark.en.svg",
+  "osv-scanner.toml",
 ];
 
 /**

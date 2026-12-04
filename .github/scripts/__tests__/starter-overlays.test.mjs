@@ -27,8 +27,8 @@
  *          its launch files name only its dev servers, `full`'s release workflow has no job that publishes this
  *          template, no Markdown table a profile writes holds a name the rename list changes, every transform
  *          throws when an anchor it edits is gone, and every hand-written minimal overlay has a test (the runway
- *          needs no account, the dependency scan ignores nothing). Each created app's README
- *          opens with its title and a small Built with Stackra block whose images and links exist in that app, and
+ *          needs no account); no profile ships a file that is only a header. Each created app's README
+ *          opens with its title and a Built with Stackra block whose images and links exist in that app, and
  *          its folder READMEs (services, packages, assets) come from short starter sources about the app. No
  *          profile writes `apps/` (owner, 2026-12-04): a minimal or internal app is services only, and its front
  *          pages say there is no web console yet without naming the engine.
@@ -140,7 +140,13 @@ const OUTSIDE_REFUSED = [
 const text = (path) => read(minimal.get(path));
 
 /** What an install or `stackra gen` writes in an app: named in its pages, carried by no profile. */
-const GENERATED = new Set([".stackra", ".mcp.json"]);
+const GENERATED = new Set([".stackra", ".mcp.json", "pnpm-lock.yaml"]);
+
+/**
+ * What the app's pages tell its developer to create when it is needed, so no profile ships it: the dependency scan's
+ * ignore file, written once an advisory must wait (UNUSED_IN_APPS).
+ */
+const ADDED_WHEN_NEEDED = new Set(["osv-scanner.toml"]);
 
 /**
  * The repository paths a Markdown page names: a backticked token shaped like a path (a dot file, a path with a
@@ -160,11 +166,12 @@ function namedPaths(markdown) {
 
 /**
  * Whether a minimal app has the path: a file it writes, a folder of one (from the root, or a group folder inside a
- * member such as `actions/`), a file name one of its members has, or something an install or gen writes.
+ * member such as `actions/`), a file name one of its members has, something an install or gen writes, or a file the
+ * pages say to add when it is needed.
  */
 function inApp(named) {
   const path = named.replace(/\/$/, "");
-  if (GENERATED.has(path)) return true;
+  if (GENERATED.has(path) || ADDED_WHEN_NEEDED.has(path)) return true;
   return [...minimal.keys()].some(
     (file) =>
       file === path ||
@@ -241,7 +248,6 @@ test("the minimal profile replaces each root file that carries Figentra's setup 
     "lefthook.yml",
     ".github/workflows/ci.yml",
     "README.md",
-    "osv-scanner.toml",
   ])
     assert.equal(
       minimal.get(path),
@@ -675,7 +681,6 @@ const HAND_WRITTEN = {
   "README.md": "the front pages pass the app's checks and name only paths it has",
   "AGENTS.md": "the agent entry points at the docs and the MCP server",
   ".npmrc": "the Stackra scopes only",
-  "osv-scanner.toml": "a new app ignores no advisory",
   "runway.yaml": "every environment and the main settings, and nothing that needs an account",
   "services/README.md": "the folder READMEs are short, about the app, and name only what it has",
   "assets/README.md": "the folder READMEs are short, about the app, and name only what it has",
@@ -786,10 +791,42 @@ test("every hand-written overlay of the minimal profile has a test", () => {
   assert.deepEqual(handWritten.toSorted(), Object.keys(HAND_WRITTEN).toSorted());
 });
 
-test("a new app's dependency scan ignores no advisory", () => {
-  const toml = text("osv-scanner.toml");
-  assert.doesNotMatch(toml, /^\s*\[\[/m, "no ignore table");
-  assert.match(toml, /^# Purpose: .*\n(?:#.*\n)*# Governing contract: /m, "the four-field header");
+test("no profile ships a file that is only a header, and the docs say how to add the scan's ignore file", () => {
+  // Owner, 2026-12-04: no file that is only a header. Every TOML or YAML file a profile writes has a line besides its
+  // comments; the template's osv-scanner.toml has none, so no profile writes it (UNUSED_IN_APPS). The scanner reads
+  // the file next to the lockfile only when it exists, and CI's scan names no config, so it runs the same without it.
+  for (const [name, files] of PROFILES)
+    for (const [target, source] of files)
+      if (/\.(toml|ya?ml)$/.test(target))
+        assert.ok(
+          read(source)
+            .split("\n")
+            .some((line) => line.trim() !== "" && !/^\s*#/.test(line)),
+          `${name}: ${target} is more than a header`,
+        );
+  assert.doesNotMatch(
+    read("osv-scanner.toml"),
+    /^\s*\[\[/m,
+    "the template ignores no advisory either",
+  );
+  for (const [name, files] of PROFILES)
+    assert.ok(!files.has("osv-scanner.toml"), `${name}: no empty ignore file`);
+  assert.match(
+    text(".github/workflows/ci.yml"),
+    /osv-scanner scan source --lockfile=pnpm-lock\.yaml$/m,
+  );
+  // Where a developer looks for it: the README of a minimal or internal app, and SECURITY.md where a profile ships it.
+  for (const [name, files] of [
+    ["minimal", minimal],
+    ["internal", internal],
+  ])
+    assert.match(
+      read(files.get("README.md")),
+      /\[\[IgnoredVulns\]\]\nid = .*\nignoreUntil = .*\nreason = /,
+      name,
+    );
+  for (const files of [internal, full])
+    assert.match(read(files.get("SECURITY.md")), /`ignoreUntil` as a date/);
 });
 
 /** The lines of a runway without comments, blank lines and the given top-level blocks. */
@@ -1888,16 +1925,17 @@ test("a profile that shows the Stackra banner ships it and its notice, and no un
         shows,
         `${name} writes ${path} exactly when its README shows the banner`,
       );
-    // The horizontal mark the block showed before is named by no file of any profile, so none writes it.
+    // What no app uses is written by no profile, and the horizontal mark the block showed before is named by none.
     for (const path of UNUSED_IN_APPS) {
       assert.ok(tracked.includes(path), `${path} is still in the template`);
       assert.ok(!files.has(path), `${name} never writes ${path}`);
-      for (const [target, source] of files)
-        if (!/\.(png|svg)$/.test(target))
-          assert.ok(
-            !read(source).includes(path.split("/").pop()),
-            `${name}: ${target} names ${path}`,
-          );
+      if (path.startsWith(".github/assets/"))
+        for (const [target, source] of files)
+          if (!/\.(png|svg)$/.test(target))
+            assert.ok(
+              !read(source).includes(path.split("/").pop()),
+              `${name}: ${target} names ${path}`,
+            );
     }
   }
   // The template's own social preview and lockups stay Figentra's furniture.

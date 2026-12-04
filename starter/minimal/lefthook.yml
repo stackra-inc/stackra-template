@@ -1,18 +1,53 @@
+# Stackra file contract:
+# Purpose: the git hooks of this repository. `pnpm install` runs `lefthook install` (the `prepare`
+#          script), which writes small scripts into .git/hooks that call lefthook with this file.
+#          pre-commit formats, lints, scans for secrets and spell-checks the staged files;
+#          commit-msg checks the message with commitlint; pre-push checks the generated files.
+# Boundary: quick local checks only. No job changes a file: oxfmt runs with `--check`, never
+#           `--write`. Every job that needs a tool skips with a message when the tool is missing,
+#           so a fresh clone can commit before its first install; the Quality Gate
+#           (.github/workflows/ci.yml) runs the same checks on every pull request, so a skip
+#           here is never the last word.
+# Runtime: lefthook (a Go binary, pinned in the `release` catalog of pnpm-workspace.yaml); it runs
+#          each job's `run` text with `sh`.
+# Governing contract: Stackra ADR 0027 (one toolchain for editor, hooks and CI), ADR 0013
+#                     (conventional commits), ADR 0019 (supply-chain hardening)
+
+# Runs on `git commit`, before the message editor opens. A failing job stops the commit.
 pre-commit:
+  # The four jobs read the same staged files and change nothing, so they run at the same time.
   parallel: true
   jobs:
+    # Formatting. Fails when a staged file is not formatted the way .oxfmtrc.jsonc says; run
+    # `pnpm format` (or the editor's format on save) to fix it, then stage the file again.
     - name: oxfmt
+      # Every file type oxfmt formats. lefthook's default glob engine lets `*` cross folders, so
+      # `*.ts` matches a .ts file at any depth. A commit with no matching file skips the job.
       glob:
         - "*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
         - "*.{json,jsonc,json5,yaml,yml,toml,md,mdx}"
         - "*.{css,scss,less,html,graphql,vue}"
+      # {staged_files} is the staged files the glob matched. They reach oxfmt as "$@" through
+      # `sh -c '…' -- files`, so a path with a space stays one argument (the `--` becomes $0).
+      # Without mise there is no pinned oxfmt to run, so the job prints why and passes; with
+      # mise, `mise exec npm:oxfmt` runs the version mise.toml pins, with no workspace install.
+      # `--no-error-on-unmatched-pattern`: when every staged file is one .oxfmtrc.jsonc
+      # ignores, oxfmt has nothing to check and must not fail the commit for it.
       run: |
         sh -c 'command -v mise >/dev/null 2>&1 || { echo "oxfmt skipped: mise not installed; CI checks"; exit 0; };
         exec mise exec npm:oxfmt -- oxfmt --check --no-error-on-unmatched-pattern "$@"' -- {staged_files}
+    # Linting with the rules of .oxlintrc.jsonc, on the staged code files only.
     - name: oxlint
       glob: "*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+      # Agent folders that hold examples to read, not code that runs here. .oxlintrc.jsonc
+      # ignores the same folders; leaving them out here also keeps them off oxlint's command line.
       exclude:
         - ".agents/skills/**"
+      # The first guard: .oxlintrc.jsonc extends the @stackra/oxlint-config preset through a
+      # node_modules path, so before `pnpm install` oxlint cannot load its config and would
+      # fail every commit. `grep -qs` stays quiet when a config file does not exist. The second
+      # guard and the `sh -c` wrapper work as in the oxfmt job, with the oxlint version that
+      # mise.toml pins.
       run: |
         if [ ! -d node_modules/@stackra/oxlint-config ] && grep -qs @stackra/oxlint-config .oxlintrc.json .oxlintrc.jsonc; then
           echo "oxlint skipped: its config extends @stackra/oxlint-config and no workspace install has it; CI lints this commit"
@@ -20,30 +55,60 @@ pre-commit:
         fi
         sh -c 'command -v mise >/dev/null 2>&1 || { echo "oxlint skipped: mise not installed; CI lints"; exit 0; };
         exec mise exec npm:oxlint -- oxlint "$@"' -- {staged_files}
+    # Secret scanning of the staged changes with the rules of .gitleaks.toml. No glob: a secret
+    # can sit in any file type, so this job runs on every commit.
     - name: gitleaks
+      # `protect --staged` reads the staged diff, not the whole history (`pnpm secrets:scan`
+      # does that). `--redact` keeps a found secret out of the terminal output. gitleaks is a
+      # mise.toml tool (`mise install`); without it the job passes and says so.
       run: |
         if command -v gitleaks >/dev/null 2>&1; then
           gitleaks protect --staged --no-banner --redact
         else
           echo "gitleaks not installed (mise install); CI still scans"
         fi
+    # Spelling, with the words and ignores of cspell.config.yaml.
     - name: cspell
+      # The file types the spell check covers.
       glob: "*.{md,mdx,ts,tsx,css,yaml,yml}"
+      # `--dot`: check files in dot folders too (.github, .vscode), which cspell skips by
+      # default. `--no-must-find-files`: when cspell.config.yaml ignores every staged file,
+      # pass instead of failing for want of files. The mise guard and the `sh -c` wrapper work
+      # as in the oxfmt job.
       run: |
         sh -c 'command -v mise >/dev/null 2>&1 || { echo "cspell skipped: mise not installed; CI checks"; exit 0; };
         exec mise exec npm:cspell -- cspell lint --no-progress --no-must-find-files --dot "$@"' -- {staged_files}
+# Runs after the commit message is written. A failing job stops the commit.
 commit-msg:
   jobs:
+    # The message against .commitlintrc.yaml (conventional commits, the type list and lengths).
     - name: commitlint
+      # {1} is the hook's first argument: the file that holds the message. commitlint comes from
+      # the workspace install, because its config extends an installed preset; before an install
+      # the job passes and says where the messages are checked instead. NODE_OPTIONS makes Node
+      # pick a package's `@stackra/source` export (its source files) wherever a package declares
+      # one.
       run: |
         if [ -x node_modules/.bin/commitlint ]; then
           NODE_OPTIONS=--conditions=@stackra/source node_modules/.bin/commitlint --edit {1}
         else
           echo "commitlint not installed (pnpm install); the Quality Gate checks the pull request's commits"
         fi
+# Runs on `git push`, before anything is sent. A failing job stops the push.
 pre-push:
   jobs:
+    # `stackra gen --check`: fails when a member's committed generated files (its
+    # stackra.manifest.json and openapi.json) no longer match its code. Run `pnpm gen` and commit
+    # the result to fix it.
     - name: gen-check
+      # The block's output (stdout and stderr together) is kept in `out` and its exit status in
+      # `s`, then printed, so the output can be searched below. Without a workspace install
+      # there is no stackra CLI, so the job passes and says where the check runs instead.
+      # When the check failed and the output holds pnpm's HTTP 401 (the package registry
+      # refused this machine), the push goes ahead with a message naming where the check runs
+      # instead: a machine without registry access can still push. The 401 must stand alone
+      # (`[^0-9]401([^0-9]|$)`), so a longer number that contains it does not count. Any other
+      # failure stops the push with the check's own exit status.
       run: |
         out="$( {
         if [ -x node_modules/.bin/stackra ]; then

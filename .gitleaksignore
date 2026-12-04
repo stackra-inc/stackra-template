@@ -1,3 +1,11 @@
+# Stackra file contract:
+# Purpose: the gitleaks findings that were checked and are not secrets, one fingerprint each.
+# Boundary: one `<commit>:<path>:<rule>:<line>` fingerprint per line; never a secret value, a
+#           whole file or a whole rule. A comment line starts with `#`. A real secret is
+#           rotated and removed, never listed here.
+# Runtime: gitleaks (the pre-commit hook in lefthook.yml, `pnpm secrets:scan`, the Quality Gate)
+# Governing contract: Stackra ADR 0173 (secrets never in git)
+#
 # Fingerprints of findings that only look like secrets. One entry per finding, so any new leak in the same
 # file still fails the scan (`gitleaks git`, `pnpm secrets:scan`, the secrets phase of `pnpm verify`).
 # - apps/console/README.md line 23 in the 2026-10-22 snapshot commit: prose in a tree comment ("secret names,

@@ -3,6 +3,10 @@
 # Purpose: spelling for code and docs, enforced on staged files by lefthook and on the whole
 #          repository by CI, and shown in the editor by Code Spell Checker. British English first
 #          (the docs' spelling), US English accepted, plus the project's own words below.
+#          The word list holds only words a checked file uses, in groups under a comment heading,
+#          each group sorted without regard to case. To add a word: first reword if the word is a
+#          typo or can be avoided, else add it to the group it belongs to, in order. A word no
+#          checked file uses any more goes.
 # Boundary: dictionaries, ignores and project words only. A word goes here, never into a user's
 #           settings; a file is ignored only when it is generated, vendored or not English.
 # Runtime: node
@@ -46,245 +50,162 @@ ignoreRegExpList:
   # GitHub advisory ids (GHSA-xxxx-xxxx-xxxx), named beside the overrides that fix them.
   - "/GHSA(-[0-9a-z]{4}){3}/g"
 words:
-  # Saudi Arabia's Personal Data Protection Law; the Postgres catalog's schema-name column
-  - PDPL
-  - nspname
-  # the shell keyword, in workflow scripts (as the products have it)
-  - elif
-  # the shell case terminator and a jq builtin, in workflow scripts
-  - esac
-  - startswith
-  # zsh's startup folder variable, awk's in-place mode and macOS's script runner, named in the agent guard's rules
-  - ZDOTDIR
-  - inplace
-  - osascript
-  - "zitadel's"
-  # The root package name and the product key: `stackra create` writes the app's own name and key
-  # here, so a hyphenated name (its parts are checked one by one) is a known word in the new app.
-  - acme-platform
+  # Stackra vocabulary: Stackra, the stack every Stackra app runs on and the framework's concepts,
+  # as Stackra core's own spelling list names them (Figentra's process words and plain English left
+  # out), and `mikro` for MikroORM's package scope. Every app gets this group whole, used or not.
+  - changesets
+  - commitlint
+  - encore
+  - entitlements
+  - expo
+  - gitleaks
+  - heroui
+  - idempotency
+  - knip
+  - lefthook
+  - maestro
+  - mikro
+  - mikroorm
+  - mise
+  - monorepo
+  - oxc
+  - oxfmt
+  - oxlint
+  - pnpm
+  - pwa
+  - realtime
+  - rtl
+  - runway
+  - ssr
+  - stackra
+  - tanstack
+  - tenancy
+  - tsdown
+  - turborepo
+  - uniwind
+  - upsert
+  - vitest
+  - zitadel
+  - zod
+  # The app's name: the root package name and the product key. `stackra create` writes the new
+  # app's own name and key here, so a hyphenated name (cspell checks its parts one by one) is a known
+  # word in the app.
   - acme
-  - allkeys
-  - applinks
-  - assetlinks
-  - autocapture
+  - acme-platform
+  # Tools, libraries and services: product, package and config file names.
   - axios
-  - axllent
   - betterstack
-  - blockmaps
-  - bypassrls
   - cacache
   - changeset
-  - changesets
-  - citext
-  - clamav
-  - cldr
-  - clickhouse
-  - codegen
-  - codemod
-  - commitlint
   - commitlintrc
-  - compgen
-  - contentful
-  - cookieless
-  - corepack
   - cosign
   - cyclonedx
   - debezium
-  - dedup
-  - dedups
-  - deeplink
-  - deployable
-  - deployables
-  - dmarc
-  - docblock
-  - docblocks
-  - dtos
-  - easignore
   - elasticsuite
-  - encore
-  - encoredev
-  - endonym
-  - entitlements
   - esbuild
-  - escpos
-  - expo
-  - extensionless
   - fflate
-  - figentra
-  - frontmatter
-  - getenv
-  - ghcr
-  - gitleaks
-  - gorhom
-  - greppable
-  - halalas
-  - healthz
-  - hermes
-  - heroui
-  - hmac
-  - hreflang
-  - hsts
-  - idempotency
-  - indexability
   - infisical
-  - infolist
   - isbot
   - jsdom
   - keygen
-  - keystyle
-  - kiro
-  - knip
-  - laravel
-  - lefthook
   - lgtm
   - lhci
   - libxmljs
-  - lighthouseci
-  - lighthouserc
-  - llms
-  - lproj
-  - ltree
-  - lukekarrys
-  - maestro
-  - magento
-  - mailpit
-  - mapfile
-  - maxage
   - meilisearch
-  - menuitemradio
-  - metatags
-  - micromark
-  - mikro
-  - mikroorm
-  - milvus
-  - minidumps
   - minimatch
-  - minio
-  - mise
   - mkcert
   - mmkv
-  - mobileprovision
-  - modeline
-  - monorepo
-  - negotiables
-  - nnnn
-  - nobypassrls
-  - nodenv
-  - noeviction
-  - noindex
-  - nologin
-  - nonprod
   - npmjs
-  - nsis
-  - oklch
-  - oneline
   - opencode
   - opensearch
   - otel
   - otlp
-  - oxc
-  - oxfmt
   - oxfmtrc
-  - oxlint
   - oxlintrc
+  - posthog
+  - pressable
+  - protobufjs
+  - pulumi
+  - redpanda
+  - sentryclirc
+  - shellcheck
+  - shfmt
+  - smol
+  - spicedb
+  - syft
+  - tauri
+  - testflight
+  - trivy
+  - tsgo
+  - typegen
+  - typesense
+  - undici
+  - upstash
+  - valkey
+  - vite
+  - worklets
+  - zizmor
+  # Domain terms: security, operations, data protection, accessibility and engineering words.
+  - codemod
+  - deployable
+  - docblock
+  - docblocks
+  - dtos
+  - frontmatter
+  - hsts
+  - negotiables
+  - nnnn
+  - nonprod
   - paginators
-  - pathspecs
+  - PDPL
+  - pitr
+  - precaching
+  - prerender
+  - provenanced
+  - retryable
+  - sbom
+  - slis
+  - slos
+  - stylesheet
+  - typecheck
+  - udid
+  - wcag
+  - worktrees
+  # Code words: Postgres catalog columns, roles and extensions, shell builtins and options, jq
+  # functions and the health endpoints.
+  - bypassrls
+  - citext
+  - compgen
+  - esac
+  - getenv
+  - healthz
+  - inplace
+  - ltree
+  - mapfile
+  - nobypassrls
+  - nologin
+  - nspname
+  - oneline
+  - osascript
   - pgaudit
   - pgcrypto
   - pgvector
-  - picsum
-  - pinnable
   - pipefail
-  - pitr
-  - pkce
-  - plpgsql
-  - pnpm
-  - posthog
-  - prebuild
-  - precached
-  - precaches
-  - precaching
-  - preconnects
-  - prerender
-  - prerendered
-  - prerendering
-  - pressable
   - procinfo
-  - protobufjs
-  - provenanced
-  - pulumi
-  - pwa
-  - qdrant
   - readyz
-  - realtime
-  - redpanda
-  - redrive
-  - redriven
-  - refetches
   - regclass
-  - rehype
   - relforcerowsecurity
   - relrowsecurity
-  - retryable
-  - revalidator
-  - riyals
   - rolname
-  - rtl
-  - runway
-  - sbdchd
-  - sbom
-  - sentryclirc
-  - sessionless
-  - shellcheck
-  - shfmt
-  - siem
-  - slis
-  - slos
-  - smol
-  - sparkline
-  - spatie
-  - spicedb
-  - ssr
-  - stackra
+  - startswith
   - stmts
-  - stylesheet
-  - svix
-  - syft
-  - tanstack
-  - tauri
-  - tenancy
-  - testflight
-  - toggleable
-  - togglefullscreen
-  - transpilable
   - trgm
-  - trivy
-  - tsdk
-  - tsdown
-  - tsgo
-  - tsserver
-  - tsvector
-  - turborepo
-  - typecheck
-  - typegen
-  - typesense
-  - udid
-  - unaccent
-  - undici
-  - ungrantable
-  - uniwind
-  - unlogged
-  - upsert
-  - upstash
-  - uuidgen
-  - valkey
   - varchar
-  - vite
-  - vitest
-  - wcag
-  - webp
-  - worklets
-  - worktrees
-  - zitadel
-  - zizmor
-  - zod
+  - ZDOTDIR
+  # People and handles: npm scopes and GitHub accounts named in pins and ignores.
+  - encoredev
+  - gorhom
+  - lukekarrys
+  - sbdchd
+  # This template's own terms: Figentra, which builds Stackra and this template.
+  - figentra

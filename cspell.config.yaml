@@ -192,7 +192,8 @@ words:
   - wcag
   - worktrees
   # Code words: Postgres catalog columns, roles and extensions, shell builtins, commands and options,
-  # git, tar and jq words, editor settings and the health endpoints.
+  # git, tar and jq words, editor settings, cache eviction policies and the health endpoints.
+  - allkeys
   - argjson
   - auxe
   - bypassrls

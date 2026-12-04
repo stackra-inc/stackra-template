@@ -3,7 +3,8 @@
  * Purpose: holds the editor schemas working without the network: every config file that names its schema by a
  *          relative path points into node_modules at a package the workspace declares (a root devDependency, from
  *          a catalog) and at a file that package ships at the pinned version; every JSON file that names a remote
- *          schema names a host .vscode/settings.json trusts; and the generated files open read-only.
+ *          schema names a host .vscode/settings.json trusts; each member runway names its schema and holds no
+ *          empty key; and the generated files open read-only.
  * Boundary: reads tracked files, package.json and pnpm-workspace.yaml only, so it runs before any install; it never
  *           opens node_modules. SHIPPED below is the record of which schema file each package ships, checked by
  *           looking in the installed package at the listed version: a catalog bump fails here until the new
@@ -272,6 +273,28 @@ test("every remote schema a JSON file names, in itself or through json.schemas, 
     found,
     [],
     "trust the host in .vscode/settings.json, with a comment naming the file",
+  );
+});
+
+test("the member runways name their schema from the installed package and hold no empty key", () => {
+  const runways = names.filter((path) =>
+    /^(?:services|apps|workers)\/[^/]+\/runway\.yaml$/.test(path),
+  );
+  for (const path of runways.filter((name) => name.startsWith("services/"))) {
+    const text = read(path);
+    assert.equal(
+      text.split("\n")[0],
+      "# yaml-language-server: $schema=../../node_modules/@stackra/runway/schema/service.json",
+      `${path} opens with the service schema's modeline`,
+    );
+    assert.doesNotMatch(text, /^requires:\s*\{\}\s*$/m, `${path} has no empty requires`);
+    assert.doesNotMatch(text, /^secrets:\s*\[\]\s*$/m, `${path} has no empty secrets`);
+  }
+  // Members added later get the schema through the yaml.schemas mapping.
+  const settings = JSON.parse(stripComments(read(".vscode/settings.json")))["yaml.schemas"];
+  assert.equal(
+    settings["./node_modules/@stackra/runway/schema/service.json"],
+    "services/*/runway.yaml",
   );
 });
 

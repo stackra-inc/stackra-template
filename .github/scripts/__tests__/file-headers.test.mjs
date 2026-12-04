@@ -88,8 +88,6 @@ const ALLOWED = new Map([
   [".changeset/README.md", "not given a header yet"],
   ["opencode.jsonc", "not given a header yet"],
   [".github/CODEOWNERS", "not given a header yet"],
-  // Its header lacks the Runtime field.
-  ["services/example/runway.yaml", "its header lacks the Runtime field"],
 ]);
 
 /**

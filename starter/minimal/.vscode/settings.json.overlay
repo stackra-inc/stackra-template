@@ -122,7 +122,16 @@
     "https://unpkg.com/app-builder-lib@26.15.3/scheme.json": "**/electron-builder.yml",
     // Maestro flows and the GitHub workflows, from SchemaStore.
     "https://www.schemastore.org/maestro-flow.json": "**/*.flow.yaml",
-    "https://json.schemastore.org/github-workflow.json": ".github/workflows/*.yml"
+    "https://json.schemastore.org/github-workflow.json": ".github/workflows/*.yml",
+    // Member runways, including the ones `stackra new` adds later, from the installed
+    // @stackra/runway (no network). A relative key is read from the workspace root, and this
+    // setting, like the trust list, applies only when this folder is opened on its own; each
+    // shipped runway.yaml also names its schema in a modeline, which works either way.
+    "./node_modules/@stackra/runway/schema/service.json": "services/*/runway.yaml",
+    "./node_modules/@stackra/runway/schema/app.json": [
+      "apps/*/runway.yaml",
+      "workers/*/runway.yaml"
+    ]
   },
 
   // ── CSS: Tailwind v4 and Uniwind at-rules (@theme, @source, @custom-variant, @utility) ──────────

@@ -101,6 +101,7 @@ words:
   - acme
   - acme-platform
   # This app's words: tools, terms and names its own files use.
+  - allkeys
   - appstore
   - argjson
   - auxe
@@ -168,10 +169,12 @@ words:
   - startswith
   - stmts
   - stylesheet
+  - trgm
   - tsgo
   - typecheck
   - typegen
   - undici
+  - valkey
   - varchar
   - vite
   - worklets

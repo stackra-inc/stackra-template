@@ -137,6 +137,12 @@ jobs:
         if: steps.registry.outputs.published == 'true'
         run: pnpm lint
 
+      # The root scripts (.github/scripts, .agents, .opencode) belong to no member, so `pnpm lint` does not
+      # reach them. `pnpm lint:root` lints them with the root .oxlintrc.jsonc; a folder an app lacks is skipped.
+      - name: Lint root scripts
+        if: steps.registry.outputs.published == 'true'
+        run: pnpm lint:root
+
       # On a pull request typecheck, build and the two test tiers run for the members the change affects,
       # against the base commit.
       - name: Typecheck

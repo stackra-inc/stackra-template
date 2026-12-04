@@ -3,14 +3,15 @@
 #          decision 5): the names it rewrites and, per profile, which tracked files it writes. `minimal` (the
 #          default) is the standalone app that belongs to whoever creates it (STA-2877): the web console, one service
 #          with two modules, the root toolchain and one Quality Gate workflow, with none of Figentra's own setup, no
-#          `.agents/` folder, and none of what a project adds when it needs it (a licence, the contribution and
+#          `.agents/` setup, and none of what a project adds when it needs it (a licence, the contribution and
 #          security policies, changesets, the GitHub templates and ruleset, the lock of external manifests: the
 #          script's ON_DEMAND list). `internal` (opt in) is the same app with Figentra's setup kept: code owners, the
 #          deploy workflow, the policies, the GitHub templates and ruleset, the agent setup and the full MCP list,
 #          but no licence, brand images, changesets or package release. `full` is this whole template but
 #          `apps/`, the Figentra product shape with that setup (surfaces in runway.yaml, no app member, ADR 0515
 #          decision 6). Each carries a root runway.yaml Runway reads the same way, and none ships a file that works
-#          only inside this repository.
+#          only inside this repository. Every profile writes the agent guard (.agents/hooks/guard.mjs) that the hook
+#          in its .claude/settings.json runs: minimal's one `.agents/` file.
 # Boundary: data only; `create` implements it. It writes only the git-tracked files a profile's `include` globs
 #           match (POSIX globs from the repository root, Node `path.matchesGlob` semantics on paths whose segments'
 #           leading dots are dropped, so `*` also matches a dot file and `!(…)` excludes) and its `exclude` globs do
@@ -18,7 +19,8 @@
 #           writes this file, pnpm-lock.yaml, .infisical.yaml or starter/, pins catalog `stackra` to the CLI's own
 #           version and installs fresh. `internal` and `full` take whole folders, so each excludes what belongs to
 #           this repository alone (the script's TEMPLATE_TOOLING list: the overlay, pack, drift and catalog scripts
-#           with their tests, the `starter-*.yml` and catalog workflows, the gitleaks fingerprints); `minimal` names
+#           with their tests, the `starter-*.yml` and catalog workflows, the gitleaks fingerprints, the agent guard's
+#           corpus of this repository's commands); `minimal` names
 #           every path it takes. A profile's overlay sources live under `starter/<profile>/` (`internal` also takes
 #           the minimal app's launch files and runway), a JSON or JSONC one named `<target>.overlay` so core's
 #           `json-configs` check (which allows those names only at fixed paths) has nothing to flag there;
@@ -54,7 +56,7 @@ rename:
 profiles:
   # The default: an app that belongs to whoever creates it. Each root file and tooling path is named, so a new one
   # is a choice and not an accident; Figentra's furniture (code owners, the deploy, release and catalog workflows,
-  # the registry-token action, the whole `.agents/` setup, the OpenCode setup) is left out, so is what a
+  # the registry-token action, the `.agents/` setup but its guard, the OpenCode setup) is left out, so is what a
   # project adds when it needs it (ON_DEMAND in .github/scripts/starter-overlays.mjs), and the root files that carry
   # Figentra's setup come from starter/minimal/ instead.
   minimal:
@@ -77,6 +79,10 @@ profiles:
       - ".github/scripts/test-tiers.mjs"
       - ".github/scripts/__tests__/registry-probe.test.mjs"
       - ".github/scripts/__tests__/test-tiers.test.mjs"
+      # The agent guard the hook in .claude/settings.json runs (the one `.agents/` file) and its test; not the test's
+      # corpus of this repository's commands, which is TEMPLATE_TOOLING.
+      - ".agents/hooks/guard.mjs"
+      - ".github/scripts/__tests__/agent-guard.test.mjs"
       # The web console and the one service with its notes module.
       - "apps/README.md"
       - "apps/console/**"
@@ -127,6 +133,7 @@ profiles:
       - ".agents/**"
       - ".claude/**"
       - ".github/**"
+      - ".opencode/**"
       - ".vscode/**"
       # The web console and the one service with its notes module.
       - "apps/README.md"
@@ -141,9 +148,10 @@ profiles:
       - "assets/lang/**"
       - "assets/lang/.gitkeep"
     # This repository's own tooling (TEMPLATE_TOOLING in .github/scripts/starter-overlays.mjs): the overlay, pack,
-    # drift and catalog scripts with their tests, the workflows that test the starter and bump the catalog, and the
-    # secret-scan fingerprints of its history. Then what an internal app does not have (INTERNAL_LEFT_OUT): the
-    # brand images, NOTICE and the licence (it is UNLICENSED), and the package release with its contracts script.
+    # drift and catalog scripts with their tests, the workflows that test the starter and bump the catalog, the
+    # secret-scan fingerprints of its history and the agent guard's corpus. Then what an internal app does not have
+    # (INTERNAL_LEFT_OUT): the brand images, NOTICE and the licence (it is UNLICENSED), and the package release with
+    # its contracts script.
     exclude:
       - ".github/scripts/starter-overlays.mjs"
       - ".github/scripts/__tests__/starter-overlays.test.mjs"
@@ -156,6 +164,7 @@ profiles:
       - ".github/workflows/catalog-latest.yml"
       - ".github/workflows/starter-*.yml"
       - ".gitleaksignore"
+      - ".github/scripts/__tests__/agent-guard-corpus.mjs"
       - ".github/assets/**"
       - "NOTICE"
       - "LICENSE"
@@ -190,6 +199,7 @@ profiles:
       - ".changeset/**"
       - ".claude/**"
       - ".github/**"
+      - ".opencode/**"
       - ".vscode/**"
       - "docs/**"
       - "assets/**"
@@ -211,6 +221,7 @@ profiles:
       - ".github/workflows/catalog-latest.yml"
       - ".github/workflows/starter-*.yml"
       - ".gitleaksignore"
+      - ".github/scripts/__tests__/agent-guard-corpus.mjs"
     overlay:
       # Derived from the root files by .github/scripts/starter-overlays.mjs: without the console (no `apps/`), the
       # starter, the drift check and the job that publishes this template; the launch files name the surfaces.

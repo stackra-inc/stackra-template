@@ -54,6 +54,10 @@ words:
   # the shell case terminator and a jq builtin, in workflow scripts
   - esac
   - startswith
+  # zsh's startup folder variable, awk's in-place mode and macOS's script runner, named in the agent guard's rules
+  - ZDOTDIR
+  - inplace
+  - osascript
   - "zitadel's"
   # The root package name and the product key: `stackra create` writes the app's own name and key
   # here, so a hyphenated name (its parts are checked one by one) is a known word in the new app.

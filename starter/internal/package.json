@@ -13,6 +13,7 @@
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
+    "lint:root": "oxlint -c .oxlintrc.jsonc --no-error-on-unmatched-pattern .github/scripts .agents .opencode",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "spell": "cspell lint --no-progress --dot --gitignore \"**/*.{md,mdx,ts,tsx,css,yaml,yml}\"",

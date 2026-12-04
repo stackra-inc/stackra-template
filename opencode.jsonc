@@ -9,8 +9,9 @@
   "instructions": ["AGENTS.md"],
   // Same tiers as .claude/settings.json (ADR 0293). Unattended (ADR 0066) and `--auto` approves any ask, so ASK is
   // deny here. Rules run in order and the LAST matching rule wins, so broad allows come first and the denies after
-  // them. No guard plugin runs beside these patterns: what a pattern cannot express (runner wrappers, global git
-  // options, own-worktree checks, rm -rf roots) is not checked here.
+  // them. The guard plugin (.opencode/plugins/guard/) adds what a pattern cannot express (runner wrappers, global git
+  // options, `sh -c`) from the guard the Claude Code hook runs (.agents/hooks/guard.mjs); own-worktree checks are
+  // not made.
   // Source: https://opencode.ai/v2/docs/permissions
   "permissions": [
     { "action": "shell", "resource": "*", "effect": "allow" },
@@ -217,7 +218,7 @@
     { "action": "shell", "resource": "wget*", "effect": "deny" },
 
     // Phase 2 (ADR 0293, amending ADR 0066): an executor fetches origin as the bot. It does not push: the guard
-    // plugin that kept a push off main and off every other branch is gone, so the lead pushes the executor's branch.
+    // plugin denies every push, so the lead pushes the executor's branch.
     { "action": "shell", "resource": "pnpm bot:git -- fetch origin", "effect": "allow" },
     { "action": "shell", "resource": "pnpm bot:git -- fetch origin *", "effect": "allow" },
   ],

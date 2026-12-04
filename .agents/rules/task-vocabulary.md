@@ -26,7 +26,8 @@ also have `start`; Expo has `ios`, `android`, `doctor`.
 
 Root: `pnpm build|typecheck|lint|test|clean` run `turbo run <task>`. `pnpm gen` runs `turbo run gen:workspace gen`:
 `gen:workspace` is the root-only `stackra gen` pass over every member with a `stackra.config.ts`, and `gen` each
-member's own. Root `pnpm format|format:check` run oxfmt
+member's own. Root `pnpm lint:root` runs oxlint over the root scripts that no member holds (`.github/scripts`,
+`.agents`, `.opencode`); the Quality Gate runs it after `pnpm lint`. Root `pnpm format|format:check` run oxfmt
 over the whole repository (root files included) plus shfmt on `*.sh`, not turbo. `pnpm check` is
 format:check + lint + typecheck. `pnpm verify` is the full gate (add `validate`, `boundaries`, `knip`);
 `pnpm verify:affected` limits it to changed members. Run one member's tasks with

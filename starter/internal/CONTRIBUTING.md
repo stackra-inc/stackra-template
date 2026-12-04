@@ -14,13 +14,15 @@ framework's guides are in the [Stackra docs](https://docs.stackra.figentra.com).
    `stackra gen --check` unless the class or field carries `@Renamed(old)`. `.stackra/` is never
    committed.
 4. Use conventional commits (`.commitlintrc.yaml`, rules from `@stackra/commitlint-config`).
-5. The Quality Gate (`.github/workflows/ci.yml`) runs lint, typecheck, build, gen check, validate,
-   the unit tests (`pnpm test`) and the integration tests on a real Postgres (`pnpm test:int`,
-   Testcontainers, needs Docker); `pnpm verify` runs the same checks with format, boundaries and
-   knip. A member with `.int.test.ts` files, or with tables gen writes a tenant-isolation test for,
-   declares `"test:int": "stackra test --tier int"` (the gate's `tiers` check refuses one that does
-   not). Where the repository variable `CI_TESTS` is `off`, the tests run on the box after the merge
-   instead ("Tests run later" below); `pnpm spell` clean.
+5. The Quality Gate (`.github/workflows/ci.yml`) runs lint (the members, then the root scripts in
+   `.github/scripts`, `.agents` and `.opencode` through `pnpm lint:root`), typecheck, build, gen
+   check, validate, the unit tests (`pnpm test`) and the integration tests on a real Postgres
+   (`pnpm test:int`, Testcontainers, needs Docker); `pnpm verify` runs the same checks, apart from
+   `pnpm lint:root`, with format, boundaries and knip. A member with `.int.test.ts` files, or with
+   tables gen writes a tenant-isolation test for, declares `"test:int": "stackra test --tier int"`
+   (the gate's `tiers` check refuses one that does not). Where the repository variable `CI_TESTS` is
+   `off`, the tests run on the box after the merge instead ("Tests run later" below); `pnpm spell`
+   clean.
 6. Open a pull request using the template and state its change risk (below). A reviewer other than
    the author approves; the code owners in `.github/CODEOWNERS` review the files they own.
 

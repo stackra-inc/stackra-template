@@ -5,7 +5,8 @@
  *          belongs to whoever creates it, so the root files that carry Figentra's own setup are replaced by clean
  *          copies under `starter/minimal/` (STA-2877). Most of them are derived here from their root file, so
  *          they never drift from it: package.json (no template-only layout allowances, release tooling or example
- *          drift check; UNLICENSED), pnpm-workspace.yaml (no Figentra scope), .mcp.yaml (the Stackra
+ *          drift check; UNLICENSED), pnpm-workspace.yaml (no Figentra scope), mise.toml (no Pulumi: the app has no
+ *          deploy settings), .mcp.yaml (the Stackra
  *          server only, its entry unchanged), .claude/settings.json (no bot identity, no Figentra permissions,
  *          no allow for a tool the app does not use; every other guard kept, and only the hook that runs the agent
  *          guard),
@@ -476,6 +477,30 @@ function packageJson(source) {
   if (Object.keys(value.stackra.layout).length === 0) delete value.stackra.layout;
   const text = `${JSON.stringify(value, null, 2)}\n`;
   return clean("package.json", refuse("package.json", text, ["example-drift", "changeset"]));
+}
+
+/** The root mise.toml's Pulumi pin, with the comment above it. */
+const PULUMI_PIN =
+  /^# Pulumi CLI for the root runway's infrastructure;[^\n]*\n(?:#[^\n]*\n)*"aqua:pulumi\/pulumi" = "[^"]+"\n/m;
+
+/**
+ * mise.toml for a minimal app: the root's pins without Pulumi, which only deploys infrastructure. Safe at the pinned
+ * CLI (0.33.0): `stackra doctor`, and the quick doctor `stackra dev` runs first, ask for the pulumi CLI only when the
+ * root runway names `providers.aws` (doctorNeeds' `infra` need), and the minimal runway names no AWS account; its
+ * `mise tools` check fails on any pin mise has not installed, so a pin the app never uses stopped `pnpm dev` and
+ * `pnpm run doctor` on a machine without Pulumi. No other check reads it (`tool-pins` reads only `npm:` pins).
+ * @param source - the root mise.toml.
+ * @returns the minimal app's mise.toml.
+ */
+function miseToml(source) {
+  const text = edit("mise.toml", source, [
+    [
+      PULUMI_PIN,
+      "# No Pulumi: it deploys infrastructure, and this app's runway.yaml has no deploy settings, so `stackra doctor`\n" +
+        "# does not ask for it (it does once the runway names an AWS account). Pin it here with the deploy settings.\n",
+    ],
+  ]);
+  return clean("mise.toml", refuse("mise.toml", text, ['"aqua:pulumi']));
 }
 
 /** pnpm-workspace.yaml without the Figentra scope's release-age exemption and Figentra's build box. */
@@ -1640,6 +1665,7 @@ function productRelease(source) {
 const DERIVED = [
   { path: "package.json", derive: packageJson, json: true },
   { path: "pnpm-workspace.yaml", derive: pnpmWorkspace },
+  { path: "mise.toml", derive: miseToml },
   { path: ".mcp.yaml", derive: mcpYaml },
   // Its ask and deny guards name Figentra's tools on purpose: claudeSettings checks the rest of the file itself.
   { path: ".claude/settings.json", derive: claudeSettings, json: true, guarded: true },
@@ -2184,6 +2210,7 @@ export const STARTER_OVERLAYS = {
     launchJson,
     lefthook,
     mcpYaml,
+    miseToml,
     oxfmtConfig,
     packageJson,
     pnpmWorkspace,

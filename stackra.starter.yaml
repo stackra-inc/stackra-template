@@ -74,7 +74,6 @@ profiles:
       - ".markdownlint.yaml"
       - ".vscode/**"
       - "knip.jsonc"
-      - "mise.toml"
       - "renovate.json5"
       - "turbo.jsonc"
       # GitHub: the Quality Gate's scripts (the registry probe, the pre-release gate and the test-tier check it
@@ -120,6 +119,8 @@ profiles:
       # Derived from the root files by .github/scripts/starter-overlays.mjs.
       package.json: starter/minimal/package.json
       pnpm-workspace.yaml: starter/minimal/pnpm-workspace.yaml
+      # The root pins without Pulumi: the app has no deploy settings, so `stackra doctor` does not ask for it.
+      mise.toml: starter/minimal/mise.toml
       .mcp.yaml: starter/minimal/.mcp.yaml
       .claude/settings.json: starter/minimal/.claude/settings.json.overlay
       lefthook.yml: starter/minimal/lefthook.yml

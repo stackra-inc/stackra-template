@@ -860,6 +860,17 @@ test("the minimal runway holds what the pinned CLI needs and no deploy setting",
   );
 });
 
+test("a minimal app pins no Pulumi, and its runway names nothing that makes the doctor ask for it", () => {
+  // At the pinned CLI the doctor (and the quick one `stackra dev` runs) needs the pulumi CLI only when the root runway
+  // names `providers.aws`, and fails on any mise pin that is not installed: so the pin goes while the runway has none.
+  assert.equal(minimal.get("mise.toml"), "starter/minimal/mise.toml");
+  assert.doesNotMatch(text("mise.toml"), /pulumi\/pulumi/);
+  assert.equal(readYamlSubset(text("runway.yaml")).providers?.aws, undefined);
+  // The opt-in profiles keep the root's pins: their runways name AWS.
+  for (const files of [internal, full]) assert.equal(files.get("mise.toml"), "mise.toml");
+  assert.match(read("mise.toml"), /^"aqua:pulumi\/pulumi" = /m);
+});
+
 test("the minimal app keeps every ask and deny guard of the root, whatever tool it names", () => {
   const root = JSON.parse(read(".claude/settings.json")).permissions;
   const app = JSON.parse(text(".claude/settings.json")).permissions;

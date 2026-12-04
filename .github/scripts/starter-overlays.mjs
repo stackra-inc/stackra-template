@@ -1285,6 +1285,11 @@ function fullReadme(source, read) {
     [/\n---\n\n<p align="center"><sub>Stackra template is made by [^\n]*<\/p>\n$/, ""],
     [STARTER_ROW, ""],
     [STARTER_PROFILES, ""],
+    // The app's `validate` script has no drift step (productPackageJson), so its command row stops before it.
+    [
+      ", then that the examples still match `stackra new` (`.github/scripts/example-drift.mjs`); CI runs it",
+      "; CI runs it",
+    ],
   ]);
   return refuse("README.md", text, [
     ...TEMPLATE_PIECES,
@@ -1524,6 +1529,14 @@ function internalReadme(source) {
         "does not ship. What is missing is a step that runs the deploy without `--product` " +
         "(`--env <environment>`): it ships every target `runway.yaml` names for that environment (the service). " +
         "The workflow's header names the secrets it reads.",
+    ],
+    // An internal app's package.json keeps the `sbom` script the minimal one drops (packageJson), so its command
+    // table has the row: run through npm, since `pnpm sbom` is pnpm 12's own command and never runs the script.
+    // The empty match just after the `pnpm clean` row (a lookbehind), so the row goes in below it.
+    [
+      /(?<=^\| `pnpm clean` .*\n)/m,
+      "| `npm run sbom` | writes the bill of materials, `sbom.cdx.json`, when asked (`npm`: `pnpm sbom` is " +
+        "pnpm's own) |\n",
     ],
   ]);
   // "](NOTICE)" is a link to the root NOTICE, which an internal app does not have; the block's

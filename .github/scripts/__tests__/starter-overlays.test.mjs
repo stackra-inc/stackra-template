@@ -1401,6 +1401,114 @@ test("every root package.json script of each profile starts a tool it has, on fi
   }
 });
 
+/**
+ * The scripts whose name pnpm 12 (12.16.1, `pnpm help --all`) keeps for its own command, so `pnpm <name>` never
+ * runs the script: `doctor` is run as `pnpm run doctor`, and `sbom` as `npm run sbom`, because the release workflow
+ * runs it through npm (cyclonedx-npm refuses pnpm as its runner). `clean` and `test` are built-ins too, but a script
+ * of that name overrides them, so `pnpm clean` and `pnpm test` run the scripts.
+ */
+const PNPM_OWN = { doctor: "pnpm run", sbom: "npm run" };
+
+/**
+ * The rows of a README's command tables (each table whose header is `| Command | What it does |`), by the script
+ * each row runs: the word after `pnpm run`, `npm run` or `pnpm` in the row's first backticked command, or the bare
+ * name of a lifecycle script (`prepare`, which `pnpm install` runs).
+ * @param markdown - the README.
+ * @returns each row's script name and how its command starts.
+ */
+function commandRows(markdown) {
+  const rows = [];
+  let inTable = false;
+  for (const line of markdown.split("\n")) {
+    if (/^\|\s*Command\s*\|\s*What it does\s*\|$/.test(line)) inTable = true;
+    else if (!line.startsWith("|")) inTable = false;
+    else if (inTable && !/^\|\s*-+\s*\|/.test(line)) {
+      const command = /^\|\s*`([^`]+)`/.exec(line)?.[1] ?? "";
+      const [, runner = "", script = command] =
+        /^(pnpm run|npm run|pnpm) (\S+)/.exec(command) ?? [];
+      rows.push({ script, runner, line });
+    }
+  }
+  return rows;
+}
+
+test("every root script has one row in its README's command tables, and every row runs a script", () => {
+  for (const [name, files] of [
+    [
+      "template",
+      new Map([
+        ["package.json", "package.json"],
+        ["README.md", "README.md"],
+      ]),
+    ],
+    ...PROFILES,
+  ]) {
+    const scripts = Object.keys(JSON.parse(read(files.get("package.json"))).scripts);
+    const rows = commandRows(read(files.get("README.md")));
+    const named = rows.map((row) => row.script);
+    assert.deepEqual(
+      [...named].sort(),
+      [...new Set(named)].sort(),
+      `${name}: no script has two rows`,
+    );
+    assert.deepEqual(
+      scripts.filter((script) => !named.includes(script)),
+      [],
+      `${name}: every package.json script has a row`,
+    );
+    assert.deepEqual(
+      rows.filter((row) => !scripts.includes(row.script)).map((row) => row.line),
+      [],
+      `${name}: every row names a script package.json has`,
+    );
+    for (const row of rows) {
+      // A lifecycle script is named bare; every other row starts with the runner that really runs the script.
+      if (row.runner === "") assert.equal(row.script, "prepare", `${name}: ${row.line}`);
+      else assert.equal(row.runner, PNPM_OWN[row.script] ?? "pnpm", `${name}: ${row.line}`);
+    }
+  }
+});
+
+/**
+ * A value a created app's root package.json must not keep: a marker left to fill in, an angle-bracket slot, a
+ * sample domain or a "your-" stand-in. The `name` is not checked here: `acme-platform` is the token `stackra create`
+ * renames to the app's name, held below.
+ */
+const PLACEHOLDER =
+  /\b(?:TODO|TBD|FIXME|XXX|CHANGEME|lorem)\b|<[^>]*>|example\.(?:com|org)|\byour[-_ ]/i;
+
+/**
+ * Each leaf of a JSON value with its dotted path; an empty object or array is a leaf of its own.
+ * @param value - the JSON value.
+ * @param path - the path so far.
+ * @returns the `[path, value]` pairs.
+ */
+const leaves = (value, path = "") =>
+  value !== null && typeof value === "object" && Object.keys(value).length > 0
+    ? Object.entries(value).flatMap(([key, child]) => leaves(child, path ? `${path}.${key}` : key))
+    : [[path, value]];
+
+test("no root package.json field of the template or a profile is empty or a placeholder", () => {
+  for (const [name, path] of [
+    ["template", "package.json"],
+    ...PROFILES.map(([profile, files]) => [profile, files.get("package.json")]),
+  ]) {
+    const pkg = JSON.parse(read(path));
+    assert.equal(pkg.name, "acme-platform", `${name}: the name is the token create renames`);
+    for (const [key, value] of leaves(pkg)) {
+      if (key === "name") continue;
+      assert.ok(
+        typeof value === "boolean" ||
+          typeof value === "number" ||
+          (typeof value === "string" && value.trim() !== ""),
+        `${name} ${key}: has a value`,
+      );
+      if (typeof value === "string")
+        assert.doesNotMatch(value, PLACEHOLDER, `${name} ${key}: is not a placeholder`);
+    }
+  }
+});
+
 /** The surfaces of a root runway (`surfaces:` entries), which gen renders as `surface-<name>` dev servers. */
 const surfaces = (yaml) =>
   [...(/^surfaces:\n((?:(?: .*)?\n)*)/m.exec(yaml)?.[1] ?? "").matchAll(/^ {2}([\w-]+):/gm)].map(
@@ -1801,6 +1909,17 @@ test("a transform drops what it names and refuses a Figentra token it cannot pla
       ),
     /package\.json.*changeset/,
   );
+  // A minimal app has no release workflow, so nothing runs an SBOM script left in it.
+  assert.throws(
+    () =>
+      transforms.packageJson(
+        withPackage((value) => {
+          value.scripts["sbom:check"] = "cyclonedx-npm --validate";
+          return value;
+        }),
+      ),
+    /package\.json.*(sbom|cyclonedx)/,
+  );
   assert.throws(
     () =>
       transforms.packageJson(
@@ -1822,17 +1941,6 @@ test("a transform drops what it names and refuses a Figentra token it cannot pla
     () =>
       transforms.pnpmWorkspace(`${read("pnpm-workspace.yaml")}\n  "@figentra-oss/cli": 1.0.0\n`),
     /@figentra-oss/,
-  );
-  // A minimal app has no release workflow, so nothing runs an SBOM script left in it.
-  assert.throws(
-    () =>
-      transforms.packageJson(
-        withPackage((value) => {
-          value.scripts["sbom:check"] = "cyclonedx-npm --validate";
-          return value;
-        }),
-      ),
-    /package\.json.*(sbom|cyclonedx)/,
   );
   assert.throws(
     () => transforms.mcpYaml("mcpServers:\n  heroui-react:\n    command: npx\n"),

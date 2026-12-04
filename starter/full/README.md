@@ -118,6 +118,68 @@ Every branch and pull request carries a Linear `STA-` key.
 | Land the pull request         | merged once the Quality Gate is green and the review is in          |
 | Remove the worktree           | `git worktree remove .claude/worktrees/<name>`                      |
 
+### Commands
+
+Every script in the root `package.json`, by what it is for. Run each from the repository root.
+
+#### Run
+
+| Command      | What it does                                                             |
+| ------------ | ------------------------------------------------------------------------ |
+| `pnpm dev`   | runs the API on this machine while you work, after a quick machine check |
+| `pnpm build` | builds each member's deployable output; CI runs it on every pull request |
+
+#### Generate
+
+| Command                  | What it does                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------ |
+| `pnpm new <kind> <name>` | adds a member the way the examples were made; run it for each new service or package |
+| `pnpm gen`               | regenerates the manifests, the wiring and the clients; run it after each change      |
+| `pnpm gen:check`         | fails when the generated files are stale, writing nothing; CI runs it                |
+| `pnpm structure`         | prints where each kind of file goes; read it before you add a folder                 |
+
+#### Quality
+
+| Command             | What it does                                                                                 |
+| ------------------- | -------------------------------------------------------------------------------------------- |
+| `pnpm verify`       | the gate: format, lint, typecheck, test, build, gen check and validate; run it before a push |
+| `pnpm validate`     | checks the config, structure, docs and catalogues without running code; CI runs it           |
+| `pnpm typecheck`    | type-checks every member without building it; CI runs it                                     |
+| `pnpm lint`         | lints every member with oxlint; CI runs it                                                   |
+| `pnpm lint:root`    | lints the files no member owns (`.github/scripts`, `.agents`, `.opencode`); CI runs it       |
+| `pnpm format`       | formats every file with oxfmt; run it when the format check fails                            |
+| `pnpm format:check` | lists the files that are not formatted and changes none                                      |
+| `pnpm spell`        | spell-checks the docs, code and config; add real words to `cspell.config.yaml`               |
+| `pnpm secrets:scan` | scans the whole git history for secrets; run it before you share the repository              |
+
+#### Tests
+
+| Command              | What it does                                                                 |
+| -------------------- | ---------------------------------------------------------------------------- |
+| `pnpm test`          | runs every member's unit tests; CI runs them                                 |
+| `pnpm test:int`      | runs the integration tests on Postgres in Docker; CI runs them               |
+| `pnpm test:coverage` | the unit tests with coverage; runs nothing yet, as no member defines it      |
+| `pnpm test:e2e`      | the end-to-end tests of a built app; runs nothing yet, as no member has them |
+
+#### Database
+
+| Command           | What it does                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------- |
+| `pnpm db:diff`    | compares the models with the schema the migrations build, with no database; run it after a model change |
+| `pnpm db:migrate` | applies the services' pending migrations; run it after you add or pull one                              |
+| `pnpm db:seed`    | runs the seeders, skipping unchanged ones; run it to fill a fresh database                              |
+
+#### Maintenance
+
+| Command                 | What it does                                                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `prepare`               | runs by itself on `pnpm install`: the git hooks and `.mcp.json`; never run it by hand                          |
+| `pnpm run doctor`       | checks this machine and how to fix what is missing (`run`: `pnpm doctor` is pnpm's own)                        |
+| `pnpm clean`            | deletes the build output and caches, `.stackra/` too; run `pnpm gen` after it                                  |
+| `pnpm changeset`        | records a change for the next release; add one in each pull request that ships                                 |
+| `pnpm changeset:status` | lists the changes waiting for the next release                                                                 |
+| `npm run sbom`          | writes the bill of materials, `sbom.cdx.json`; the release workflow runs it (`npm`: `pnpm sbom` is pnpm's own) |
+
 ## Docs
 
 - **Stackra docs**: <https://docs.stackra.figentra.com>

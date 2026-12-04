@@ -1,6 +1,6 @@
 <!--
 Stackra file contract:
-Purpose: the front page of an app made by `stackra create`: its name and description, a small block saying it is built with Stackra (the unmodified mark from .github/assets/brand/, its versions and an introduction; the app's owner may delete it), what it holds, how to start it and the commands.
+Purpose: the front page of an app made by `stackra create`: its name and description, a small block saying it is built with Stackra (the unmodified mark from .github/assets/brand/, its versions and an introduction; the app's owner may delete it), what it holds, how to start it, and every package.json script by group (a test holds the two equal).
 Boundary: orientation only; the rules are AGENTS.md and the framework is the Stackra docs.
 Runtime: none (documentation)
 Governing contract: Stackra ADR 0515 (the starter's internal profile)
@@ -83,16 +83,66 @@ version. Until then `pnpm dev` serves the API: every service behind <http://loca
 
 ## Commands
 
-| Command                                   | What it does                                                                |
-| ----------------------------------------- | --------------------------------------------------------------------------- |
-| `pnpm dev`                                | runs the API on this machine                                                |
-| `pnpm new <kind> <name> --scope @<scope>` | adds a member named `@<scope>/<name>` (a service `@<scope>/service-<name>`) |
-| `pnpm gen`                                | regenerates the manifests, the wiring and the clients after a change        |
-| `pnpm verify`                             | format, lint, typecheck, test, build, gen check and validate: the gate      |
-| `pnpm db:migrate`                         | applies the services' migrations                                            |
+Every script in `package.json`, by what it is for. Run each from the repository root.
+
+### Run
+
+| Command      | What it does                                                             |
+| ------------ | ------------------------------------------------------------------------ |
+| `pnpm dev`   | runs the API on this machine while you work, after a quick machine check |
+| `pnpm build` | builds each member's deployable output; CI runs it on every pull request |
+
+### Generate
+
+| Command                                   | What it does                                                                    |
+| ----------------------------------------- | ------------------------------------------------------------------------------- |
+| `pnpm new <kind> <name> --scope @<scope>` | adds a member named `@<scope>/<name>` (a service `@<scope>/service-<name>`)     |
+| `pnpm gen`                                | regenerates the manifests, the wiring and the clients; run it after each change |
+| `pnpm gen:check`                          | fails when the generated files are stale, writing nothing; CI runs it           |
+| `pnpm structure`                          | prints where each kind of file goes; read it before you add a folder            |
 
 `@<scope>` is the scope of this app's package names (see `services/example/package.json`). Without
 `--scope`, `stackra new` names the member after the product key in `runway.yaml`, in another scope.
+
+### Quality
+
+| Command             | What it does                                                                                 |
+| ------------------- | -------------------------------------------------------------------------------------------- |
+| `pnpm verify`       | the gate: format, lint, typecheck, test, build, gen check and validate; run it before a push |
+| `pnpm validate`     | checks the config, structure, docs and catalogues without running code; CI runs it           |
+| `pnpm typecheck`    | type-checks every member without building it; CI runs it                                     |
+| `pnpm lint`         | lints every member with oxlint; CI runs it                                                   |
+| `pnpm lint:root`    | lints the files no member owns (`.github/scripts`, `.agents`); CI runs it                    |
+| `pnpm format`       | formats every file with oxfmt; run it when the format check fails                            |
+| `pnpm format:check` | lists the files that are not formatted and changes none                                      |
+| `pnpm spell`        | spell-checks the docs, code and config; add real words to `cspell.config.yaml`               |
+| `pnpm secrets:scan` | scans the whole git history for secrets; run it before you share the repository              |
+
+### Tests
+
+| Command              | What it does                                                                 |
+| -------------------- | ---------------------------------------------------------------------------- |
+| `pnpm test`          | runs every member's unit tests; CI runs them                                 |
+| `pnpm test:int`      | runs the integration tests on Postgres in Docker; CI runs them               |
+| `pnpm test:coverage` | the unit tests with coverage; runs nothing yet, as no member defines it      |
+| `pnpm test:e2e`      | the end-to-end tests of a built app; runs nothing yet, as no member has them |
+
+### Database
+
+| Command           | What it does                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------- |
+| `pnpm db:diff`    | compares the models with the schema the migrations build, with no database; run it after a model change |
+| `pnpm db:migrate` | applies the services' pending migrations; run it after you add or pull one                              |
+| `pnpm db:seed`    | runs the seeders, skipping unchanged ones; run it to fill a fresh database                              |
+
+### Maintenance
+
+| Command           | What it does                                                                                 |
+| ----------------- | -------------------------------------------------------------------------------------------- |
+| `prepare`         | runs by itself on `pnpm install`: the git hooks and `.mcp.json`; never run it by hand        |
+| `pnpm run doctor` | checks this machine and how to fix what is missing (`run`: `pnpm doctor` is pnpm's own)      |
+| `pnpm clean`      | deletes the build output and caches, `.stackra/` too; run `pnpm gen` after it                |
+| `npm run sbom`    | writes the bill of materials, `sbom.cdx.json`, when asked (`npm`: `pnpm sbom` is pnpm's own) |
 
 ## Deploy
 

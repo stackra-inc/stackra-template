@@ -109,8 +109,6 @@ It runs on macOS, Linux and Windows through WSL 2 (native Windows is not support
 
 Every change is a branch and a pull request; nothing lands on `main` directly.
 
-Every branch and pull request carries a Linear `STA-` key.
-
 | Step                          | Command                                                             |
 | ----------------------------- | ------------------------------------------------------------------- |
 | Start a worktree for an issue | `git worktree add .claude/worktrees/<name> -b <branch> origin/main` |

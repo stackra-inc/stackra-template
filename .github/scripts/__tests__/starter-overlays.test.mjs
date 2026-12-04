@@ -1764,6 +1764,9 @@ test("the internal and full front pages describe the app they ship, not the temp
   // A full app is made from the lean starter; it is not the starter.
   const readme = read(full.get("README.md"));
   assert.doesNotMatch(readme, /the \*\*lean starter\*\*|: the lean starter;|D16/);
+  // Linear `STA-` keys are Figentra's process: the template's own page keeps the rule, a full app's page drops it.
+  assert.match(read("README.md"), /carries a Linear `STA-` key/);
+  assert.doesNotMatch(readme, /STA-/, "full README.md names no Linear key");
   // Every created app's front page is the app's own: it points at nothing of the template's repository (its
   // releases, security policy or CI) and credits no author, so a full app's security link is the SECURITY.md it ships.
   for (const [name, files] of PROFILES) {

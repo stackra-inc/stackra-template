@@ -1250,7 +1250,8 @@ function builtWithStackra(minimal, licence) {
  * sections a full app keeps (FULL_SECTIONS; the "Quick start" on creating an app is
  * dropped), without the starter profiles and their files. An app's page
  * points at nothing of the template's repository (its releases link goes; the security link is the relative
- * SECURITY.md the app ships) and credits no author (the template's footer goes).
+ * SECURITY.md the app ships), credits no author (the template's footer goes) and asks for no Linear `STA-` key
+ * (Figentra's own process).
  * @param source - the root README.md.
  * @param read - returns a file's text by path from the repository root (the minimal README, the root package.json).
  * @returns the full app's README.md.
@@ -1285,6 +1286,8 @@ function fullReadme(source, read) {
     [/\n---\n\n<p align="center"><sub>Stackra template is made by [^\n]*<\/p>\n$/, ""],
     [STARTER_ROW, ""],
     [STARTER_PROFILES, ""],
+    // Linear `STA-` keys are Figentra's own process for this template; an app's branches follow its owner's tracker.
+    [/Every branch and pull request carries a Linear `STA-` key\.\n\n/, ""],
     // The app's `validate` script has no drift step (productPackageJson), so its command row stops before it.
     [
       ", then that the examples still match `stackra new` (`.github/scripts/example-drift.mjs`); CI runs it",
@@ -1303,6 +1306,8 @@ function fullReadme(source, read) {
     // The template's repository (its releases, security policy, CI) and an author credit.
     "stackra-template",
     "is made by",
+    // Figentra's own issue keys.
+    "Linear `STA-`",
   ]);
 }
 

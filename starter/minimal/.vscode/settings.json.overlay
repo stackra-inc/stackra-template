@@ -85,6 +85,13 @@
     // The openapi.json mapping below.
     "https://spec.openapis.org/": true
   },
+  // Generated files open read-only: `stackra gen` owns them, and a hand edit fails `gen --check`.
+  // Same patterns as the linguist-generated lines of .gitattributes; run `pnpm gen` to change them.
+  "files.readonlyInclude": {
+    "**/stackra.manifest.json": true,
+    "**/openapi.json": true,
+    "**/.stackra/**": true
+  },
   // A file's own `$schema` wins over these mappings, so they cover only files that carry none.
   "json.schemas": [
     // Claude Code's preview servers (.claude/launch.json), from SchemaStore.

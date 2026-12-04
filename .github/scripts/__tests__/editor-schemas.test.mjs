@@ -3,7 +3,7 @@
  * Purpose: holds the editor schemas working without the network: every config file that names its schema by a
  *          relative path points into node_modules at a package the workspace declares (a root devDependency, from
  *          a catalog) and at a file that package ships at the pinned version; every JSON file that names a remote
- *          schema names a host .vscode/settings.json trusts.
+ *          schema names a host .vscode/settings.json trusts; and the generated files open read-only.
  * Boundary: reads tracked files, package.json and pnpm-workspace.yaml only, so it runs before any install; it never
  *           opens node_modules. SHIPPED below is the record of which schema file each package ships, checked by
  *           looking in the installed package at the listed version: a catalog bump fails here until the new
@@ -40,6 +40,9 @@ const SHIPPED = new Map([
     { version: "0.33.0", files: ["schema/root.json", "schema/service.json", "schema/app.json"] },
   ],
 ]);
+
+/** The generated files the editor opens read-only, the same patterns .gitattributes marks generated. */
+const GENERATED = ["**/stackra.manifest.json", "**/openapi.json", "**/.stackra/**"];
 
 /** Config files that can name a schema. A `.overlay` suffix is judged by the file it becomes. */
 const CONFIG = /\.(?:json|jsonc|json5|ya?ml|toml)$/;
@@ -270,4 +273,14 @@ test("every remote schema a JSON file names, in itself or through json.schemas, 
     [],
     "trust the host in .vscode/settings.json, with a comment naming the file",
   );
+});
+
+test("the generated files open read-only in the editor, in every settings file", () => {
+  for (const path of names.filter((name) =>
+    /(?:^|\/)\.vscode\/settings\.json(?:\.overlay)?$/.test(name),
+  )) {
+    const readonly = JSON.parse(stripComments(read(path)))["files.readonlyInclude"] ?? {};
+    for (const glob of GENERATED)
+      assert.equal(readonly[glob], true, `${path} makes ${glob} read-only`);
+  }
 });

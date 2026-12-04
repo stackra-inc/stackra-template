@@ -474,8 +474,18 @@ function mcpYaml(source) {
   if (missing.length > 0) throw new Error(`.mcp.yaml: no ${missing.join(", ")} server`);
   const kept = [...entries.keys()].filter((server) => OUTSIDE_MCP.includes(server));
   const text = [
-    "# The MCP server this app's coding agents use: Stackra's own (`stackra mcp`). `stackra mcp sync` (run by",
-    "# `prepare`) renders the gitignored .mcp.json from this file; add a server here and run it again.",
+    // A house file header (the owner's docblock rule), written for the app rather than taken from the root's.
+    "# Stackra file contract:",
+    "# Purpose: the MCP servers this app's coding agents use: Stackra's own (`stackra mcp`). `stackra mcp",
+    "#          sync` (run by `prepare`) renders the gitignored .mcp.json from this file; add a server",
+    "#          here and run it again.",
+    "# Boundary: server definitions only. Pin every npx package to an exact version (Stackra ADR 0019);",
+    "#           never write a token, key or secret value here (ADR 0173). A remote server signs in with",
+    "#           OAuth on first use.",
+    "# Runtime: node",
+    "# Governing contract: Stackra ADR 0282 (decisions 9 and 10), ADR 0019, ADR 0173",
+    "#",
+    "# stackra: the Stackra CLI's own server, run from the workspace install (`pnpm exec`).",
     "mcpServers:",
     ...kept.flatMap((server) => entries.get(server)),
     "",

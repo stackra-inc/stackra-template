@@ -8,6 +8,20 @@
 #           Encore has no server of its own: `stackra mcp` proxies the local Encore tools (ADR 0282 decision 5).
 # Runtime: node
 # Governing contract: Stackra ADR 0282 (decisions 9 and 10), ADR 0019, ADR 0173, ADR 0514, ADR 0525.
+#
+# The servers, in the order below. `command` ones start on this machine; `type: http` ones are
+# remote and sign in with OAuth on first use.
+# - heroui-react, heroui-native: the HeroUI component docs for web and for React Native.
+# - uniwind: the Uniwind docs (Tailwind class names in React Native).
+# - expo: Expo's docs and tools for the mobile app.
+# - linear: the issue tracker, read only (the `/readonly` path).
+# - cloudflare-docs, cloudflare-api: Cloudflare's docs, and its API under the signed-in account.
+# - aws-knowledge: the AWS docs.
+# - posthog: product analytics, read only (`readonly=true`).
+# - playwright: a browser the agent drives, for end-to-end checks.
+# - stackra: the Stackra CLI's own server, run from the workspace install (`pnpm exec`).
+# - context7: current docs for third-party libraries.
+# - sentry: error reports.
 mcpServers:
   heroui-react:
     command: npx

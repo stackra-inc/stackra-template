@@ -9,6 +9,7 @@ Change risk:
 
 - [ ] `pnpm verify` green (while the Stackra packages are unpublished, the CI gate runs
       `node .github/scripts/preview-gate.mjs`; run it locally instead)
+- [ ] `pnpm lint:root` green when a root script changed (`.github/scripts`, `.agents`, `.opencode`)
 - [ ] The member's committed `stackra.manifest.json` and `openapi.json` regenerated with `pnpm gen`
       when a declaration changed (a changed identity carries `@Renamed`)
 - [ ] Docs updated: the member README, a guide or an ADR when behaviour or a decision changed

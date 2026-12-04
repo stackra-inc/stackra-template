@@ -1054,6 +1054,7 @@ const SCRIPT_BINARIES = {
   stackra: "@stackra/cli",
   turbo: "turbo",
   oxfmt: "oxfmt",
+  oxlint: "oxlint",
   cspell: "cspell",
   changeset: "@changesets/cli",
   "cyclonedx-npm": "@cyclonedx/cyclonedx-npm",

@@ -24,7 +24,9 @@
  *          its launch files name only its dev servers, `full`'s release workflow has no job that publishes this
  *          template, no Markdown table a profile writes holds a name the rename list changes, every transform
  *          throws when an anchor it edits is gone, and every hand-written minimal overlay has a test (the runway
- *          names no deploy setting, the dependency scan ignores nothing).
+ *          names no deploy setting, the dependency scan ignores nothing). Each created app's README
+ *          opens with its title and a small Built with Stackra block whose images and links exist in that app, and
+ *          its folder READMEs (apps, services, packages, assets) come from short starter sources about the app.
  * Boundary: reads this checkout (git ls-files, stackra.starter.yaml, the root files and starter/); writes
  *           nothing. `stackra create` itself is covered by the CLI's own tests; the glob semantics here are the ones
  *           its `starterFiles` applies (Node `path.matchesGlob` on dot-stripped paths).
@@ -670,7 +672,82 @@ const HAND_WRITTEN = {
   ".npmrc": "the Stackra scopes only",
   "osv-scanner.toml": "a new app ignores no advisory",
   "runway.yaml": "the keys the pinned CLI needs and no deploy setting",
+  "apps/README.md": "the folder READMEs are short, about the app, and name only what it has",
+  "services/README.md": "the folder READMEs are short, about the app, and name only what it has",
+  "assets/README.md": "the folder READMEs are short, about the app, and name only what it has",
 };
+
+/**
+ * The folder READMEs each profile writes from its own hand-written source: the pages a person lands on in a created
+ * app, which say what the folder holds today, how the pinned CLI adds to it and where the docs are, instead of the
+ * template's own text on the programming model (ADR numbers, build tools, folders the app does not have).
+ */
+const FOLDER_READMES = {
+  minimal: ["apps/README.md", "services/README.md", "assets/README.md"],
+  internal: ["apps/README.md", "services/README.md", "assets/README.md"],
+  full: ["services/README.md", "packages/README.md", "assets/README.md"],
+};
+
+test("the folder READMEs are short, about the app, and name only what it has", () => {
+  for (const [name, files] of PROFILES) {
+    // Every folder README the profile writes comes from a starter source, so none is the template's own text.
+    const written = [...files.keys()].filter((target) =>
+      /^(apps|services|packages|assets)\/README\.md$/.test(target),
+    );
+    for (const target of written)
+      assert.ok(FOLDER_READMES[name].includes(target), `${name} ${target} has a starter source`);
+    for (const path of FOLDER_READMES[name]) {
+      const source = files.get(path);
+      assert.equal(
+        source,
+        `starter/${name === "internal" ? "minimal" : name}/${path}`,
+        `${name} ${path}`,
+      );
+      const page = read(source);
+      assert.match(page, /^<!--\nStackra file contract:\nPurpose: /, `${name} ${path}: the header`);
+      assert.ok(page.split("\n").length < 45, `${name} ${path} stays short`);
+      assert.match(
+        page,
+        /\(https:\/\/docs\.stackra\.figentra\.com\)/,
+        `${name} ${path}: the docs link`,
+      );
+      // The template's own vocabulary stays in the template: no ADR number in the body, no build tool.
+      const body = page.replace(/^<!--[\s\S]*?-->\n/, "");
+      assert.doesNotMatch(
+        body,
+        /\bADR\b|Expo|Metro|Wrangler|electron-builder|#stackra\//,
+        `${name} ${path}`,
+      );
+      // Every path it names (backticked or linked) is in the app: a file, a folder of one, or a file name one of
+      // its members has (a new member gets the same files), as `inApp` reads it for the minimal front pages.
+      for (const named of namedPaths(page)) {
+        const want = named.replace(/\/$/, "");
+        assert.ok(
+          [...files.keys()].some(
+            (file) =>
+              file === want ||
+              file.startsWith(`${want}/`) ||
+              file.endsWith(`/${want}`) ||
+              file.includes(`/${want}/`),
+          ),
+          `${name} ${path} names ${named}, which the app does not have`,
+        );
+      }
+      // A command it gives is one the app's package.json has.
+      for (const [, script] of page.matchAll(/^pnpm (\w[\w:-]*) /gm))
+        assert.ok(
+          script in JSON.parse(read(files.get("package.json"))).scripts,
+          `${name} ${path}: pnpm ${script}`,
+        );
+    }
+  }
+  // The console's README says why the folder exists and what replaces it, as a plan, with no version promised.
+  const apps = read(minimal.get("apps/README.md"));
+  assert.match(apps, /shipped as source for now/);
+  assert.match(apps, /plans to serve the console from a published shell/);
+  assert.match(apps, /`stackra dev --surface console`/);
+  assert.doesNotMatch(apps, /\b\d+\.\d+\.\d+\b|apps\/docs/);
+});
 
 test("every hand-written overlay of the minimal profile has a test", () => {
   // The spelling list is derived too, by spellingOverlays rather than DERIVED.

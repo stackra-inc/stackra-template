@@ -109,6 +109,11 @@ profiles:
       runway.yaml: starter/minimal/root-runway.yaml
       # Written for the app, not for this template.
       README.md: starter/minimal/README.md
+      # The folder READMEs a person lands on: short and about this app (what the folder holds, how the pinned CLI
+      # adds to it, the docs), not the template's own text on the programming model.
+      apps/README.md: starter/minimal/apps/README.md
+      services/README.md: starter/minimal/services/README.md
+      assets/README.md: starter/minimal/assets/README.md
       AGENTS.md: starter/minimal/AGENTS.md
       # The dependency scan's ignores, none in a new app.
       osv-scanner.toml: starter/minimal/osv-scanner.toml
@@ -188,6 +193,10 @@ profiles:
       # No surfaces or mobile app; the console's `web` destinations instead. Its own copy, with the deploy
       # settings deploy.yml reads; the minimal profile's runway is a separate file.
       runway.yaml: starter/internal/root-runway.yaml
+      # The minimal app's folder READMEs: an internal app has the same members and assets.
+      apps/README.md: starter/minimal/apps/README.md
+      services/README.md: starter/minimal/services/README.md
+      assets/README.md: starter/minimal/assets/README.md
       # The dev servers of the members this profile has (gen renders them from its runways), as in `minimal`.
       .claude/launch.json: starter/minimal/.claude/launch.json.overlay
       .vscode/tasks.json: starter/minimal/.vscode/tasks.json.overlay
@@ -254,3 +263,7 @@ profiles:
       .vscode/tasks.json: starter/full/.vscode/tasks.json.overlay
       # The Stackra vocabulary and the words this profile's own files use (spellingOverlays).
       cspell.config.yaml: starter/full/cspell.config.yaml
+      # Hand-written: the folder READMEs a person lands on, short and about this repository, not the template's.
+      services/README.md: starter/full/services/README.md
+      packages/README.md: starter/full/packages/README.md
+      assets/README.md: starter/full/assets/README.md

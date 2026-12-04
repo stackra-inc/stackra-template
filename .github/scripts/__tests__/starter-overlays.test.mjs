@@ -628,6 +628,12 @@ test("the minimal app's launch files are the dev servers of the members it has, 
     configurations: [],
   });
   assert.deepEqual(devTasks(text(".vscode/tasks.json")), []);
+  // gen at the pinned CLI rewrites a hand-written entry to this empty list (`gen --check` fails on it), so the agent
+  // entry says how an agent starts the API and where it answers instead (owner, 2026-12-04).
+  assert.match(
+    text("AGENTS.md"),
+    /An agent starts the app with `pnpm dev` and calls the API at <http:\/\/localhost:4000>/,
+  );
   // Nothing in either file filters a member: no build or dev command for a package the app lacks.
   for (const path of [".claude/launch.json", ".vscode/tasks.json"])
     assert.doesNotMatch(text(path), /--filter[= ]/, `${path} filters no member`);

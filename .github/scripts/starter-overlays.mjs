@@ -91,6 +91,9 @@ const OUTSIDE_MCP = ["stackra"];
  * dev server there: its root runway has no `surfaces:`, it has no app member (no profile has `apps/`; owner,
  * 2026-12-04), and gen at the pinned CLI leaves services out of the launch files, so its launch file lists none
  * (`internal` has the same members and writes the same two files); a full app has its root runway's two surfaces.
+ * A hand-written entry would not survive: gen rewrites the file from the runways and `gen --check` fails on a
+ * difference, so the minimal AGENTS.md says how an agent starts the API (`pnpm dev`, port 4000) instead, until gen
+ * writes a services entry itself.
  */
 const DEV_SERVERS = {
   minimal: [],

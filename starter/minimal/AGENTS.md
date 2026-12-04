@@ -56,6 +56,10 @@ wiring, the HTTP and MCP endpoints, the typed clients and the tool configs.
 `@<scope>` is the scope of this app's package names (see `services/example/package.json`). Without
 `--scope`, `stackra new` names the member after the product key in `runway.yaml`, in another scope.
 
+An agent starts the app with `pnpm dev` and calls the API at <http://localhost:4000> (`runway.yaml`,
+`environments.dev.infra.gateway.port`). `.claude/launch.json` lists no dev server yet: `stackra gen`
+writes it from the runways and, at the pinned CLI, leaves services out of it.
+
 ## Rules
 
 - Run `pnpm gen` after any change to a declaration, and commit the member's `stackra.manifest.json`

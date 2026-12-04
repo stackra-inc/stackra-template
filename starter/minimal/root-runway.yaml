@@ -39,8 +39,9 @@ providers:
 # Only `dev` for now: this machine. preview, staging and production come with deploy settings.
 environments:
   dev:
-    # The ports `stackra dev` serves every service on (4000) and the dev dashboard on (9400).
-    # `stackra validate` checks that no member's dev port takes one of them.
+    # The port `stackra dev` serves every service on (4000), and a second local port its dev tools
+    # hold (9400), kept so the port check can report a clash. `stackra validate` checks that no
+    # member's dev port takes one of them.
     infra:
       gateway:
         port: 4000

@@ -158,6 +158,8 @@
   "files.exclude": {
     "**/.turbo": true,
     "**/.cache": true,
+    // the service runtime's build cache and generated client code; the pinned CLI names both,
+    // a later Stackra version drops the two lines
     "**/.encore": true,
     "**/encore.gen": true,
     "**/coverage": true

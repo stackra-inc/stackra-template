@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://static.stackra.figentra.com/schemas/runway/root.json
 # Stackra file contract:
 # Purpose: the ROOT runway: WHERE things run and HOW they are packed. Providers and accounts,
-#          destinations per environment (AWS account and region, Encore Cloud app, Docker host,
+#          destinations per environment (AWS account and region, managed hosting app, Docker host,
 #          Cloudflare zone), the product key `stackra new` names members after, the web surfaces and
 #          mobile apps Runway builds around the product's packages (no app members), the pools many members share (the one Postgres server per
 #          environment, the cache cluster, the queue provider, networking), domains, the edge, the
@@ -17,7 +17,7 @@
 #           (src/config) and no secret value (Stackra ADR 0173). `ref:<path>` resolves from the
 #           private stacks repository's Pulumi stack config at infra and deploy time (Stackra ADR
 #           0171); a private product repository may inline the id. Read by `stackra
-#           gen` (Encore process allocation, compose), `stackra dev` and the
+#           gen` (the service runtime's process allocation, compose), `stackra dev` and the
 #           runway workflows; validated by `@stackra/runway/schema/root.json` in `stackra validate`,
 #           which fails when a grouped environment does not place every service member in exactly
 #           one group. `defaults.service.config` is the config layer every service member starts
@@ -120,7 +120,8 @@ providers:
     # Tags every resource carries, for cost allocation and access policies.
     requiredTags: [env, service, tenant]
   encore:
-    # Encore Cloud app id (public, not a secret).
+    # The managed hosting app id (public, not a secret). The pinned CLI reads it under this key; a
+    # later Stackra version drops the key.
     app: acme-platform
   cloudflare:
     accountId: ref:cloudflare.accountId
@@ -161,13 +162,13 @@ environments:
     # Hosts resolve under the same zone in every environment.
     domains:
       zone: acme.example
-    # No destinations: dev runs locally (`stackra dev` = gen --watch + `encore run` + the infra
-    # below); no driver ships it.
+    # No destinations: dev runs locally (`stackra dev` = gen --watch + the service runtime + the
+    # infra below); no driver ships it.
     # The shared containers `stackra dev` brings. A driver's own container (Valkey, object storage,
     # mail capture, antivirus) comes from the package that ships the driver and starts only when a
     # member selects it; the identity provider comes with the identity member.
     infra:
-      # `encore run`: every service behind one port, and the Encore dev dashboard.
+      # The service runtime: every service behind one port.
       gateway:
         port: 4000
         dashboard: 9400
@@ -201,7 +202,7 @@ environments:
     proxy:
       enabled: false
       port: 4443
-    # `encore run` serves every service member from one process; nothing is sized here.
+    # The service runtime serves every service member from one process; nothing is sized here.
     topology:
       mode: monolith
     defaults:
@@ -240,7 +241,8 @@ environments:
     regions: [me]
     destinations:
       services: encore-cloud
-    # One Encore environment per pull request.
+    # One managed hosting environment per pull request. The pinned CLI reads the `encore` key and
+    # the `encore-cloud` target name; a later Stackra version drops both.
     encore:
       env: "preview-${pr}"
     ttl: 7d
@@ -271,7 +273,7 @@ environments:
     defaults:
       service:
         config:
-          # Jobs ride the generated Encore Pub/Sub topics: the `broker` queue driver publishes
+          # Jobs ride the generated Pub/Sub topics: the `broker` queue driver publishes
           # through the `topic` broker publisher (@stackra/queue).
           queue:
             driver: broker
@@ -279,6 +281,8 @@ environments:
             driver: topic
           cache:
             driver: memory
+          # `encore-pubsub` is the events driver's name in the pinned packages; a later Stackra
+          # version renames it.
           events:
             driver: encore-pubsub
           workflow:
@@ -316,15 +320,16 @@ environments:
     regions: [me]
     destinations:
       services: encore-cloud
-    # Encore Cloud process allocation = the groups of `topology` below.
+    # The managed host's process allocation = the groups of `topology` below. The pinned CLI reads
+    # the `encore` key and the `encore-cloud` target name; a later Stackra version drops both.
     encore:
       env: staging
       account: nonprod
-      # The branch this Encore Cloud environment deploys from: staging follows main.
+      # The branch this managed hosting environment deploys from: staging follows main.
       branch: main
       processAllocation: from-topology
     shared:
-      # Used by Encore Cloud's own VPC settings where it accepts them.
+      # Used by the managed host's own VPC settings where it accepts them.
       network:
         vpc:
           cidr: 10.59.0.0/16 # template placeholder: replace with this product's slot, staging 10.(60+n), see the family allocation
@@ -377,7 +382,7 @@ environments:
         database:
           poolBudget: 20
         config:
-          # Jobs ride the generated Encore Pub/Sub topics: the `broker` queue driver publishes
+          # Jobs ride the generated Pub/Sub topics: the `broker` queue driver publishes
           # through the `topic` broker publisher (@stackra/queue).
           queue:
             driver: broker
@@ -385,6 +390,8 @@ environments:
             driver: topic
           cache:
             driver: valkey
+          # `encore-pubsub` is the events driver's name in the pinned packages; a later Stackra
+          # version renames it.
           events:
             driver: encore-pubsub
           workflow:
@@ -422,10 +429,13 @@ environments:
       services: encore-cloud
     region: me
     regions: [me]
+    # The pinned CLI reads the `encore` key and the `encore-cloud` target name; a later Stackra
+    # version drops both.
     encore:
       env: production
       account: prod
-      # A promotion moves the `production` branch to the promoted commit; Encore Cloud deploys from it.
+      # A promotion moves the `production` branch to the promoted commit; the managed host deploys
+      # from it.
       branch: production
       processAllocation: from-topology
     shared:
@@ -485,7 +495,7 @@ environments:
         database:
           poolBudget: 50
         config:
-          # Jobs ride the generated Encore Pub/Sub topics: the `broker` queue driver publishes
+          # Jobs ride the generated Pub/Sub topics: the `broker` queue driver publishes
           # through the `topic` broker publisher (@stackra/queue).
           queue:
             driver: broker
@@ -493,6 +503,8 @@ environments:
             driver: topic
           cache:
             driver: valkey
+          # `encore-pubsub` is the events driver's name in the pinned packages; a later Stackra
+          # version renames it.
           events:
             driver: encore-pubsub
           workflow:
@@ -527,7 +539,8 @@ environments:
 
 # ── Target blocks: provider shape, selected by `environments.<env>.destinations.*` ────────────────
 targets:
-  # Managed hosting; sizes come from `shared` and the groups of each environment's `topology`.
+  # Managed hosting; sizes come from `shared` and the groups of each environment's `topology`. The
+  # pinned CLI names this target; a later Stackra version drops the name.
   encore-cloud:
     cloud: aws
 
@@ -546,16 +559,16 @@ edge:
   tls:
     minVersion: "1.2"
     hsts: true
-  # `api.<zone>/{public,app,admin,platform}` routes to the Encore gateway (Stackra ADR 0237).
+  # `api.<zone>/{public,app,admin,platform}` routes to the generated API gateway (Stackra ADR 0237).
   apiHost: api
   # Reverse-proxy path for PostHog on app origins.
   analyticsProxy: /ingest
 
 # ── Secrets: vault defaults; NAMES are declared by members (Stackra ADR 0168, 0173, 0257) ──────────
 secrets:
-  # Secret values are SOPS files; runway copies the ones a deploy decrypted into Encore secrets,
-  # Worker secrets, EAS environments, compose env (outside git) and Kubernetes Secrets (Stackra ADR
-  # 0525).
+  # Secret values are SOPS files; runway copies the ones a deploy decrypted into the service
+  # runtime's secrets, Worker secrets, EAS environments, compose env (outside git) and Kubernetes
+  # Secrets (Stackra ADR 0525).
   sync: on-deploy
   # CI-only names the release workflows read over OIDC; never given to a runtime.
   ci:
@@ -564,6 +577,7 @@ secrets:
     - TURBO_TOKEN
     # Signs and verifies every remote-cache artefact (turbo.jsonc `remoteCache.signature`).
     - TURBO_REMOTE_CACHE_SIGNATURE_KEY
+    # The managed host's deploy key: the pinned CLI reads this name. A later version drops it.
     - ENCORE_AUTH_KEY
   # Runtime names the generated API gateway reads (Stackra ADR 0237); the gateway belongs to no
   # member, so its names sit here. A web app's Worker signs the visitor address it forwards with the
@@ -594,7 +608,7 @@ release:
     by: agent
   # Where every release is recorded.
   records: [github-deployments, linear-release, "slack:#deploys"]
-  # Build and publish order across destinations.
+  # Build and publish order across destinations; `encore-cloud` is the managed hosting target.
   buildOrder: [npm, encore-cloud]
   # On-premises upgrades (Stackra ADR 0179).
   onPrem:

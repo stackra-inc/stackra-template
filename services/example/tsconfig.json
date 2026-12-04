@@ -1,5 +1,7 @@
-// TypeScript project for this member: extends exactly one @stackra/typescript-config preset; `paths` mirrors the
-// package.json `imports` for Encore (`stackra encore:prepare` writes it, do not edit by hand).
+// TypeScript project for this member: extends exactly one @stackra/typescript-config preset;
+// `paths` mirrors the package.json `imports` for the service runtime (`stackra encore:prepare`
+// writes it, do not edit by hand; the pinned CLI names that command, a later Stackra version
+// renames it).
 // Owner: release-operations · Secrets: forbidden
 {
   "extends": "@stackra/typescript-config/service",

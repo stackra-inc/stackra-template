@@ -37,6 +37,8 @@
   ],
   "globalEnv": ["NODE_ENV", "CI"],
   // Read without entering the cache key: they change how a tool runs, never what it produces.
+  // `ENCORE_*` are the service runtime's own settings, named by the pinned CLI; a later Stackra
+  // version drops them.
   "globalPassThroughEnv": ["HOME", "PATH", "ENCORE_*", "TURBO_*", "DOCKER_HOST"],
 
   // tier:config — the core @stackra/*-config presets (catalog:stackra, no member here); tier:lib —

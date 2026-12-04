@@ -16,7 +16,8 @@ An example package: rename it to the product's first shared package or delete it
 ## Rules that fail the build
 
 - Never write `main.ts`, an entry barrel or a tool config; gen writes them.
-- A package never imports an app, a service, `encore.dev`/`~encore/*`, or another package's `src/`.
+- A package never imports an app, a service, the service runtime (`encore.dev`, `~encore/*`), or
+  another package's `src/`.
 - Versions are `catalog:<name>` or `workspace:*` only.
 
 ## PII

@@ -882,9 +882,9 @@ change; commit the member's `stackra.manifest.json` and `openapi.json`), `pnpm n
 skills, sub-agents and rules are in `.agents/` (the rules index below names each rule); read
 this project's facts (actions, events, routes, permissions, settings, models, errors) with the
 `manifest` tool of the Stackra MCP server in `.mcp.yaml`. That server has no database tool of its
-own; it proxies the local Encore tools under an `encore_` prefix, and Encore's database tool runs
-with no tenant set, so a table under row-level security answers no rows there. Never turn
-row-level security off to read a tenant table.
+own; it proxies the service runtime's local tools under the `encore_` prefix the pinned CLI sets,
+and the runtime's database tool runs with no tenant set, so a table under row-level security
+answers no rows there. Never turn row-level security off to read a tenant table.
 
 ## How work flows
 

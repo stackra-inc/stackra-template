@@ -23,8 +23,9 @@ gitleaks = "8.30.1"
 "aqua:google/osv-scanner" = "2.7.0"
 # Maestro, the mobile end-to-end runner; it also needs a JDK on PATH.
 "github:mobile-dev-inc/maestro" = "cli-2.10.0"
-# Encore CLI behind `stackra dev` and the Encore MCP server. Its GitHub releases carry no binaries,
-# so the aqua backend (which downloads from Encore's own release host) installs it.
+# The service runtime's CLI that `stackra dev` runs (it also serves the runtime's MCP tools). The
+# pinned CLI needs it under this name; a later Stackra version drops it. Its GitHub releases carry
+# no binaries, so the aqua backend installs it from the runtime's own release host.
 "aqua:encoredev/encore" = "1.58.10"
 # No Pulumi: it deploys infrastructure, and this app's runway.yaml has no deploy settings, so `stackra doctor`
 # does not ask for it (it does once the runway names an AWS account). Pin it here with the deploy settings.

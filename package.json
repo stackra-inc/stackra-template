@@ -16,7 +16,7 @@
     "lint:root": "oxlint -c .oxlintrc.jsonc --no-error-on-unmatched-pattern .github/scripts .agents .opencode",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
-    "spell": "cspell lint --no-progress --dot --gitignore \"**/*.{md,mdx,ts,tsx,css,yaml,yml}\"",
+    "spell": "cspell lint --no-progress --dot --gitignore \"**/*.{md,mdx,ts,tsx,css,html,txt,yaml,yml,mjs,sh,json,jsonc,json5,toml}\"",
     "test": "turbo run test",
     "test:int": "turbo run test:int",
     "test:coverage": "turbo run test:coverage",

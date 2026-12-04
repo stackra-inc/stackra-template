@@ -143,7 +143,7 @@ function spelling() {
     "--no-progress",
     "--dot",
     "--gitignore",
-    "**/*.{md,mdx,ts,tsx,css,yaml,yml}",
+    "**/*.{md,mdx,ts,tsx,css,html,txt,yaml,yml,mjs,sh,json,jsonc,json5,toml}",
   ]);
 }
 

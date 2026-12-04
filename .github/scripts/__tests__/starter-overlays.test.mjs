@@ -15,7 +15,8 @@
  *          transform removes what it names even from a reshaped file or refuses it, every profile's spelling
  *          words hold the created app's name and key once renamed, each profile's spelling list is what the script
  *          writes, every spelling list (the root's and each app's) holds, besides the Stackra vocabulary and the
- *          app's name, only words a file its check reads uses, sorted within each group and none twice, and no
+ *          app's name, only words a file its check reads uses, sorted within each group and none twice, the
+ *          spell script, the pre-commit hook and the pre-release gate check the same file types, and no
  *          file under `starter/` has a name core's
  *          `json-configs` check would flag. No profile writes this repository's own tooling (TEMPLATE_TOOLING) or a
  *          file that names it or the starter, each profile's root scripts start a tool it has on files it ships,
@@ -529,6 +530,7 @@ const LEFT_OUT_EXCEPTIONS = new Map([
     "oxlint skips a skill `stackra add` installs under .agents/skills/ later, as it is not the app's code",
   ],
   [".claude/settings.json .agents/", "the hook runs the agent guard, which the profile writes"],
+  ["cspell.config.yaml .agents/", "the agent guard's words are known in the guard only"],
   [".agents/hooks/guard.mjs .agents/", "the guard names its own path among the files it protects"],
   [".github/scripts/__tests__/agent-guard.test.mjs .agents/", "the guard's test imports the guard"],
   [
@@ -900,6 +902,27 @@ test("a created app's spelling words hold its name and its key, so a hyphenated 
         );
     }
   }
+});
+
+/** The file types of a spelling glob (`**\/*.{md,ts}` gives `md,ts`). */
+const globTypes = (glob) => /\*\.\{([^}]+)\}/.exec(glob)?.[1];
+
+test("the spell script, the pre-commit hook and the pre-release gate check the same file types", () => {
+  const script = globTypes(JSON.parse(read("package.json")).scripts.spell);
+  assert.ok(script?.includes("mjs"), "the spell script names its file types");
+  assert.equal(
+    // Comment lines may sit between the job name and its glob.
+    globTypes(/name: cspell\n(?: {6}#.*\n)* {6}glob: (.*)/.exec(read("lefthook.yml"))?.[1] ?? ""),
+    script,
+  );
+  assert.equal(
+    globTypes(
+      /function spelling\(\)[\s\S]*?"(\*\*[^"]*)"/.exec(
+        read(".github/scripts/preview-gate.mjs"),
+      )?.[1] ?? "",
+    ),
+    script,
+  );
 });
 
 test("each profile's spelling list is what the script writes (run node .github/scripts/starter-overlays.mjs)", () => {
@@ -1388,7 +1411,14 @@ test("the internal profile has no licence, brand images, changesets or package r
     ".github/workflows/README.md",
   ];
   for (const path of pages)
-    for (const piece of ["changeset", "Changesets", "NOTICE", "MIT licen", "release.yml"])
+    for (const piece of [
+      "changeset",
+      "Changesets",
+      "NOTICE",
+      "MIT licence",
+      "MIT license",
+      "release.yml",
+    ])
       assert.ok(!read(internal.get(path)).includes(piece), `internal ${path} names ${piece}`);
 });
 
@@ -1626,6 +1656,7 @@ test("a tool config names of .agents/ only the folders a minimal app may add lat
     "exclude:\nrun: x\n",
   );
   // Of `.agents/`, a config names only a folder the app may add later; a rule or skill there is not app code.
+  // The spelling config also names the agent guard, the one `.agents/` file the app has, for its own words.
   assert.equal(
     transforms.withoutAgentPaths('// skills\n".agents/skills/**",\n".agents/models.yaml",\n'),
     '// skills\n".agents/skills/**",\n',
@@ -1633,7 +1664,8 @@ test("a tool config names of .agents/ only the folders a minimal app may add lat
   for (const path of [".oxfmtrc.jsonc", ".oxlintrc.jsonc", "cspell.config.yaml", "lefthook.yml"])
     for (const [, glob] of text(path).matchAll(/"?(\.agents\/[^"\s,]+)"?/g))
       assert.ok(
-        LATER_AGENT_PATHS.includes(glob),
+        LATER_AGENT_PATHS.includes(glob) ||
+          (path === "cspell.config.yaml" && glob === ".agents/hooks/guard.mjs"),
         `${path} names ${glob}, a folder the app may add`,
       );
   assert.doesNotMatch(text("lefthook.yml"), /^ {6}exclude:\n(?! {8}- )/m);

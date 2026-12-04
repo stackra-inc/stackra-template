@@ -190,7 +190,7 @@ function proposal(moves) {
   const message = [
     title,
     "",
-    `Moves ${moves.length} catalog stackra entr${moves.length === 1 ? "y" : "ies"} to their latest dist-tag on the`,
+    `Moves ${moves.length} catalog stackra ${moves.length === 1 ? "entry" : "entries"} to their latest dist-tag on the`,
     "Stackra registry and refreshes pnpm-lock.yaml. Opened by the catalog-latest workflow",
     "(.github/workflows/catalog-latest.yml); the Quality Gate on the pull request judges it.",
     "",

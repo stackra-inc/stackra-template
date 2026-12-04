@@ -1258,7 +1258,8 @@ function internalAgents(source) {
     "acme-example",
     "changeset",
     "NOTICE",
-    "MIT licen",
+    "MIT licence",
+    "MIT license",
   ]);
 }
 
@@ -1320,7 +1321,13 @@ function internalReadme(source) {
         "the console). The workflow's header names the secrets it reads.",
     ],
   ]);
-  return refuse(MINIMAL_README, text, ["release.yml", "Changesets", "NOTICE", "MIT licen"]);
+  return refuse(MINIMAL_README, text, [
+    "release.yml",
+    "Changesets",
+    "NOTICE",
+    "MIT licence",
+    "MIT license",
+  ]);
 }
 
 /**
@@ -1637,7 +1644,8 @@ const APP_SPELLING_HEADER = `# yaml-language-server: $schema=https://raw.githubu
 #          reword if the word is a typo or can be avoided; else add a name or concept of Stackra or
 #          of its stack to the Stackra vocabulary, which may hold words the app does not use yet
 #          and can be extended, and any other word to this app's words, in order. A word of this
-#          app's words that no file uses any more can go.
+#          app's words that no file uses any more can go. Words only some files need sit under
+#          \`overrides\`, known in those files only.
 # Boundary: dictionaries, ignores and project words only. A word goes here, never into a user's
 #           settings; a file is ignored only when it is generated, vendored or not English.
 # Runtime: node

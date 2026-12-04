@@ -70,8 +70,9 @@ pre-commit:
         fi
     # Spelling, with the words and ignores of cspell.config.yaml.
     - name: cspell
-      # The file types the spell check covers.
-      glob: "*.{md,mdx,ts,tsx,css,yaml,yml}"
+      # The file types the spell check covers, the same as the `spell` package.json script; the
+      # ignorePaths of cspell.config.yaml keep generated files, lock files and manifests out.
+      glob: "*.{md,mdx,ts,tsx,css,html,txt,yaml,yml,mjs,sh,json,jsonc,json5,toml}"
       # `--dot`: check files in dot folders too (.github, .vscode), which cspell skips by
       # default. `--no-must-find-files`: when cspell.config.yaml ignores every staged file,
       # pass instead of failing for want of files. The mise guard and the `sh -c` wrapper work

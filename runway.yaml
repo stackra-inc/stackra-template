@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://static.stackra.figentra.com/schemas/runway/root.json
+# yaml-language-server: $schema=./node_modules/@stackra/runway/schema/root.json
 # Stackra file contract:
 # Purpose: the ROOT runway: WHERE things run and HOW they are packed. Providers and accounts,
 #          destinations per environment (AWS account and region, managed hosting app, Docker host,

@@ -9,7 +9,9 @@
 //                     7 (generated entries), Stackra ADR 0261 (generated imports), Stackra ADR 0003
 //                     (members)
 {
-  "$schema": "https://unpkg.com/knip@6.41.0/schema-jsonc.json",
+  // The schema the installed knip package ships, so the editor reads it with no network and no
+  // trusted host, at the version the catalog pins (`pnpm install` puts it there).
+  "$schema": "./node_modules/knip/schema-jsonc.json",
   "workspaces": {
     ".": {
       // Run by lefthook's pre-commit hook and by the stackra CLI, neither of which knip reads.

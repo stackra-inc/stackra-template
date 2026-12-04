@@ -1,3 +1,5 @@
+# yaml-language-server: $schema=./node_modules/lefthook/schema.json
+# The line above gives the editor the schema the installed lefthook package ships (no network).
 # Stackra file contract:
 # Purpose: the git hooks of this repository. `pnpm install` runs `lefthook install` (the `prepare`
 #          script), which writes small scripts into .git/hooks that call lefthook with this file.

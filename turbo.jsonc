@@ -14,7 +14,9 @@
 //                     (contracts at the member root), Stackra ADR 0295 (generated entries and tool
 //                     configs)
 {
-  "$schema": "https://turborepo.dev/schema.json",
+  // The schema the installed turbo package ships, so the editor reads it with no network and no
+  // trusted host, at the version the catalog pins (`pnpm install` puts it there).
+  "$schema": "./node_modules/turbo/schema.json",
 
   // Remote cache: active when TURBO_TOKEN/TURBO_TEAM are present; a no-op otherwise. `signature: true`
   // HMAC-signs every artefact with TURBO_REMOTE_CACHE_SIGNATURE_KEY (a CI secret: runway.yaml

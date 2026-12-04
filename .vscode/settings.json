@@ -63,18 +63,29 @@
   },
 
   // ── JSON schemas ────────────────────────────────────────────────────────────────────────────────
-  // Remote $schema URLs load only from trusted hosts (VS Code shows "Location ... is untrusted"
-  // otherwise). Local paths (./schemas) need no entry.
+  // Where a tool's package ships its schema, the config file names it by a relative path into
+  // node_modules (.oxfmtrc.jsonc, .oxlintrc.jsonc, knip.jsonc, turbo.jsonc), so it loads with no
+  // network and no trust entry once `pnpm install` has run. Remote $schema URLs load only from the
+  // hosts below (VS Code shows "Location ... is untrusted" otherwise). This list is a window
+  // setting: VS Code ignores it in a folder's settings when the folder is one of several in a
+  // multi-root workspace, so open this folder on its own or copy the list into the workspace file.
+  // Only JSON files use it; YAML and TOML extensions fetch their schemas without a trust list.
   "json.schemaDownload.enable": true,
   "json.schemaDownload.trustedDomains": {
+    // .claude/settings.json names Claude Code's settings schema here.
     "https://json.schemastore.org/": true,
+    // The .claude/launch.json mapping below.
     "https://www.schemastore.org/": true,
+    // .changeset/config.json: @changesets/config is not a root dependency, so it has no local path.
     "https://unpkg.com/": true,
+    // The eas.json mapping below (eas-cli is a mise tool, not an npm dependency).
     "https://raw.githubusercontent.com/": true,
+    // A member's turbo.jsonc keeps the remote schema `stackra new` writes.
     "https://turborepo.dev/": true,
-    "https://spec.openapis.org/": true,
-    "https://docs.renovatebot.com/": true,
-    "https://static.stackra.figentra.com/schemas/": true
+    // opencode.jsonc names OpenCode's config schema here.
+    "https://opencode.ai/": true,
+    // The openapi.json mapping below.
+    "https://spec.openapis.org/": true
   },
   // A file's own `$schema` wins over these mappings, so they cover only files that carry none.
   "json.schemas": [

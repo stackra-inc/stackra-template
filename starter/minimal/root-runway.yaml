@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://static.stackra.figentra.com/schemas/runway/root.json
+# yaml-language-server: $schema=./node_modules/@stackra/runway/schema/root.json
 # Stackra file contract:
 # Purpose: the ROOT runway of this app. It holds only this app's own facts (its name and product
 #          key) and the values that differ from Runway's defaults; a default is never repeated

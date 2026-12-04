@@ -189,6 +189,9 @@ const FURNITURE = [
   // Figentra's house rule that every commentable file opens with the four-field header; its allow-list names
   // Figentra's own files, so a minimal app, whose files are its own, does not get it.
   ".github/scripts/__tests__/file-headers.test.mjs",
+  // The check of the editor schemas and trust list; its record of the schema files each package ships is kept
+  // in step with Figentra's catalog bumps.
+  ".github/scripts/__tests__/editor-schemas.test.mjs",
   // The Stackra brand notice, the template's own guide, and the check that holds the template's examples equal to
   // what `stackra new` writes.
   "NOTICE",
@@ -779,6 +782,8 @@ function launchJson(source, names = DEV_SERVERS.minimal) {
 function vscodeSettings(source) {
   const text = edit(".vscode/settings.json", source, [
     ['".mcp.yaml": ".mcp.json, opencode.jsonc"', '".mcp.yaml": ".mcp.json"'],
+    // No opencode.jsonc, so no trusted host for its schema.
+    [/^ {4}\/\/ opencode\.jsonc names .*\n {4}"https:\/\/opencode\.ai\/": true,\n/m, ""],
   ]);
   return refuse(".vscode/settings.json", text, ["opencode"]);
 }

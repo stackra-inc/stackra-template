@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: tests of the starter profiles and .github/scripts/starter-overlays.mjs (STA-2877): the default `minimal`
- *          profile writes none of Figentra's furniture (no `.agents/` path at all) and none of the on-demand files
+ *          profile writes none of Figentra's furniture (no `.agents/` path but the agent guard, which every profile
+ *          writes beside the settings hook that runs it) and none of the on-demand files
  *          (ON_DEMAND, which `full` writes), no file it writes names a file it left out, its permission settings keep
  *          every ask and deny guard of the root except the named Figentra ones and allow exactly the named rules, its launch files are what gen renders
  *          from its own runways (as `internal`'s are), its runway's driver choices equal the root runway's in every
@@ -96,7 +97,8 @@ const OUTSIDE_REFUSED = [
   "linear.app",
   "linear-release",
   ".agents/agents/",
-  ".agents/hooks/",
+  // Of `.agents/hooks/`, only the agent guard reaches an app.
+  /\.agents\/hooks\/(?!guard\.mjs\b)/,
   ".agents/reference/",
   "ci-box",
   "on the box",
@@ -274,7 +276,16 @@ test("the app the minimal profile writes holds no Figentra registry scope, Flow,
   assert.doesNotMatch(text(".github/workflows/ci.yml"), /registry-auth|id-token|figentra\/secrets/);
   assert.doesNotMatch(text("lefthook.yml"), /fflow|@figentra-oss/);
   const settings = JSON.parse(text(".claude/settings.json"));
-  assert.equal(settings.hooks, undefined);
+  // Its hooks run the agent guard, as the root's do: once in exec form and once in shell form.
+  assert.deepEqual(settings.hooks, JSON.parse(read(".claude/settings.json")).hooks);
+  const guardEntries = settings.hooks.PreToolUse.flatMap((g) => g.hooks);
+  assert.deepEqual(
+    guardEntries.map((h) => [h.command, h.args?.length ?? 0, h.onFailure]),
+    [
+      ["node", 1, "block"],
+      ['command node "$CLAUDE_PROJECT_DIR/.agents/hooks/guard.mjs" || exit 2', 0, "block"],
+    ],
+  );
   assert.equal(settings.env.GIT_AUTHOR_NAME, undefined);
   assert.doesNotMatch(
     outsideGuards(text(".claude/settings.json")).replace(`"${DOCS_ALLOW}"`, ""),
@@ -290,8 +301,19 @@ test("the app the minimal profile writes holds no Figentra registry scope, Flow,
     assert.doesNotMatch(read(path), /figentra-usr/, `${path} names no Figentra code owner`);
 });
 
+/**
+ * The hits a minimal file keeps on purpose, `<path> <pattern>` to its reason. Each is checked to be still needed.
+ */
+const OUTSIDE_EXCEPTIONS = new Map([
+  [
+    ".github/scripts/__tests__/agent-guard-corpus.mjs /\\bSTA-\\d/",
+    "the guard's corpus (frozen, shipped with the guard) holds sample commit messages with a `Refs:` trailer",
+  ],
+]);
+
 test("every file the minimal profile writes, overlays included, is free of Figentra's process and tools", () => {
   const found = [];
+  const hits = new Set();
   for (const [target, source] of minimal) {
     const bytes = readFileSync(source);
     if (bytes.includes(0)) continue;
@@ -304,16 +326,20 @@ test("every file the minimal profile writes, overlays included, is free of Figen
       const hit = OUTSIDE_REFUSED.find((pattern) =>
         typeof pattern === "string" ? line.includes(pattern) : pattern.test(line),
       );
-      if (hit !== undefined) found.push(`${target}:${index + 1} ${String(hit)}`);
+      if (hit === undefined) continue;
+      hits.add(`${target} ${String(hit)}`);
+      if (!OUTSIDE_EXCEPTIONS.has(`${target} ${String(hit)}`))
+        found.push(`${target}:${index + 1} ${String(hit)}`);
     }
   }
   assert.deepEqual(found, []);
+  for (const key of OUTSIDE_EXCEPTIONS.keys()) assert.ok(hits.has(key), `${key} is still a hit`);
 });
 
-test("a minimal app has no path under .agents/", () => {
+test("a minimal app has no path under .agents/ but the agent guard", () => {
   assert.deepEqual(
     [...minimal.keys()].filter((path) => path.startsWith(".agents/")),
-    [],
+    [".agents/hooks/guard.mjs"],
   );
   assert.deepEqual(
     tracked.filter((path) => path.startsWith(`${OVERLAY_DIR}/.agents/`)),
@@ -326,6 +352,36 @@ test("a minimal app has no path under .agents/", () => {
     assert.equal(internal.get(path), path, `internal writes ${path}`);
     assert.equal(full.get(path), path, `full writes ${path}`);
   }
+});
+
+test("every profile writes the agent guard its settings hook runs, and the OpenCode plugin with opencode.jsonc", () => {
+  for (const [name, files] of [
+    ["minimal", minimal],
+    ["internal", internal],
+    ["full", full],
+  ]) {
+    const settings = JSON.parse(read(files.get(".claude/settings.json")));
+    // A hook in exec form names its script in `args`, a shell-form one in `command`.
+    const commands = Object.values(settings.hooks ?? {}).flatMap((groups) =>
+      groups.flatMap((group) =>
+        group.hooks.map((hook) => [hook.command, ...(hook.args ?? [])].join(" ")),
+      ),
+    );
+    assert.ok(commands.length > 0, `${name}: the settings carry the guard's hook`);
+    for (const command of commands) {
+      const script = /\$\{?CLAUDE_PROJECT_DIR\}?\/([^"\s]+)/.exec(command)?.[1];
+      assert.ok(script !== undefined, `${name}: ${command} runs a project file`);
+      assert.ok(files.has(script), `${name} writes ${script}, which its hook runs`);
+      assert.ok(existsSync(files.get(script)), `${script} is in the template`);
+    }
+    // The OpenCode plugin goes wherever its configuration goes, and nowhere else.
+    assert.equal(
+      files.has(".opencode/plugins/guard/index.mjs"),
+      files.has("opencode.jsonc"),
+      `${name}: the OpenCode plugin and opencode.jsonc go together`,
+    );
+  }
+  assert.ok(internal.has("opencode.jsonc") && full.has("opencode.jsonc"));
 });
 
 test("the minimal app's agent entry is its own AGENTS.md, pointing at the docs and the MCP server", () => {
@@ -475,6 +531,21 @@ const LEFT_OUT_EXCEPTIONS = new Map([
   [
     ".oxlintrc.jsonc .agents/",
     "oxlint skips a skill `stackra add` installs under .agents/skills/ later, as it is not the app's code",
+  ],
+  [".claude/settings.json .agents/", "the hook runs the agent guard, which the profile writes"],
+  [".agents/hooks/guard.mjs .agents/", "the guard names its own path among the files it protects"],
+  [".github/scripts/__tests__/agent-guard.test.mjs .agents/", "the guard's test imports the guard"],
+  [
+    ".github/scripts/__tests__/agent-guard.test.mjs pnpm changeset",
+    "the guard's test checks that a wrapped `changeset version` is refused, a command, not a file",
+  ],
+  [
+    ".github/scripts/__tests__/agent-guard-corpus.mjs .agents/",
+    "the guard's corpus holds everyday commands that name the agent folders, as text the guard reads",
+  ],
+  [
+    ".github/scripts/__tests__/agent-guard-corpus.mjs pnpm changeset",
+    "the guard's corpus holds everyday changeset commands, commands, not files",
   ],
 ]);
 
@@ -955,6 +1026,22 @@ const MENTION_EXCEPTIONS = new Map([
     "full docs/template-guide.md catalog-latest",
     "the template guide ships whole in full (the owner's ruling); its catalog line describes the template",
   ],
+  // The agent guard's test and corpus ship byte for byte with the guard (they are frozen), and hold this
+  // repository's everyday commands and folders as sample text the guard reads, not as files the app runs.
+  ...PROFILES.flatMap(([name]) => [
+    [
+      `${name} .github/scripts/__tests__/agent-guard.test.mjs starter-overlays`,
+      "the guard's test checks that the overlay check, an everyday command here, is allowed",
+    ],
+    [
+      `${name} .github/scripts/__tests__/agent-guard-corpus.mjs starter-overlays`,
+      "the guard's corpus holds the overlay commands as everyday commands the guard must allow",
+    ],
+    [
+      `${name} .github/scripts/__tests__/agent-guard-corpus.mjs starter/minimal`,
+      "the guard's corpus runs some everyday commands from a nested folder, as a working folder the guard reads",
+    ],
+  ]),
 ]);
 
 test("no file a profile writes names this repository's own tooling or the starter", () => {

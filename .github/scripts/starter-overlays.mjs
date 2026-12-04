@@ -7,7 +7,8 @@
  *          they never drift from it: package.json (no template-only layout allowances, release tooling or example
  *          drift check; UNLICENSED), pnpm-workspace.yaml (no Figentra scope), .mcp.yaml (the Stackra
  *          server only, its entry unchanged), .claude/settings.json (no bot identity, no Figentra permissions,
- *          no allow for a tool the app does not use; every other guard kept),
+ *          no allow for a tool the app does not use; every other guard kept, and only the hook that runs the agent
+ *          guard),
  *          lefthook.yml (no build box), .github/workflows/ci.yml (no Figentra registry token, so the gate reads no
  *          credential; its two test steps stay as the root has them; no ruleset file or example drift check),
  *          CLAUDE.md (the one line that points at AGENTS.md), the oxfmt, oxlint and cspell configs (only the members
@@ -16,7 +17,7 @@
  *          .vscode/tasks.json: the dev servers of DEV_SERVERS), .vscode/settings.json and extensions.json (no
  *          OpenCode nesting, no Expo extension) and .gitattributes (no union merge of the changelogs Changesets
  *          writes). It also names Figentra's furniture (FURNITURE):
- *          the paths only the opt-in `internal` and `full` profiles write, the whole `.agents/` setup included, and
+ *          the paths only the opt-in `internal` and `full` profiles write, the `.agents/` setup but its guard, and
  *          what a minimal app adds when it needs it (ON_DEMAND), written by those profiles only. The opt-in
  *          profiles keep Figentra's setup but none of this repository's own tooling (TEMPLATE_TOOLING, which they
  *          exclude), so their copies under `starter/internal/` and `starter/full/` drop the template's own text:
@@ -155,8 +156,13 @@ const FURNITURE = [
   ".github/scripts/__tests__/example-drift.test.mjs",
   // The whole agent setup: the personas, model routing, Encore reference, process rules and skills of Stackra's own
   // team, and the copies of the framework's rules and skills. A created app gets the framework's rules, skills and
-  // sub-agents from installed packages once those exist, never as copies; until then it has no `.agents/` folder.
-  ".agents/**",
+  // sub-agents from installed packages once those exist, never as copies; until then its one `.agents/` file is the
+  // agent guard (.agents/hooks/guard.mjs) that its settings hook runs. The OpenCode setup goes with opencode.jsonc.
+  ".agents/*",
+  ".agents/!(hooks)/**",
+  ".agents/hooks/!(guard.mjs)",
+  ".agents/hooks/*/**",
+  ".opencode/**",
 ];
 
 /**
@@ -210,7 +216,8 @@ const FIGENTRA_TOKENS = [
   "linear-release",
   /figentra (agents|linear|delegate|bot)\b/,
   ".agents/agents/",
-  ".agents/hooks/",
+  // Of `.agents/hooks/`, only the agent guard reaches an app.
+  /\.agents\/hooks\/(?!guard\.mjs\b)/,
   ".agents/reference/",
   "ci-box",
   "on the box",
@@ -477,6 +484,31 @@ function mcpYaml(source) {
 /** The MCP server a permission rule names (`mcp__<server>` or `mcp__<server>__<tool>`), if any. */
 const server = (rule) => /^mcp__(.+?)(?:__|$)/.exec(rule)?.[1];
 
+/** The agent guard every profile writes, which the settings hook runs. */
+const AGENT_GUARD = ".agents/hooks/guard.mjs";
+
+/**
+ * The settings' hooks with only the hook commands that run the agent guard, or undefined when none is left.
+ * @param hooks - the settings' `hooks` value.
+ * @returns the hooks to keep.
+ */
+function guardHooks(hooks) {
+  const kept = {};
+  for (const [event, groups] of Object.entries(hooks ?? {})) {
+    const left = (Array.isArray(groups) ? groups : [])
+      .map((group) => ({
+        ...group,
+        // Exec form names the script in `args`; shell form, in `command`.
+        hooks: (group.hooks ?? []).filter((hook) =>
+          [hook.command, ...(hook.args ?? [])].join(" ").includes(AGENT_GUARD),
+        ),
+      }))
+      .filter((group) => group.hooks.length > 0);
+    if (left.length > 0) kept[event] = left;
+  }
+  return Object.keys(kept).length > 0 ? kept : undefined;
+}
+
 /**
  * The root's allow rules for tools a minimal app neither ships nor uses: Cloudflare's and Expo's CLIs, Infisical (its
  * CLI and docs), Swift's Mint runner and OpenCode's docs. Their ask and deny guards stay.
@@ -503,11 +535,11 @@ const DOCS_ALLOW = "WebFetch(domain:docs.stackra.figentra.com)";
 const GUARDS = new Set(["ask", "deny"]);
 
 /**
- * .claude/settings.json without hooks and the bot identity, and without the allows of Figentra's own setup
- * (FIGENTRA_RULE, but for DOCS_ALLOW), of tools the app does not use (UNUSED_ALLOWS) or of MCP servers it does not ship (only
- * OUTSIDE_MCP's are allowed). Every ask and deny rule of the root stays, Figentra's bot, Linear and secrets import
- * guards included: a guard on a tool the app has not installed costs nothing, it must be there on the day the app
- * adds the tool, and only the owner drops one.
+ * .claude/settings.json with only the agent guard's hook, without the bot identity, and without the allows of
+ * Figentra's own setup (FIGENTRA_RULE, but for DOCS_ALLOW), of tools the app does not use (UNUSED_ALLOWS) or of MCP
+ * servers it does not ship (only OUTSIDE_MCP's are allowed). Every ask and deny rule of the root stays, Figentra's
+ * bot, Linear and secrets import guards included: a guard on a tool the app has not installed costs nothing, it must
+ * be there on the day the app adds the tool, and only the owner drops one.
  * @param source - the root .claude/settings.json.
  * @returns the app's settings.
  * @throws Error when the root has none of the rules a drop names, or when Figentra's name is left outside the guards.
@@ -528,8 +560,10 @@ function claudeSettings(source) {
       ? []
       : [`an allow matching ${FIGENTRA_RULE}`]),
   ]);
-  // No hook ships: a root hook names a script of this repository. A post-condition, not an anchor: the root has none.
-  delete value.hooks;
+  // Only the hook that runs the agent guard ships, as the profile writes the guard; any other root hook names a
+  // script of this repository. A post-condition, not an anchor: a root with no guard hook ships none.
+  value.hooks = guardHooks(value.hooks);
+  if (value.hooks === undefined) delete value.hooks;
   delete value.enableAllProjectMcpServers;
   for (const key of identity) Reflect.deleteProperty(value.env, key);
   // An unused allow the root has already dropped is done, not an error: the app must not allow it either way.

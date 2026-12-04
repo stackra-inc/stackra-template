@@ -3,14 +3,15 @@
 #          decision 5): the names it rewrites and, per profile, which tracked files it writes. `minimal` (the
 #          default) is the standalone app that belongs to whoever creates it (STA-2877): the web console, one service
 #          with two modules, the root toolchain and one Quality Gate workflow, with none of Figentra's own setup, no
-#          `.agents/` folder, and none of what a project adds when it needs it (a licence, the contribution and
+#          `.agents/` setup, and none of what a project adds when it needs it (a licence, the contribution and
 #          security policies, changesets, the GitHub templates and ruleset, the lock of external manifests: the
 #          script's ON_DEMAND list). `internal` (opt in) is the same app with Figentra's setup kept: code owners, the
 #          deploy workflow, the policies, the GitHub templates and ruleset, the agent setup and the full MCP list,
 #          but no licence, brand images, changesets or package release. `full` is this whole template but
 #          `apps/`, the Figentra product shape with that setup (surfaces in runway.yaml, no app member, ADR 0515
 #          decision 6). Each carries a root runway.yaml Runway reads the same way, and none ships a file that works
-#          only inside this repository.
+#          only inside this repository. Every profile writes the agent guard (.agents/hooks/guard.mjs) that the hook
+#          in its .claude/settings.json runs: minimal's one `.agents/` file.
 # Boundary: data only; `create` implements it. It writes only the git-tracked files a profile's `include` globs
 #           match (POSIX globs from the repository root, Node `path.matchesGlob` semantics on paths whose segments'
 #           leading dots are dropped, so `*` also matches a dot file and `!(…)` excludes) and its `exclude` globs do
@@ -54,7 +55,7 @@ rename:
 profiles:
   # The default: an app that belongs to whoever creates it. Each root file and tooling path is named, so a new one
   # is a choice and not an accident; Figentra's furniture (code owners, the deploy, release and catalog workflows,
-  # the registry-token action, the whole `.agents/` setup, the OpenCode setup) is left out, so is what a
+  # the registry-token action, the `.agents/` setup but its guard, the OpenCode setup) is left out, so is what a
   # project adds when it needs it (ON_DEMAND in .github/scripts/starter-overlays.mjs), and the root files that carry
   # Figentra's setup come from starter/minimal/ instead.
   minimal:
@@ -77,6 +78,11 @@ profiles:
       - ".github/scripts/test-tiers.mjs"
       - ".github/scripts/__tests__/registry-probe.test.mjs"
       - ".github/scripts/__tests__/test-tiers.test.mjs"
+      # The agent guard the hook in .claude/settings.json runs, its test and the test's everyday-command corpus: the
+      # one `.agents/` file.
+      - ".agents/hooks/guard.mjs"
+      - ".github/scripts/__tests__/agent-guard.test.mjs"
+      - ".github/scripts/__tests__/agent-guard-corpus.mjs"
       # The web console and the one service with its notes module.
       - "apps/README.md"
       - "apps/console/**"
@@ -127,6 +133,7 @@ profiles:
       - ".agents/**"
       - ".claude/**"
       - ".github/**"
+      - ".opencode/**"
       - ".vscode/**"
       # The web console and the one service with its notes module.
       - "apps/README.md"
@@ -190,6 +197,7 @@ profiles:
       - ".changeset/**"
       - ".claude/**"
       - ".github/**"
+      - ".opencode/**"
       - ".vscode/**"
       - "docs/**"
       - "assets/**"

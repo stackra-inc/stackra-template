@@ -95,7 +95,7 @@ The bundled Stackra brand images, fonts and paid-licence code are excluded from 
 In this repository, or a fresh clone of it, run:
 
 ```sh
-mise install                 # node, pnpm, gitleaks, maestro, encore, eas-cli, pinned
+mise install                 # the tools mise.toml pins, node and pnpm among them
 pnpm install                 # dependencies, git hooks (lefthook) and .mcp.json (`stackra mcp sync`)
 pnpm gen && pnpm dev         # generate .stackra/ and run every member
 pnpm verify                  # the gate CI runs

@@ -415,15 +415,15 @@ test("the app's front pages pass its own checks and name only paths the app has"
   }
   // The engine stays hidden from a created app (owner's ruling, 2026-12-04): its README names the API's address
   // only, never the engine or its dev dashboard (the runway's `dashboard` port is the engine's setting, not a page).
-  for (const [name, files] of [
-    ["minimal", minimal],
-    ["internal", internal],
+  // The template's own front page follows the same rule, and the full app's copies its sections. The member READMEs
+  // are `stackra new`'s own text (core's), so only the root page is held here.
+  for (const [name, path] of [
+    ["template", "README.md"],
+    ["minimal", minimal.get("README.md")],
+    ["internal", internal.get("README.md")],
+    ["full", full.get("README.md")],
   ])
-    assert.doesNotMatch(
-      read(files.get("README.md")),
-      /Encore|dashboard|:9400/,
-      `${name} README.md`,
-    );
+    assert.doesNotMatch(read(path), /encore|dashboard|:9400/i, `${name} README.md`);
   assert.deepEqual(
     namedPaths("`a/b.ts` `--no-verify` `pnpm x` [l](docs/x.md#y) [e](https://x.y/z)"),
     ["a/b.ts", "docs/x.md"],

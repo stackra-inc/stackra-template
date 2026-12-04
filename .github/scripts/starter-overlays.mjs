@@ -1273,7 +1273,7 @@ function internalReadme(source) {
         "| `.agents/` | the coding agents' rules and skills; `AGENTS.md` indexes the rules |\n",
     ],
     // At the pinned CLI the workflow's two commands are the `--product` build and deploy: they publish only the
-    // `surfaces:` and `mobile:` blocks of the root runway, and this app's has neither (starter/minimal/root-runway.yaml).
+    // `surfaces:` and `mobile:` blocks of the root runway, and this app's has neither (starter/internal/root-runway.yaml).
     [
       "Add a deploy workflow under `.github/workflows` once you have chosen one; the Quality Gate needs no secret.",
       "`.github/workflows/deploy.yml` does not deploy this app yet. It runs on each push to `main` (dev and " +

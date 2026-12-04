@@ -28,6 +28,9 @@
 #           runway's `config` overrides one key per environment.
 #           This root runway has no surfaces and no mobile app; it carries the console app member's
 #           `web` destinations instead, and Runway reads it exactly as it reads one with surfaces.
+#           This file is written for apps of the default `minimal` starter profile. The `internal`
+#           profile writes its own runway.yaml, with the deploy settings its deploy workflow reads,
+#           so a change meant for both profiles goes into both files.
 # Runtime: node
 # Governing contract: Stackra ADR 0296 (root topology groups and defaults), Stackra ADR 0168 and
 #                     0169 (as amended by 0296), 0170, 0171, 0173, 0175, 0179, 0180, 0184, 0238,

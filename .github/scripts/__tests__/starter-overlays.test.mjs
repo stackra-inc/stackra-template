@@ -166,7 +166,8 @@ test("the default profile is minimal and every profile is a filter with existing
   for (const [name, profile] of Object.entries(manifest.profiles)) {
     assert.ok(Array.isArray(profile.include) && profile.include.length > 0, `${name} has includes`);
     for (const [target, source] of Object.entries(profile.overlay ?? {})) {
-      // `internal` has the minimal app's members, so it also takes the minimal app's runway and launch files.
+      // `internal` has the minimal app's members, so it also takes the minimal app's launch files. Its runway is its
+      // own copy, because its deploy workflow reads deploy settings the minimal app does not carry.
       assert.ok(
         source.startsWith(`starter/${name}/`) ||
           (name === "internal" && source.startsWith("starter/minimal/")),
@@ -693,35 +694,41 @@ const linesOnlyIn = (a, b) => {
   });
 };
 
-test("the minimal runway equals the root runway, comments aside, but for the named differences", () => {
-  // The root's surfaces and mobile app are the full product shape; a minimal app has its console member instead.
-  const root = runwayLines(read("runway.yaml"), ["surfaces", "mobile"]);
-  const app = runwayLines(read(minimal.get("runway.yaml")));
-  assert.deepEqual(linesOnlyIn(root, app), [
-    "    app: acme-platform",
-    '  records: [github-deployments, linear-release, "slack:#deploys"]',
-    "  buildOrder: [npm, encore-cloud]",
-  ]);
-  assert.deepEqual(linesOnlyIn(app, root), [
-    '    app: ""',
-    "      web: cloudflare-workers",
-    "      web: cloudflare-workers",
-    "      web: cloudflare-workers",
-    "  cloudflare-workers:",
-    "    members:",
-    "      console:",
-    "        path: apps/console",
-    "  records: [github-deployments]",
-    "  buildOrder: [npm, encore-cloud, cloudflare-workers]",
-  ]);
-});
+/** The profiles whose runway is a hand-kept copy of the root runway, each from its own file. */
+const RUNWAY_COPIES = { minimal, internal };
 
-test("the minimal runway's driver choices equal the root runway's in every environment", () => {
-  const root = serviceConfigs(read("runway.yaml"));
-  const copy = serviceConfigs(read(minimal.get("runway.yaml")));
-  assert.deepEqual(Object.keys(copy), ["dev", "preview", "staging", "production"]);
-  assert.deepEqual(copy, root);
-});
+for (const [profile, files] of Object.entries(RUNWAY_COPIES)) {
+  test(`the ${profile} runway equals the root runway, comments aside, but for the named differences`, () => {
+    // The root's surfaces and mobile app are the full product shape; this app has its console member instead.
+    assert.equal(files.get("runway.yaml"), `starter/${profile}/root-runway.yaml`, "its own copy");
+    const root = runwayLines(read("runway.yaml"), ["surfaces", "mobile"]);
+    const app = runwayLines(read(files.get("runway.yaml")));
+    assert.deepEqual(linesOnlyIn(root, app), [
+      "    app: acme-platform",
+      '  records: [github-deployments, linear-release, "slack:#deploys"]',
+      "  buildOrder: [npm, encore-cloud]",
+    ]);
+    assert.deepEqual(linesOnlyIn(app, root), [
+      '    app: ""',
+      "      web: cloudflare-workers",
+      "      web: cloudflare-workers",
+      "      web: cloudflare-workers",
+      "  cloudflare-workers:",
+      "    members:",
+      "      console:",
+      "        path: apps/console",
+      "  records: [github-deployments]",
+      "  buildOrder: [npm, encore-cloud, cloudflare-workers]",
+    ]);
+  });
+
+  test(`the ${profile} runway's driver choices equal the root runway's in every environment`, () => {
+    const root = serviceConfigs(read("runway.yaml"));
+    const copy = serviceConfigs(read(files.get("runway.yaml")));
+    assert.deepEqual(Object.keys(copy), ["dev", "preview", "staging", "production"]);
+    assert.deepEqual(copy, root);
+  });
+}
 
 test("the minimal app keeps every ask and deny guard of the root, whatever tool it names", () => {
   const root = JSON.parse(read(".claude/settings.json")).permissions;

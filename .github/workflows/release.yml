@@ -9,7 +9,7 @@
 # Boundary: triggers are every push to main and workflow_dispatch with `dry_run` for a publish dry
 #           run. Needs the `release` environment (protected, main only), contents and pull-requests
 #           write, and id-token write for the registry's OIDC exchange; the one token is the registry
-#           read token for installs (.github/actions/registry-auth, decrypted from figentra/secrets), never a publish token. Never publishes to npmjs. Until the repository commits
+#           read token for installs (.github/actions/registry-auth, read from the vault over GitHub OIDC), never a publish token. Never publishes to npmjs. Until the repository commits
 #           pnpm-lock.yaml (`preflight` below) every job is skipped and the run is green:
 #           `pnpm install --frozen-lockfile` cannot run without a lockfile, which is the case while
 #           `@stackra/*` is unpublished. The `starter` job needs no lockfile: it packs with Node built-ins.
@@ -80,7 +80,7 @@ jobs:
     permissions:
       contents: write # push the version-PR branch and the version tags
       pull-requests: write # open and update the version PR
-      id-token: write # the registry's OIDC exchange and the provenance of each tarball
+      id-token: write # the registry's OIDC exchange, each tarball's provenance and the vault login
     outputs:
       published: ${{ steps.changesets.outputs.published }}
 
@@ -103,18 +103,22 @@ jobs:
       # .github/actions/registry-auth.
       - name: Registry auth
         uses: ./.github/actions/registry-auth
+        with:
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       # STA-1393: Turborepo remote cache. Exports TURBO_API, TURBO_TOKEN, TURBO_TEAM and
-      # TURBO_REMOTE_CACHE_SIGNATURE_KEY from figentra/secrets' `ci/build/turbo` scope (ADR 0525); this workflow in the
-      # `release` environment is a caller of that scope (figentra/infra estate/secret-callers.mjs). Without the grant the
+      # TURBO_REMOTE_CACHE_SIGNATURE_KEY from the vault's `ci/build/turbo` scope (ADR 0525, amendment 2026-12-05); the
+      # `release` environment's vault identity may read it (core's secrets-decrypt identities.json). Without the read the
       # build uses the local cache instead of failing the release.
-      - name: Turborepo remote cache (sops)
+      - name: Turborepo remote cache (vault)
         continue-on-error: true
+        # TODO(STA-3376): re-pin to the core merge commit
         uses: figentra/stackra/.github/actions/secrets-decrypt@c8563c852108bb4759827e132b7e5b82b6ae33f4 # @stackra/runway@0.15.0
         with:
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
           scope: ci/build/turbo
 
       - name: Build
@@ -276,7 +280,7 @@ jobs:
     if: needs.release.outputs.published == 'true'
     permissions:
       contents: read
-      id-token: write # Workload Identity for the registry read token (secrets-decrypt)
+      id-token: write # the vault's GitHub OIDC login for the registry read token (secrets-decrypt)
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -295,6 +299,9 @@ jobs:
       # .github/actions/registry-auth.
       - name: Registry auth
         uses: ./.github/actions/registry-auth
+        with:
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+          branch-identity-id: ${{ vars.INFISICAL_BRANCH_IDENTITY_ID }}
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

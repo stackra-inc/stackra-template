@@ -233,7 +233,7 @@ jobs:
           token="$(curl -fsS -X POST -H "Authorization: Bearer ${id_token}" \
             "${REGISTRY}-/npm/v1/oidc/token/exchange/package/@stackra%2fstarter" | jq -r '.token // empty' || true)"
           if [ -z "$token" ]; then
-            echo "::warning title=Starter::the registry refused to publish @stackra/starter from this workflow; the owner adds a trusted publisher for @stackra/starter (repository figentra/stackra-template, workflow release.yml, environment release)"
+            echo "::warning title=Starter::the registry refused to publish @stackra/starter from this workflow; the owner adds a trusted publisher for @stackra/starter (repository stackra-inc/stackra-template, workflow release.yml, environment release)"
             exit 0
           fi
           echo "::add-mask::${token}"
@@ -268,7 +268,7 @@ jobs:
 
       - name: Publish
         env:
-          DRY_RUN: ${{ inputs.dry_run == true || github.repository == 'figentra/stackra-template' }}
+          DRY_RUN: ${{ inputs.dry_run == true || github.repository == 'stackra-inc/stackra-template' }}
         run: bash .github/scripts/publish-service-contracts.sh
 
   # The SBOM of what was just released. It runs only when the release job published something, and

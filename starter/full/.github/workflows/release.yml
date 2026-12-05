@@ -208,7 +208,7 @@ jobs:
 
       - name: Publish
         env:
-          DRY_RUN: ${{ inputs.dry_run == true || github.repository == 'figentra/stackra-template' }}
+          DRY_RUN: ${{ inputs.dry_run == true || github.repository == 'stackra-inc/stackra-template' }}
         run: bash .github/scripts/publish-service-contracts.sh
 
   # The SBOM of what was just released. It runs only when the release job published something, and

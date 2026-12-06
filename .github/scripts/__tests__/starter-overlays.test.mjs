@@ -27,7 +27,9 @@
  *          its launch files name only its dev servers, `full`'s release workflow has no job that publishes this
  *          template, no Markdown table a profile writes holds a name the rename list changes, every transform
  *          throws when an anchor it edits is gone, and every hand-written minimal overlay has a test (the runway
- *          needs no account); no profile ships a file that is only a header. Each created app's README
+ *          needs no account); no profile ships a file that is only a header. Every profile pins the engine as
+ *          `stackra.engine` and its runway holds no `providers.encore` (both refused or deprecated by core 0.34.0).
+ *          Each created app's README
  *          opens with its title and a Built with Stackra block whose images and links exist in that app, and
  *          its folder READMEs (services, packages, assets) come from short starter sources about the app. No
  *          profile writes `apps/` (owner, 2026-12-04): a minimal or internal app is services only, and its front
@@ -869,6 +871,36 @@ test("the internal runway equals the root runway, comments aside, but for the na
     '  records: [github-deployments, linear-release, "slack:#deploys"]',
   ]);
   assert.deepEqual(linesOnlyIn(app, root), ["  records: [github-deployments]"]);
+});
+
+// Core 0.34.0 refuses a root runway that holds `providers.encore` (runway_engine_block_removed) and reads the root
+// package.json `stackra.encore` pin for one more release only. A created app of any profile must pass both checks.
+test("every profile pins the engine as stackra.engine and its runway holds no providers.encore", () => {
+  for (const [name, files] of [
+    ["minimal", minimal],
+    ["internal", internal],
+    ["full", full],
+  ]) {
+    const pkg = JSON.parse(read(files.get("package.json")));
+    assert.match(
+      pkg.stackra?.engine ?? "",
+      /^\d+\.\d+\.\d+$/,
+      `${name}: stackra.engine is an exact pin`,
+    );
+    assert.equal(pkg.stackra?.encore, undefined, `${name}: no deprecated stackra.encore pin`);
+    // The active lines of the top-level `providers` block (none when the key is left out, as in minimal), and no
+    // `encore:` key directly under it (two spaces in).
+    const block = [];
+    let inside = false;
+    for (const line of runwayLines(read(files.get("runway.yaml")))) {
+      if (/^\S/.test(line)) inside = line.startsWith("providers:");
+      else if (inside) block.push(line);
+    }
+    assert.ok(
+      !block.some((line) => /^ {2}encore:/.test(line)),
+      `${name}: runway has no providers.encore`,
+    );
+  }
 });
 
 test("the internal runway's driver choices equal the root runway's in every environment", () => {

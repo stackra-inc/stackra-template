@@ -58,7 +58,10 @@ wiring, the HTTP and MCP endpoints, the typed clients and the tool configs.
 
 An agent starts the app with `pnpm dev` and calls the API at <http://localhost:4000> (`runway.yaml`,
 `environments.dev.infra.gateway.port`). `.claude/launch.json` lists no dev server yet: `stackra gen`
-writes it from the runways and, at the pinned CLI, leaves services out of it.
+writes it from the runways and, at the pinned CLI, leaves services out of it. A call to a protected
+route sends `authorization: Bearer $(pnpm exec stackra dev token)`: the seeded dev user's token,
+which only `pnpm dev` accepts and no deployed service does; the user holds owner there
+(`services/example/README.md` shows a call).
 
 ## Rules
 

@@ -724,13 +724,15 @@ test("a minimal or internal app's front pages say it is services only, with no w
     assert.match(agents, /no web console\s+yet/, `${name} AGENTS.md`);
     // Not the backticked path: the override examples' sample paths may keep it.
     assert.doesNotMatch(agents, /`apps\/console`|the console and the API/, `${name} AGENTS.md`);
-    // The agent entry says how an agent signs a call in, and that the token works under `pnpm dev` only.
-    assert.match(
-      agents,
-      /`authorization: Bearer \$\(pnpm exec stackra dev token\)`[\s\S]*?only `pnpm dev` accepts and no\s+deployed service does/,
-      `${name} AGENTS.md: the local sign-in`,
-    );
   }
+  // The minimal agent entry (starter/minimal/AGENTS.md, hand-written) says how an agent signs a call in, and that the
+  // token works under `pnpm dev` only. The internal one is derived from the root AGENTS.md (`internalAgents`), which
+  // has no dev-server paragraph to carry the line, so only the minimal profile is held to it.
+  assert.match(
+    read(minimal.get("AGENTS.md")),
+    /`authorization: Bearer \$\(pnpm exec stackra dev token\)`[\s\S]*?only `pnpm dev` accepts and no\s+deployed service does/,
+    "minimal AGENTS.md: the local sign-in",
+  );
 });
 
 test("the example service's README calls the notes routes locally the way the CLI and the schema accept", () => {

@@ -41,11 +41,15 @@ Governing contract: Stackra ADR 0019 (least privilege, pinned actions), ADR 0027
 - Turborepo remote cache (Stackra STA-1393): release.yml reads `ci/build/turbo` (`TURBO_API`,
   `TURBO_TOKEN`, `TURBO_TEAM`, `TURBO_REMOTE_CACHE_SIGNATURE_KEY`). Without the read the step fails
   softly and turbo uses its local cache only.
-- Registry read token: pnpm 12 ignores the token line in the repository `.npmrc`, so every job that
-  installs runs `.github/actions/registry-auth` first, with the identities above. It reads
-  `STACKRA_REGISTRY_TOKEN` from `ci/build/registry` (vault project `ci-build`, which every figentra
-  repository's identities may read), masks it and writes `~/.npmrc`. Without it it warns and reads
-  of `@figentra/*` are refused.
+- Registry read token (optional): pnpm 12 ignores the token line in the repository `.npmrc`, so
+  every job that installs runs `.github/actions/registry-auth` first, with the identities above. It
+  always writes the scope-to-registry lines to `~/.npmrc`. When the vault has
+  `STACKRA_REGISTRY_TOKEN` in `ci/build/registry` (vault project `ci-build`, which every figentra
+  repository's identities may read), it also masks the token and writes the auth line. Public
+  `@stackra/*` reads need no token, so without one the step continues with a notice (a vault read
+  that finds nothing leaves one error annotation from the read step, which does not fail the job).
+  It fails only when a `@stackra-pro/*` package is in the dependency tree (a `package.json` or the
+  lockfile names one) and no token exists; reads of `@figentra/*` are refused without one.
 
 ## Tests in the gate
 

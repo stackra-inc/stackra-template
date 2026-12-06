@@ -17,20 +17,21 @@ description: Write a masked Stackra registry read token to the user-level ~/.npm
 inputs:
   identity-id:
     description: >-
-      The vault machine identity the job logs in as: pass `${{ vars.INFISICAL_IDENTITY_ID }}` (the GitHub
+      The vault machine identity the job logs in as: pass the `vars.INFISICAL_IDENTITY_ID` variable (the GitHub
       environment's variable when the job has one, else the repository's). Passed through to secrets-decrypt.
     required: false
     default: ""
   pr-identity-id:
     description: >-
-      The identity for a pull request's OIDC subject (ci-build only): pass `${{ vars.INFISICAL_PR_IDENTITY_ID }}` in
-      workflows that run on pull requests. Passed through to secrets-decrypt, which ignores it for other subjects.
+      The identity for a pull request's OIDC subject (ci-build only): pass the `vars.INFISICAL_PR_IDENTITY_ID`
+      variable in workflows that run on pull requests. Passed through to secrets-decrypt, which ignores it for
+      other subjects.
     required: false
     default: ""
   branch-identity-id:
     description: >-
       The identity for a branch other than main without an environment (a dispatch on a branch, a merge-queue group;
-      ci-build only): pass `${{ vars.INFISICAL_BRANCH_IDENTITY_ID }}` in workflows that can run there. Passed
+      ci-build only): pass the `vars.INFISICAL_BRANCH_IDENTITY_ID` variable in workflows that can run there. Passed
       through to secrets-decrypt, which ignores it for other subjects.
     required: false
     default: ""

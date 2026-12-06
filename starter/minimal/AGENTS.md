@@ -67,7 +67,7 @@ writes it from the runways and, at the pinned CLI, leaves services out of it.
 - A version is written once, in a `pnpm-workspace.yaml` catalog; a member says `catalog:<name>` or
   `workspace:*`. The one exception is a service's `encore.dev`: `stackra validate` holds it to the
   literal version in the root `package.json` (`stackra.engine`), which the service runtime needs to
-  build. The pinned CLI needs both names; a later Stackra version drops them.
+  build. Keep the dependency's name and the root key as written: the pinned CLI reads both.
 - A test sits in `__tests__/` beside its subject. A tenant-owned table ships its isolation test in
   the integration tier.
 - Secrets are named, never written: no value in a file, a commit, a log or a message.

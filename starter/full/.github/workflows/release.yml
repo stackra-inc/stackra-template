@@ -114,8 +114,7 @@ jobs:
       # build uses the local cache instead of failing the release.
       - name: Turborepo remote cache (vault)
         continue-on-error: true
-        # TODO(STA-3376): re-pin to the core merge commit
-        uses: figentra/stackra/.github/actions/secrets-decrypt@c8563c852108bb4759827e132b7e5b82b6ae33f4 # @stackra/runway@0.15.0
+        uses: stackra-inc/stackra/.github/actions/secrets-decrypt@f8543bf139d549c42780493f7d1fdbfcd8948d21 # vault OIDC, STA-3376
         with:
           identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
           scope: ci/build/turbo

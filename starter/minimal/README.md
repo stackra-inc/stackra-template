@@ -61,8 +61,8 @@ the dependencies, the git hooks and `.mcp.json`.
 
 This app has no web console yet: Stackra will serve the console from a published shell in a later
 version. Until then `pnpm dev` serves the API: every service behind <http://localhost:4000>
-(`runway.yaml`, `environments.dev.infra.gateway`). The pinned Stackra CLI has no local sign-in yet:
-`services/example/README.md` says what that means for calling the `notes` routes.
+(`runway.yaml`, `environments.dev.infra.gateway`), and it signs you in on this machine with a local
+token: `services/example/README.md` shows a call to the `notes` routes.
 
 ## What is here
 

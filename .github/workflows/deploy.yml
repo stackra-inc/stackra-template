@@ -47,11 +47,10 @@ on:
         required: false
         type: string
 
-# One deploy per ref at a time; a newer push waits for the running one instead of cancelling it
-# mid-publish.
-concurrency:
-  group: deploy-${{ github.ref }}
-  cancel-in-progress: false
+# Concurrency sits on the jobs, not the workflow (STA-2953, `stackra validate` approval-concurrency): a
+# workflow-level group would be held by a promote run waiting for the production approval, so every later
+# push would queue behind it and be cancelled by the next, and nothing would deploy until someone approved
+# or cancelled the old run. `deploy` holds one group per environment; `promote` holds its own.
 
 # Stackra ADR 0019: nothing by default; each job asks for what it needs.
 permissions: {}
@@ -124,6 +123,11 @@ jobs:
     # The GitHub environment is part of the job's OIDC subject (which vault identity it logs in as)
     # and its deployment record.
     environment: ${{ matrix.env }}
+    # One deploy per environment at a time; a newer push waits for the running one instead of cancelling
+    # it mid-publish.
+    concurrency:
+      group: deploy-${{ matrix.env }}
+      cancel-in-progress: false
     strategy:
       max-parallel: 1
       matrix:
@@ -306,6 +310,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: production
+    # A newer promote supersedes one still waiting for the approval, so the owner approves the sha they
+    # dispatched last. The approval and the deploy are one job here, because the `production` environment
+    # is also the job's OIDC subject (its vault identity); promote is a manual, owner-only run, so a
+    # second dispatch while one is mid-deploy is the owner's own choice to replace it.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: true
     permissions:
       contents: read
       id-token: write # the vault's GitHub OIDC login (secrets-decrypt)

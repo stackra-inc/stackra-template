@@ -108,9 +108,10 @@ environments:
   # product without `region`, and a region places the app in a cloud account, so the block stays
   # commented until you choose one.
   #   staging:
-  #     # Must have: the region this environment lives in, one of me, eu or ksa (no default; ksa
-  #     # also needs `providers.gcp.project: true`).
-  #     region: <me, eu or ksa>
+  #     # Must have: the region this environment lives in, an AWS or Google Cloud region id
+  #     # (us-east-1, europe-west1) or a preset (me, eu or ksa); no default. A Google Cloud region
+  #     # (ksa is one) also needs `providers.gcp.project: true`. `stackra create --region` writes it.
+  #     region: <region id, or me, eu or ksa>
   #     # Recommended: the defaults below, as in preview.
   #     tier: staging
   #     topology:
@@ -134,7 +135,7 @@ environments:
 
   # Uncomment when this app ships, with the same must-have `region` as staging.
   #   production:
-  #     region: <me, eu or ksa>
+  #     region: <region id, or me, eu or ksa>
   #     # Recommended: the default size of production (launch; staging and growth also exist).
   #     tier: launch
   #     topology:

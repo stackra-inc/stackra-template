@@ -172,6 +172,7 @@ words:
   - PDPL
   - pgaudit
   - pgcrypto
+  - pglite
   - pgvector
   - pipefail
   - pitr

@@ -292,8 +292,10 @@ overrides:
   # glob 10 comes from cacache 19 (its glob calls are unchanged in 14, which cacache 21 asks for) and brings
   # minimatch 9; glob 14 asks for minimatch ^11.0.5, past the minimatch fix (11.0.1). Majors cross, marked.
   glob@>=10 <14.0.6: 14.0.6
-  # GHSA-ghv9-86vm-4v8m: cross-spawn 7 below 7.1.0 (@posthog/core, @react-native/debugger-shell).
-  cross-spawn@>=7 <7.1.0: 7.1.0
+  # GHSA-ghv9-86vm-4v8m, GHSA-w3gc-668g-rf8f: cross-spawn 7 below 7.1.1 (@posthog/core, @react-native/debugger-shell).
+  cross-spawn@>=7 <7.1.1: 7.1.1
+  # GHSA-3924-r96c-gp9w: minimatch 11 below 11.0.10 (glob 14), published 2026-12-05.
+  minimatch@>=11 <11.0.10: 11.0.10
   # GHSA-v775-f652-7rv6: engine.io 6 below 6.6.12 (socket.io).
   engine.io@>=6 <6.6.12: 6.6.12
 

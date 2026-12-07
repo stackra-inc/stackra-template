@@ -1,6 +1,6 @@
 ---
 # cspell:disable
-name: backend-gen-and-encore-target
+name: backend-gen-and-runtime-target
 description: Understand and change what stackra gen reads and emits - discovery through each member's root module, the IR, the committed app-manifest.json and openapi.json, gen --check, inspect and diff, the generated Encore app in .stackra/encore (mode A and B), secrets and databases declared for Encore, migrations ordering, the asset collector, the desktop bridge and the generated gateway. Use when working on the generator, debugging generated output, or deciding where a runtime concern belongs.
 ---
 

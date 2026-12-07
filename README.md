@@ -117,7 +117,8 @@ profiles, all filters over this one tree:
   `package.json` and the other replaced root files come from `starter/minimal/`;
   `node .github/scripts/starter-overlays.mjs` derives most of them from their root file.
 - **internal** (opt in: `stackra create --profile internal`): the minimal app with Figentra's own
-  setup kept, for an app Figentra builds and runs itself.
+  setup kept, for an app Figentra builds and runs itself. Of `docs/` it gets the programming model
+  and testing guides, not the template guide.
 - **full**: the whole template, the Figentra product shape with that setup. It has no app member:
   its web and mobile surfaces come from the `surfaces` and `mobile` blocks of the root
   `runway.yaml`.

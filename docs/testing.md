@@ -3,9 +3,10 @@ Stackra file contract:
 Purpose: the test helpers of this project: which package each one is imported from, the
          accessibility budgets that are tests, and the one shape for faking a generated client.
          Kept from the retired docs app's testing guide when the app was removed.
-Boundary: orientation only; where tests go and how they are named is AGENTS.md ("Rules", Tests)
-          and docs/template-guide.md ("File kind -> folder -> test"); the framework's testing
-          standard is docs.stackra.figentra.com. The code is illustrative (an orders module in a
+Boundary: orientation only; where tests go and how they are named is AGENTS.md ("Rules", Tests);
+          the framework's testing standard is docs.stackra.figentra.com. An app made with the
+          internal profile ships this page as it is (STA-3476), so it names no file of the
+          template alone. The code is illustrative (an orders module in a
           service you add); the helpers are those of the `@stackra/*` version catalog `stackra`
           pins.
 Runtime: none (documentation)

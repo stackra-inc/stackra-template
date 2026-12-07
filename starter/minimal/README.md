@@ -3,7 +3,7 @@ Stackra file contract:
 Purpose: the front page of an app made by `stackra create`: its name and description, a block saying it is built with Stackra (the unmodified Stackra banner from .github/assets/brand/, its versions and an introduction; the app's owner may delete it), what it holds, how to start it, and every package.json script by group (a test holds the two equal).
 Boundary: orientation only; the rules are AGENTS.md and the framework is the Stackra docs.
 Runtime: none (documentation)
-Governing contract: Stackra ADR 0515 (the starter's minimal profile)
+Governing contract: Stackra ADR 0515 (the starter's minimal profile; decision 2: the console surface)
 -->
 
 # acme-platform
@@ -59,10 +59,13 @@ pnpm dev                     # the API on this machine
 In a fresh clone of this repository, run `pnpm install` instead of the lefthook line: it installs
 the dependencies, the git hooks and `.mcp.json`.
 
-This app has no web console yet: Stackra will serve the console from a published shell in a later
-version. Until then `pnpm dev` serves the API: every service behind <http://localhost:4000>
-(`runway.yaml`, `environments.dev.infra.gateway`), and it signs you in on this machine with a local
-token: `services/example/README.md` shows a call to the `notes` routes.
+The web console is a surface, not a member: `runway.yaml` turns it on (`surfaces.console`, with
+`shell: stackra/console@0`, Stackra's own console line) and it shows the resources the services
+declare, with no app code. `pnpm exec stackra dev --surface console` serves it from the console line
+package the app installs (`package.json`) and prints its address; delete the entry to turn the
+console off. `pnpm dev` serves the API: every service behind <http://localhost:4000> (`runway.yaml`,
+`environments.dev.infra.gateway`), and it signs you in on this machine with a local token:
+`services/example/README.md` shows a call to the `notes` routes.
 
 ## What is here
 

@@ -13,8 +13,9 @@
 #           `minimal` starter profile; the `internal` profile has its own runway.yaml.
 # Runtime: node
 # Governing contract: Stackra ADR 0296 (runway format 3), 0170 (the environment names), 0173,
-#                     0349 (member names from the product key), 0515 (decisions 5 and 6: the
-#                     minimal profile and its app member)
+#                     0349 (member names from the product key), 0515 (decisions 2, 5 and 6: the
+#                     console surface, the minimal profile and its app member), 0441 (decision 3:
+#                     root runway surfaces), 0436 (amendment of 2026-12-04: Stackra's own lines)
 # Must have. The same schema as the editor line above, as the package path the Stackra CLI ships.
 $schema: "@stackra/runway/schema/root.json"
 # Must have. Runway file format 3, the only one the pinned CLI reads.
@@ -29,6 +30,18 @@ project: acme-platform
 product:
   # Must have when `product` is present: the product's registry key.
   key: acme
+
+# Recommended. The web surfaces this app ships (ADR 0441 decision 3); on by default, delete an entry
+# to turn it off. A surface is not a member: the app holds no console code, and gen writes the
+# console's bundle from the services' declared resources into `.stackra/surfaces/console/`.
+surfaces:
+  # The web console, on Stackra's own console line (ADR 0515 decision 2). `stackra dev --surface
+  # console` serves it from the installed `@stackra/stackra-console` (package.json).
+  console:
+    # Must have. The shell line, `<owner>/<shell>@<major>`.
+    shell: stackra/console@0
+    # Recommended. `static`: a complete static site any host serves (default `edge`).
+    delivery: static
 
 # Vendors and accounts, each named once. Values are public ids or `ref:<path>`, never a secret.
 # No provider is active: the app runs on this machine with none, so the `providers` key is left out

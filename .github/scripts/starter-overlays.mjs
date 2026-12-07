@@ -88,18 +88,26 @@ const OUTSIDE_MCP = ["stackra"];
 
 /**
  * The dev servers of each profile whose launch files are derived: what `stackra gen` renders into
- * .claude/launch.json and the `dev: ` tasks of .vscode/tasks.json from the profile's runways. A minimal app has no
- * dev server there: its root runway has no `surfaces:`, it has no app member (no profile has `apps/`; owner,
- * 2026-12-04), and gen at the pinned CLI leaves services out of the launch files, so its launch file lists none
- * (`internal` has the same members and writes the same two files); a full app has its root runway's two surfaces.
- * A hand-written entry would not survive: gen rewrites the file from the runways and `gen --check` fails on a
- * difference, so the minimal AGENTS.md says how an agent starts the API (`pnpm dev`, port 4000) instead, until gen
- * writes a services entry itself.
+ * .claude/launch.json and the `dev: ` tasks of .vscode/tasks.json from the profile's runways. A minimal app has one:
+ * its root runway turns on the console surface on Stackra's own line (`surfaces.console`, ADR 0515 decision 2,
+ * STA-3663), it has no app member (no profile has `apps/`; owner, 2026-12-04), and gen at the pinned CLI leaves
+ * services out of the launch files. An internal app has the same members but no surface (its runway is its own
+ * copy, starter/internal/root-runway.yaml), so its launch file lists none; a full app has its root runway's two
+ * surfaces. A hand-written entry would not survive: gen rewrites the file from the runways and `gen --check` fails
+ * on a difference, so the minimal AGENTS.md says how an agent starts the API (`pnpm dev`, port 4000) instead, until
+ * gen writes a services entry itself.
  */
 const DEV_SERVERS = {
-  minimal: [],
+  minimal: ["surface-console"],
+  internal: [],
   full: ["surface-console", "surface-landing"],
 };
+
+/**
+ * The Stackra console line's package (`stackra/console@0`, ADR 0436 amendment of 2026-12-04): a minimal app installs
+ * it so `stackra dev --surface console` serves the console from the app's own install, at the catalog's version.
+ */
+const CONSOLE_LINE = "@stackra/stackra-console";
 
 /**
  * This repository's own tooling, which works only inside it: the overlay, pack and drift scripts with their tests,
@@ -485,7 +493,9 @@ function clean(path, text) {
  * (changesets, ON_DEMAND), the SBOM script and the example drift check. The `sbom` script and its
  * `@cyclonedx/cyclonedx-npm` dependency go because only a release workflow runs them (`npm run sbom` in the
  * template's and the full app's release.yml) and a minimal app has none. The workspace catalog keeps the
- * `release` entry, as it keeps the changesets ones: an unused catalog entry installs nothing.
+ * `release` entry, as it keeps the changesets ones: an unused catalog entry installs nothing. It adds the console
+ * line's package (CONSOLE_LINE, from `catalog:stackra`), which the minimal runway's console surface is served from
+ * (STA-3663); the template itself names no `stackra/*` surface, so its own package.json does not install it.
  * @param source - the root package.json.
  * @returns the minimal app's package.json.
  */
@@ -511,6 +521,12 @@ function packageJson(source) {
   // The drift check holds the template's examples equal to `stackra new`; an app's members are its own.
   value.scripts.validate = value.scripts.validate.replace(DRIFT_STEP, "");
   for (const name of devDependencies) Reflect.deleteProperty(value.devDependencies, name);
+  // The console surface's line (STA-3663), in code-point order as pnpm keeps dependencies.
+  value.devDependencies = Object.fromEntries(
+    Object.entries({ ...value.devDependencies, [CONSOLE_LINE]: "catalog:stackra" }).toSorted(
+      ([a], [b]) => (a < b ? -1 : a > b ? 1 : 0),
+    ),
+  );
   delete allow["stackra.starter.yaml"];
   delete allow.starter;
   if (Object.keys(allow).length === 0) delete value.stackra.layout.allow;
@@ -1108,7 +1124,10 @@ const TEMPLATE_PIECES = [
   "stackra-catalog",
 ];
 
-/** The package.json description of a minimal or internal app: services only, no web console yet. */
+/**
+ * The package.json description of a minimal or internal app: one service (the minimal app's console is a surface on a
+ * line, not a member, so the description does not change with it).
+ */
 const APP_DESCRIPTION = "A Stackra app: one pnpm and Turborepo workspace with one service.";
 
 /** Whether a record has a key that `test` matches. */
@@ -1550,8 +1569,15 @@ const MINIMAL_README = `${OVERLAY_DIR}/README.md`;
 function internalReadme(source) {
   const text = edit(MINIMAL_README, source, [
     [
-      "Governing contract: Stackra ADR 0515 (the starter's minimal profile)",
+      "Governing contract: Stackra ADR 0515 (the starter's minimal profile; decision 2: the console surface)",
       "Governing contract: Stackra ADR 0515 (the starter's internal profile)",
+    ],
+    // The minimal app's console is a surface in its runway (STA-3663); the internal runway has none, so its page
+    // keeps saying there is no web console yet.
+    [
+      /^The web console is a surface, not a member:[\s\S]*?(?=`pnpm dev` serves the API)/m,
+      "This app has no web console yet: Stackra will serve the console from a published shell in a later " +
+        "version. Until then ",
     ],
     [
       "app: one service with two modules.",
@@ -1801,6 +1827,18 @@ const DERIVED = [
     markdown: true,
   },
   { profile: "internal", path: ".gitattributes", derive: gitattributes },
+  // No surface in the internal runway, so no dev server: its own copies, not the minimal app's (STA-3663).
+  {
+    profile: "internal",
+    path: ".claude/launch.json",
+    derive: (source) => launchJson(source, DEV_SERVERS.internal),
+    json: true,
+  },
+  {
+    profile: "internal",
+    path: ".vscode/tasks.json",
+    derive: (source) => vscodeTasks(source, DEV_SERVERS.internal),
+  },
   {
     profile: "internal",
     path: ".oxfmtrc.jsonc",

@@ -120,6 +120,7 @@ catalogs:
     "@stackra/settings": 0.34.0
     "@stackra/shipping": 0.34.0
     "@stackra/shortcuts": 0.34.0
+    "@stackra/stackra-console": 0.34.0
     "@stackra/state": 0.34.0
     "@stackra/state-machine": 0.34.0
     "@stackra/storage": 0.34.0

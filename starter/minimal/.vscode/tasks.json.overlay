@@ -58,6 +58,14 @@
       "type": "shell",
       "command": "pnpm spell",
       "problemMatcher": []
+    },
+    {
+      "label": "dev: surface-console",
+      "detail": "Start surface-console on http://localhost:4173 (written by stackra gen from the runways)",
+      "type": "shell",
+      "command": "pnpm exec stackra build --product --surfaces-only && exec pnpm exec stackra preview serve --surface console --port 4173",
+      "isBackground": true,
+      "problemMatcher": []
     }
   ]
 }

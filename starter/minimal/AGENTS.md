@@ -10,8 +10,9 @@ Governing contract: Stackra ADR 0294 (as amended by programming model v3.1)
 
 # acme-platform
 
-A [Stackra](https://docs.stackra.figentra.com) app: one service with two modules, and no web console
-yet (Stackra will serve the console from a published shell in a later version). It is yours: rename,
+A [Stackra](https://docs.stackra.figentra.com) app: one service with two modules, and a web console
+that is a surface, not a member (`surfaces.console` in `runway.yaml`, with
+`shell: stackra/console@0`: it shows the resources the services declare). It is yours: rename,
 replace or delete anything here.
 
 ## Where things are
@@ -57,11 +58,12 @@ wiring, the HTTP and MCP endpoints, the typed clients and the tool configs.
 `--scope`, `stackra new` names the member after the product key in `runway.yaml`, in another scope.
 
 An agent starts the app with `pnpm dev` and calls the API at <http://localhost:4000> (`runway.yaml`,
-`environments.dev.infra.gateway.port`). `.claude/launch.json` lists no dev server yet: `stackra gen`
-writes it from the runways and, at the pinned CLI, leaves services out of it. A call to a protected
-route sends `authorization: Bearer $(pnpm exec stackra dev token)`: the seeded dev user's token,
-which only `pnpm dev` accepts and no deployed service does; the user holds owner there
-(`services/example/README.md` shows a call).
+`environments.dev.infra.gateway.port`). `.claude/launch.json` lists only the console surface
+(`surface-console`): `stackra gen` writes it from the runways and, at the pinned CLI, leaves
+services out of it; `pnpm exec stackra dev --surface console` serves the console on the services. A
+call to a protected route sends `authorization: Bearer $(pnpm exec stackra dev token)`: the seeded
+dev user's token, which only `pnpm dev` accepts and no deployed service does; the user holds owner
+there (`services/example/README.md` shows a call).
 
 ## Rules
 

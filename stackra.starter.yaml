@@ -11,8 +11,11 @@
 #          but no licence, changesets or package release, and of the brand images only the Stackra banner and its
 #          notice (owner, 2026-12-04, amending STA-2877). `full` is this whole template, the Figentra product shape
 #          with that setup (surfaces in runway.yaml, no app member, ADR 0515 decision 6). No profile has an `apps/`
-#          folder (owner, 2026-12-04): a minimal or internal app is services only until Stackra serves the console
-#          from a published shell. Each carries a root runway.yaml Runway reads the same way, and none ships a file
+#          folder (owner, 2026-12-04): a minimal app's web console is a surface on Stackra's own line
+#          (`surfaces.console: stackra/console@0`, ADR 0515 decision 2, STA-3663), served from the console line
+#          package it installs; an internal app is services only for now (ADR 0515 decision 2 names it too, but its
+#          deploy workflow would publish the surface, so it waits for the identity-provider check at deploy). Each
+#          carries a root runway.yaml Runway reads the same way, and none ships a file
 #          that works only inside this repository. Every profile shows a "Built with Stackra" block in its README,
 #          so each writes the unmodified Stackra banner and .github/assets/NOTICE (the script's BRAND_MARKS); only
 #          `full`, the whole template, also writes the social preview and lockups, and no profile writes the small
@@ -131,8 +134,8 @@ profiles:
       .oxfmtrc.jsonc: starter/minimal/.oxfmtrc.jsonc.overlay
       .oxlintrc.jsonc: starter/minimal/.oxlintrc.jsonc.overlay
       cspell.config.yaml: starter/minimal/cspell.config.yaml
-      # The dev servers gen renders from this profile's runways: none (no surface and no app member; gen leaves
-      # services out of the launch files).
+      # The dev servers gen renders from this profile's runways: its one surface, the console (ADR 0515 decision
+      # 2; no app member, and gen leaves services out of the launch files).
       .claude/launch.json: starter/minimal/.claude/launch.json.overlay
       .vscode/tasks.json: starter/minimal/.vscode/tasks.json.overlay
       # No OpenCode nesting and no Expo extension: the app has neither.
@@ -204,9 +207,10 @@ profiles:
       # The minimal app's folder READMEs: an internal app has the same members and assets.
       services/README.md: starter/minimal/services/README.md
       assets/README.md: starter/minimal/assets/README.md
-      # The dev servers of the members this profile has (gen renders them from its runways), as in `minimal`.
-      .claude/launch.json: starter/minimal/.claude/launch.json.overlay
-      .vscode/tasks.json: starter/minimal/.vscode/tasks.json.overlay
+      # The dev servers gen renders from this profile's runways: none (no surface and no app member; gen leaves
+      # services out of the launch files). Its own copies: the minimal app's name its console surface.
+      .claude/launch.json: starter/internal/.claude/launch.json.overlay
+      .vscode/tasks.json: starter/internal/.vscode/tasks.json.overlay
       # Derived from the root files (README.md from the minimal app's) by .github/scripts/starter-overlays.mjs:
       # the app's own description, title and pages, without the starter, the drift check, the example package,
       # the licence or the changesets.

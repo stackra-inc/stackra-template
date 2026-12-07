@@ -32,8 +32,10 @@
  *          Each created app's README
  *          opens with its title and a Built with Stackra block whose images and links exist in that app, and
  *          its folder READMEs (services, packages, assets) come from short starter sources about the app. No
- *          profile writes `apps/` (owner, 2026-12-04): a minimal or internal app is services only, and its front
- *          pages say there is no web console yet without naming the engine.
+ *          profile writes `apps/` (owner, 2026-12-04): a minimal app's web console is a surface on Stackra's own line
+ *          (`surfaces.console: stackra/console@0`, ADR 0515 decision 2, STA-3663) served from the console line package
+ *          it installs, and an internal app is services only, whose front pages say there is no web console yet;
+ *          neither names the engine.
  * Boundary: reads this checkout (git ls-files, stackra.starter.yaml, the root files and starter/); writes
  *           nothing. `stackra create` itself is covered by the CLI's own tests; the glob semantics here are the ones
  *           its `starterFiles` applies (Node `path.matchesGlob` on dot-stripped paths).
@@ -618,21 +620,19 @@ const devTasks = (source) =>
 
 test("the minimal app's launch files are the dev servers of the members it has, as gen renders them", () => {
   // gen renders one configuration per root-runway surface and per app member with a dev port, and leaves services
-  // out. A minimal app has no surface and no app member (no profile has `apps/`; owner, 2026-12-04), so it lists
-  // none: the launch file is gen's empty one and the tasks file has no `dev: ` task.
-  assert.doesNotMatch(read(minimal.get("runway.yaml")), /^surfaces:/m);
+  // out. A minimal app has one surface, the console (ADR 0515 decision 2, STA-3663), and no app member (no profile
+  // has `apps/`; owner, 2026-12-04), so it lists the console's: the root's `surface-console` entry and its task.
+  assert.match(read(minimal.get("runway.yaml")), /^surfaces:\n(?: {2}#.*\n)* {2}console:/m);
   assert.deepEqual(
     [...minimal.keys()].filter((path) => path.startsWith("apps/")),
     [],
     "no app member",
   );
-  assert.deepEqual(JSON.parse(text(".claude/launch.json")), {
-    version: "0.0.1",
-    configurations: [],
-  });
-  assert.deepEqual(devTasks(text(".vscode/tasks.json")), []);
-  // gen at the pinned CLI rewrites a hand-written entry to this empty list (`gen --check` fails on it), so the agent
-  // entry says how an agent starts the API and where it answers instead (owner, 2026-12-04).
+  assert.deepEqual(launchNames(text(".claude/launch.json")), ["surface-console"]);
+  assert.deepEqual(devTasks(text(".vscode/tasks.json")), ["dev: surface-console"]);
+  // gen at the pinned CLI leaves services out of the launch file and rewrites a hand-written entry (`gen --check`
+  // fails on it), so the agent entry says how an agent starts the API and where it answers instead (owner,
+  // 2026-12-04).
   assert.match(
     text("AGENTS.md"),
     /An agent starts the app with `pnpm dev` and calls the API at <http:\/\/localhost:4000>/,
@@ -640,9 +640,11 @@ test("the minimal app's launch files are the dev servers of the members it has, 
   // Nothing in either file filters a member: no build or dev command for a package the app lacks.
   for (const path of [".claude/launch.json", ".vscode/tasks.json"])
     assert.doesNotMatch(text(path), /--filter[= ]/, `${path} filters no member`);
-  // The same two files for `internal`, which has the same members.
+  // `internal` has the same members but no surface (its own runway), so its own two files list no dev server.
   for (const path of [".claude/launch.json", ".vscode/tasks.json"])
-    assert.equal(internal.get(path), overlaySource("starter/minimal", path), `internal: ${path}`);
+    assert.equal(internal.get(path), overlaySource("starter/internal", path), `internal: ${path}`);
+  assert.deepEqual(launchNames(read(internal.get(".claude/launch.json"))), []);
+  assert.deepEqual(devTasks(read(internal.get(".vscode/tasks.json"))), []);
   // A profile's dev server the root file lacks is refused, not dropped.
   assert.throws(
     () => transforms.launchJson(JSON.stringify({ version: "0.0.1", configurations: [] }), ["api"]),
@@ -695,21 +697,47 @@ const HAND_WRITTEN = {
   "assets/README.md": "the folder READMEs are short, about the app, and name only what it has",
 };
 
-test("a minimal or internal app's front pages say it is services only, with no web console yet", () => {
+test("the minimal app's console is a surface on Stackra's line, served from the package it installs", () => {
+  // ADR 0515 decision 2 (STA-3663): one root runway entry, on by default; the line released with core 0.34.0
+  // (`@stackra/stackra-console`), so decision 6's "no web console yet" no longer holds for the minimal profile.
+  const runway = read(minimal.get("runway.yaml"));
+  assert.match(
+    runway,
+    /^surfaces:\n(?: {2}#.*\n)*  console:\n(?: {4}#.*\n)* {4}shell: stackra\/console@0\n(?: {4}#.*\n)* {4}delivery: static\n/m,
+  );
+  assert.doesNotMatch(runway, /^mobile:/m, "no mobile app");
+  const pkg = JSON.parse(read(minimal.get("package.json")));
+  assert.equal(pkg.devDependencies["@stackra/stackra-console"], "catalog:stackra");
+  // The catalog holds the line at the version of the rest of `stackra`, in the root and the minimal copy alike.
+  for (const path of ["pnpm-workspace.yaml", minimal.get("pnpm-workspace.yaml")])
+    assert.match(read(path), /^ {4}"@stackra\/stackra-console": 0\.34\.0$/m, path);
+  // The template itself names no `stackra/*` surface, so its own package.json does not install the line.
+  assert.equal(
+    JSON.parse(read("package.json")).devDependencies?.["@stackra/stackra-console"],
+    undefined,
+  );
+  const readme = read(minimal.get("README.md"));
+  assert.match(readme, /`pnpm exec stackra dev --surface console` serves it/);
+  assert.doesNotMatch(readme, /no web console/);
+  assert.match(read(minimal.get("AGENTS.md")), /a web console\s+that is a surface, not a member/);
+});
+
+test("a minimal or internal app's front pages point at the API, and an internal one has no web console yet", () => {
   // No profile has `apps/` (owner, 2026-12-04). The pages say so plainly and point at the API on 4000; the engine stays
   // hidden from a created app (owner's ruling), so the new sentences name no engine and send the reader to no engine
   // dashboard, and they name no CLI command the pinned version lacks (`stackra dev token` was not in 0.33.0; 0.34.0 has it as
-  // `stackra dev:token`, which the pages still leave out).
+  // `stackra dev:token`, which the pages still leave out). Only the minimal app has the console surface (STA-3663).
   for (const [name, files] of [
     ["minimal", minimal],
     ["internal", internal],
   ]) {
     const readme = read(files.get("README.md"));
-    assert.match(
-      readme,
-      /no web console yet: Stackra will serve the console from a published shell/,
-      name,
-    );
+    if (name === "internal")
+      assert.match(
+        readme,
+        /no web console yet: Stackra will serve the console from a published shell/,
+        name,
+      );
     assert.match(readme, /<http:\/\/localhost:4000>/, `${name}: the API's address`);
     // `pnpm dev` signs a developer in on their machine (STA-2795, STA-2810): the page says so and sends the reader to
     // the example service's README for the call, instead of saying there is no local sign-in.
@@ -725,7 +753,7 @@ test("a minimal or internal app's front pages say it is services only, with no w
       `${name} README`,
     );
     const agents = read(files.get("AGENTS.md"));
-    assert.match(agents, /no web console\s+yet/, `${name} AGENTS.md`);
+    if (name === "internal") assert.match(agents, /no web console\s+yet/, `${name} AGENTS.md`);
     // Not the backticked path: the override examples' sample paths may keep it.
     assert.doesNotMatch(agents, /`apps\/console`|the console and the API/, `${name} AGENTS.md`);
   }
@@ -1844,8 +1872,8 @@ test("each profile's launch files name only the dev servers it has: its app memb
       ...surfaces(read(files.get("runway.yaml"))).map((surface) => `surface-${surface}`),
     ]);
     const names = launchNames(read(files.get(".claude/launch.json")));
-    // Exactly its dev servers: none for a minimal or internal app (no surface, no app member), the two surfaces for
-    // a full one.
+    // Exactly its dev servers: the console surface for a minimal app (STA-3663), none for an internal one (no
+    // surface, no app member), the two surfaces for a full one.
     assert.deepEqual(
       names.toSorted(),
       [...devServers].toSorted(),
@@ -2244,7 +2272,8 @@ test("a transform drops what it names and refuses a Figentra token it cannot pla
     description: "A Stackra app: one pnpm and Turborepo workspace with one service.",
     license: "UNLICENSED",
     scripts: { validate: "stackra validate", verify: "stackra verify" },
-    devDependencies: { oxfmt: "catalog:quality" },
+    // The console surface's line joins the dev dependencies, in code-point order (STA-3663).
+    devDependencies: { "@stackra/stackra-console": "catalog:stackra", oxfmt: "catalog:quality" },
     // No layout allowance left: the template's two go, and the app has no `apps/` folder to allow.
     stackra: { encore: "1.58.10" },
   });

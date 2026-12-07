@@ -38,6 +38,7 @@
     "@stackra/commitlint-config": "catalog:stackra",
     "@stackra/oxlint-config": "catalog:stackra",
     "@stackra/runway": "catalog:stackra",
+    "@stackra/stackra-console": "catalog:stackra",
     "@stackra/typescript-config": "catalog:stackra",
     "cspell": "catalog:quality",
     "knip": "catalog:quality",

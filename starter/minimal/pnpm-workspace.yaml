@@ -162,6 +162,12 @@ catalogs:
     "@faker-js/faker": 10.6.0
     "@testcontainers/postgresql": 12.2.0
     testcontainers: 12.2.1
+    # The in-process Postgres `stackra new service --data` gives a new service's tests and local runs (PGlite, its
+    # pgvector extension and the MikroORM driver), so a service that opts into data finds the three here under
+    # `catalogMode: strict`. The versions are the ones Stackra's own service catalogs write.
+    "@electric-sql/pglite": 0.5.15
+    "@electric-sql/pglite-pgvector": 0.0.16
+    "@mikro-orm/pglite": 7.2.5
   # HeroUI's design-system stylesheet (web and desktop).
   ui:
     "@heroui/styles": 3.2.6

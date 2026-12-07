@@ -148,6 +148,8 @@ words:
   - oxlintrc
   - pathspecs
   - PDPL
+  - pglite
+  - pgvector
   - pipefail
   - playstore
   - pnpmfile

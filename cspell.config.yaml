@@ -139,6 +139,7 @@ words:
   - otlp
   - oxfmtrc
   - oxlintrc
+  - pglite
   - playstore
   - pnpmfile
   - posthog

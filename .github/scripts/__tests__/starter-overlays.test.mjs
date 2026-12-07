@@ -2061,7 +2061,7 @@ test("the internal profile has no licence, template brand images, changesets or 
     assert.ok(!internal.has(path), `internal never writes ${path}`);
   }
   assert.deepEqual(
-    [...internal.keys()].filter((path) => /^\.changeset\//.test(path)),
+    [...internal.keys()].filter((path) => path.startsWith(".changeset/")),
     [],
   );
   // Of `docs/`, exactly the two project guides its AGENTS.md and CONTRIBUTING.md link to (STA-3476), each as the

@@ -710,6 +710,14 @@ test("a minimal or internal app's front pages say it is services only, with no w
       name,
     );
     assert.match(readme, /<http:\/\/localhost:4000>/, `${name}: the API's address`);
+    // `pnpm dev` signs a developer in on their machine (STA-2795, STA-2810): the page says so and sends the reader to
+    // the example service's README for the call, instead of saying there is no local sign-in.
+    assert.match(
+      readme,
+      /signs you in on this machine[\s\S]*?`services\/example\/README\.md` shows a call to the `notes` routes/,
+      `${name}: where the local call is shown`,
+    );
+    assert.doesNotMatch(readme, /no local sign-in/, `${name}: the local sign-in exists`);
     assert.doesNotMatch(
       readme,
       /3710|9400|apps\/console|dashboard|Encore|dev token/,
@@ -720,6 +728,50 @@ test("a minimal or internal app's front pages say it is services only, with no w
     // Not the backticked path: the override examples' sample paths may keep it.
     assert.doesNotMatch(agents, /`apps\/console`|the console and the API/, `${name} AGENTS.md`);
   }
+  // The minimal agent entry (starter/minimal/AGENTS.md, hand-written) says how an agent signs a call in, and that the
+  // token works under `pnpm dev` only. The internal one is derived from the root AGENTS.md (`internalAgents`), which
+  // has no dev-server paragraph to carry the line, so only the minimal profile is held to it.
+  assert.match(
+    read(minimal.get("AGENTS.md")),
+    /`authorization: Bearer \$\(pnpm exec stackra dev token\)`[\s\S]*?only `pnpm dev` accepts and no\s+deployed service does/,
+    "minimal AGENTS.md: the local sign-in",
+  );
+});
+
+test("the example service's README calls the notes routes locally the way the CLI and the schema accept", () => {
+  // `stackra dev` accepts a dev token (`stackra dev token`, STA-2795) and the generated boot gives the seeded dev user
+  // owner at the scope root (`seedDevOwner`, STA-2810), so the page shows a real call. Every profile ships it as it is.
+  for (const [name, files] of [
+    ["minimal", minimal],
+    ["internal", internal],
+    ["full", full],
+  ])
+    assert.equal(
+      files.get("services/example/README.md"),
+      "services/example/README.md",
+      `${name} ships the example service's README`,
+    );
+  const readme = read("services/example/README.md");
+  const section = /^## Call it locally\n([\s\S]*?)^## /m.exec(readme)?.[1];
+  assert.ok(section, "the README has a Call it locally section");
+  assert.doesNotMatch(section, /no local sign-in/);
+  // The token comes from the app's own CLI (a dev dependency, so `pnpm exec`), and the calls go through the gateway.
+  assert.match(section, /^TOKEN=\$\(pnpm exec stackra dev token\)$/m);
+  assert.match(section, /^curl -X POST http:\/\/localhost:4000\/app\/notes \\$/m);
+  assert.match(
+    section,
+    /^curl http:\/\/localhost:4000\/app\/notes -H "authorization: Bearer \$TOKEN"$/m,
+  );
+  // The create carries the key `notes.note.create@1` requires, and its body is `CreateNoteInput`'s fields: a title
+  // and a text, never a field the schema does not have.
+  assert.match(section, /-H "Idempotency-Key: [^"]+"/);
+  const body = /-d '([^']+)'/.exec(section)?.[1];
+  assert.ok(body, "the create sends a JSON body");
+  const note = JSON.parse(body);
+  assert.deepEqual(Object.keys(note).sort(), ["body", "title"]);
+  assert.ok(note.title.length >= 1 && note.title.length <= 120, "the title is 1 to 120 characters");
+  // Dev only: the page says a deployed service refuses the token and seeds no role.
+  assert.match(section, /A deployed service refuses dev tokens and never seeds the role/);
 });
 
 /**

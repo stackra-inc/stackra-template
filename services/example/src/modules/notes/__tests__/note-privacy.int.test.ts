@@ -316,7 +316,7 @@ describe("the notes service's privacy, retention and audit", () => {
   /**
    * The golden path a created app keeps: a note's create, update and delete commit through the actions pipeline with
    * the ports this service's generated wiring binds. The pipeline awaits the `AuditTrail` inside the call's unit of
-   * work, so a bound trail that cannot append on Postgres (`@stackra/access-log` 0.33.0) rolls every write
+   * work, so a bound trail that cannot append on Postgres (`@stackra/access-log` 0.34.0) rolls every write
    * back and fails this case.
    */
   it("commits a note's create, update and delete with the service's own bindings", async () => {

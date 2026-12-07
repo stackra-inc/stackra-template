@@ -13,12 +13,12 @@ call and never from the input, and the database's forced row-level policy refuse
 The policy is what isolates the rows. Because the service depends on `@stackra/database`, `@stackra/tenancy` and
 `@stackra/testing`, gen writes the generated tenant-isolation test.
 
-> **Known gap.** Gen does not yet bind the pipeline's `CallIsolation`, `TenancyCheck` or `UnitOfWork` in a
-> server, and no package binds them on its own. In a deployed server a call therefore runs without its tenant set, so
-> the forced policy shows no note and refuses every write: it fails closed and never leaks, but the service cannot
-> serve a note until a core gen change binds `@stackra/tenancy`'s drivers. The integration tests bind these drivers by
-> hand, so they prove the service's behaviour under the ports, not that a server has them. `note-wiring.test.ts` marks
-> each missing port with `it.fails`; drop the `.fails` when the pinned core (`catalog:stackra`) binds it.
+> **Known gap.** Since core 0.34.0 gen binds the pipeline's `CallIsolation` and `UnitOfWork` in a server, so a
+> deployed call runs under its tenant and its writes commit. It still does not bind `TenancyCheck` (the fail-closed
+> region guard): gen binds it only where a placement map other than the empty `memory` one is declared, and this
+> service declares none. The integration tests bind these drivers by hand, so they prove the service's behaviour under
+> the ports, not that a server has them. `note-wiring.test.ts` marks the missing port with `it.fails`; drop the
+> `.fails` when the pinned core (`catalog:stackra`) binds it for this service.
 
 | Operation | Key                   | Route                       | Permission          | Risk | Notes                                              |
 | --------- | --------------------- | --------------------------- | ------------------- | ---- | -------------------------------------------------- |
@@ -81,7 +81,7 @@ A product sets its own retention in `note-retention.constant.ts` and gives each 
 `filesystem.disk` from runway's config layer (`local` in dev, which cannot sign a link; `s3` in preview, staging and
 production). Nothing here holds a secret.
 
-> **Known gap (core).** `@stackra/access-log` 0.33.0 cannot append to the audit chain on Postgres: its
+> **Known gap (core).** `@stackra/access-log` 0.34.0 still cannot append to the audit chain on Postgres: its
 > drivers read the chain head with `findOne({})`, which MikroORM refuses, and its entity maps `outcome` as json, which
 > fails the column's check. The actions pipeline awaits the trail inside each call's unit of work, so binding that
 > driver would roll back every note create, update and delete. The service therefore binds no `AuditTrail` yet:
@@ -95,7 +95,8 @@ production). Nothing here holds a secret.
 - `pnpm test`, the unit tier: each action and query with a stand-in service, the view mapping, the refusal, the
   recorded events, the module's contract as gen derived it (a tenant-owned model, a permission per operation,
   writes at L2 or above, the required key on create), `note-wiring`, which checks the generated wiring for the
-  pipeline's tenant ports (each still `it.fails`, the first known gap above), `note.personal-data` (the declaration
+  pipeline's tenant ports (`CallIsolation` and `UnitOfWork` bound, `TenancyCheck` still `it.fails`, the first
+  known gap above), `note.personal-data` (the declaration
   and the retention) and `compliance-wiring` (the hold and salt drivers bound, no audit trail bound yet, the prune and
   purge jobs scheduled).
 - `pnpm test:int`, the integration tier on Postgres (Docker): `note-pipeline` runs the five operations through the real

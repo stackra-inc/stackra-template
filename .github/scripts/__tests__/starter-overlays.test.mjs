@@ -27,7 +27,9 @@
  *          its launch files name only its dev servers, `full`'s release workflow has no job that publishes this
  *          template, no Markdown table a profile writes holds a name the rename list changes, every transform
  *          throws when an anchor it edits is gone, and every hand-written minimal overlay has a test (the runway
- *          needs no account); no profile ships a file that is only a header. Each created app's README
+ *          needs no account); no profile ships a file that is only a header. Every profile pins the engine as
+ *          `stackra.engine` and its runway holds no `providers.encore` (both refused or deprecated by core 0.34.0).
+ *          Each created app's README
  *          opens with its title and a Built with Stackra block whose images and links exist in that app, and
  *          its folder READMEs (services, packages, assets) come from short starter sources about the app. No
  *          profile writes `apps/` (owner, 2026-12-04): a minimal or internal app is services only, and its front
@@ -695,7 +697,8 @@ const HAND_WRITTEN = {
 test("a minimal or internal app's front pages say it is services only, with no web console yet", () => {
   // No profile has `apps/` (owner, 2026-12-04). The pages say so plainly and point at the API on 4000; the engine stays
   // hidden from a created app (owner's ruling), so the new sentences name no engine and send the reader to no engine
-  // dashboard, and they name no CLI command the pinned version lacks (`stackra dev token` is not in 0.33.0).
+  // dashboard, and they name no CLI command the pinned version lacks (`stackra dev token` was not in 0.33.0; 0.34.0 has it as
+  // `stackra dev:token`, which the pages still leave out).
   for (const [name, files] of [
     ["minimal", minimal],
     ["internal", internal],
@@ -865,10 +868,39 @@ test("the internal runway equals the root runway, comments aside, but for the na
   const root = runwayLines(read("runway.yaml"), ["surfaces", "mobile"]);
   const app = runwayLines(read(internal.get("runway.yaml")));
   assert.deepEqual(linesOnlyIn(root, app), [
-    "    app: acme-platform",
     '  records: [github-deployments, linear-release, "slack:#deploys"]',
   ]);
-  assert.deepEqual(linesOnlyIn(app, root), ['    app: ""', "  records: [github-deployments]"]);
+  assert.deepEqual(linesOnlyIn(app, root), ["  records: [github-deployments]"]);
+});
+
+// Core 0.34.0 refuses a root runway that holds `providers.encore` (runway_engine_block_removed) and reads the root
+// package.json `stackra.encore` pin for one more release only. A created app of any profile must pass both checks.
+test("every profile pins the engine as stackra.engine and its runway holds no providers.encore", () => {
+  for (const [name, files] of [
+    ["minimal", minimal],
+    ["internal", internal],
+    ["full", full],
+  ]) {
+    const pkg = JSON.parse(read(files.get("package.json")));
+    assert.match(
+      pkg.stackra?.engine ?? "",
+      /^\d+\.\d+\.\d+$/,
+      `${name}: stackra.engine is an exact pin`,
+    );
+    assert.equal(pkg.stackra?.encore, undefined, `${name}: no deprecated stackra.encore pin`);
+    // The active lines of the top-level `providers` block (none when the key is left out, as in minimal), and no
+    // `encore:` key directly under it (two spaces in).
+    const block = [];
+    let inside = false;
+    for (const line of runwayLines(read(files.get("runway.yaml")))) {
+      if (/^\S/.test(line)) inside = line.startsWith("providers:");
+      else if (inside) block.push(line);
+    }
+    assert.ok(
+      !block.some((line) => /^ {2}encore:/.test(line)),
+      `${name}: runway has no providers.encore`,
+    );
+  }
 });
 
 test("the internal runway's driver choices equal the root runway's in every environment", () => {
@@ -882,12 +914,12 @@ test("the minimal runway writes out every environment and the main settings, and
   assert.equal(minimal.get("runway.yaml"), "starter/minimal/root-runway.yaml", "its own copy");
   const yaml = text("runway.yaml");
   // It parses, with the keys the pinned CLI reads: the format, the name, the product key `stackra new` names members
-  // after, and the engine app key `stackra gen` refuses a service without (empty is enough on this machine).
+  // after. No engine app key: 0.34.0 removed `providers.encore` and refuses a root runway that still holds it.
   const runway = readYamlSubset(yaml);
   assert.equal(runway.version, 3);
   assert.equal(runway.project, "acme-platform");
   assert.equal(runway.product?.key, "acme");
-  assert.equal(runway.providers?.encore?.app, "");
+  assert.equal(runway.providers?.encore, undefined);
   // The dev values the app's pages and launch files state: the gateway and dashboard ports, 100 ports per worktree.
   assert.deepEqual(runway.environments?.dev?.infra?.gateway, { port: 4000, dashboard: 9400 });
   assert.equal(runway.environments?.dev?.lanes?.portStep, 100);
@@ -907,9 +939,9 @@ test("the minimal runway writes out every environment and the main settings, and
   assert.equal(runway.release?.promote?.unit, "sha");
   assert.match(yaml, /^# Must have\./m);
   assert.match(yaml, /^# Recommended\./m);
-  // Nothing active needs an account, a region, a tool or a secret: the only provider is the engine key, and no active
-  // line names a destination, target block, region, build order or secret list.
-  assert.deepEqual(Object.keys(runway.providers), ["encore"]);
+  // Nothing active needs an account, a region, a tool or a secret: no provider is active (the engine key is gone since
+  // 0.34.0), and no active line names a destination, target block, region, build order or secret list.
+  assert.deepEqual(Object.keys(runway.providers ?? {}), []);
   const active = runwayLines(yaml).join("\n");
   for (const refused of [
     /^\s*destinations:/m,
@@ -1471,18 +1503,11 @@ const ENGINE_NAME_ALLOWED = [
     "`encore.dev`",
     "required: the service dependency `stackra validate` holds to the root pin",
   ],
-  ["AGENTS.md", "`stackra.encore`", "required: the root package.json key the pinned CLI reads"],
   ["cspell.config.yaml", "- encore", "required: the spelling word the lines allowed here use"],
   [
     "mise.toml",
     '"aqua:encoredev/encore"',
     "required: the pinned CLI needs the engine's CLI under this name",
-  ],
-  ["package.json", '"encore": ', "required: the root `stackra.encore` pin the pinned CLI reads"],
-  [
-    "runway.yaml",
-    "encore:",
-    "required: the `providers.encore` key `stackra gen` refuses a service without",
   ],
   ...["encore.gen.go", "encore.gen.cue", "/.encore", "/encore.gen"].map((literal) => [
     "services/example/.gitignore",
@@ -1495,7 +1520,15 @@ const ENGINE_NAME_ALLOWED = [
     "encoreCronJobs",
     "required: the name @stackra/scheduler exports",
   ],
-  ...["encore_bucket", "EncoreBucket"].map((literal) => [
+  // The cache and secret-store packages' engine drivers, which 0.34.0 gen lists in the manifest's driver tables
+  // (a driver name `"encore"` in `candidates` and as a table key) and the manifest's own `"encore"` section.
+  ...[
+    "encore_bucket",
+    "EncoreBucket",
+    '"encore"',
+    "EncoreCacheDriver",
+    "EncoreSecretStoreDriver",
+  ].map((literal) => [
     "services/example/stackra.manifest.json",
     literal,
     "required: generated by `stackra gen` from the pinned packages",

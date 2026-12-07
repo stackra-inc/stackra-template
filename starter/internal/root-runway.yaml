@@ -76,10 +76,10 @@ providers:
       stopNonProdAt: 100
     # Tags every resource carries, for cost allocation and access policies.
     requiredTags: [env, service, tenant]
-  encore:
-    # Encore Cloud app id (public, not a secret). A new app has none: set it once the app exists in
-    # Encore Cloud. `stackra gen` needs the key, so keep it, empty until then.
-    app: ""
+  # No engine block here: the Encore Cloud app id is no longer a runway key (removed in Stackra
+  # 0.34.0, and a root runway that still holds `providers.encore` is refused). A new app has none:
+  # once the app exists in Encore Cloud, a deploy reads its id from `STACKRA_RUNWAY_ENCORE_APP` in
+  # the job's environment.
   cloudflare:
     accountId: ref:cloudflare.accountId
     # Zone → zone id; member runways name hosts under these zones. `acme.example` is a reserved

@@ -4,7 +4,7 @@
 #          the main settings and all four environments (dev, preview, staging, production), each
 #          key marked "must have" (the schema or `stackra validate` requires it) or "recommended"
 #          (optional), with its default value. `stackra validate` checks the file against the
-#          schema above, `stackra gen` reads the engine app key and `stackra dev` the dev ports.
+#          schema above, `stackra gen` reads the members' runways and `stackra dev` the dev ports.
 # Boundary: active keys are the ones the pinned CLI accepts with no account, tool or secret. A key
 #           that would make it ask for one (a cloud account, Pulumi in `stackra doctor`, a region,
 #           a CI secret) is a commented block: uncomment it when this app ships. No member fact (a
@@ -31,29 +31,30 @@ product:
   key: acme
 
 # Vendors and accounts, each named once. Values are public ids or `ref:<path>`, never a secret.
-providers:
-  # Uncomment when this app ships to AWS. Must have for that: `account: true` (default false), the
-  # app's one AWS account. Once `providers.aws` is here, `stackra doctor` asks for the Pulumi CLI:
-  # pin it in mise.toml first. `budgets.monthlyUsd` is recommended (default 300, US dollars).
-  #   aws:
-  #     account: true
-  #     budgets:
-  #       monthlyUsd: 300
-  # Uncomment when the app's GitHub settings are kept here. Must have for that: `org` and `repo`;
-  # `visibility` is recommended (private, public or internal; no default).
-  #   github:
-  #     org: <your GitHub organisation>
-  #     repo: acme-platform
-  #     visibility: private
-  # Uncomment when the app has a domain on Cloudflare. Must have for that: the account id and each
-  # zone, as `ref:` paths resolved at deploy.
-  #   cloudflare:
-  #     accountId: ref:cloudflare.accountId
-  #     zones:
-  #       <your domain>: ref:cloudflare.zones.main
-  encore:
-    # Required by the pinned CLI's `stackra gen`; empty is enough. A later version drops it.
-    app: ""
+# No provider is active: the app runs on this machine with none, so the `providers` key is left out
+# (it is optional). The managed hosting app id is no longer a runway key (removed in Stackra 0.34.0;
+# a root runway that still holds that block is refused), so there is nothing to keep here for
+# `stackra gen`. Uncomment the `providers:` line below together with the block you need.
+# providers:
+# Uncomment when this app ships to AWS. Must have for that: `account: true` (default false), the
+# app's one AWS account. Once `providers.aws` is here, `stackra doctor` asks for the Pulumi CLI:
+# pin it in mise.toml first. `budgets.monthlyUsd` is recommended (default 300, US dollars).
+#   aws:
+#     account: true
+#     budgets:
+#       monthlyUsd: 300
+# Uncomment when the app's GitHub settings are kept here. Must have for that: `org` and `repo`;
+# `visibility` is recommended (private, public or internal; no default).
+#   github:
+#     org: <your GitHub organisation>
+#     repo: acme-platform
+#     visibility: private
+# Uncomment when the app has a domain on Cloudflare. Must have for that: the account id and each
+# zone, as `ref:` paths resolved at deploy.
+#   cloudflare:
+#     accountId: ref:cloudflare.accountId
+#     zones:
+#       <your domain>: ref:cloudflare.zones.main
 
 # Must have. Exactly these four names (ADR 0170). `dev` is this machine; `preview` is one short-lived
 # environment per pull request; `staging` follows `main`; `production` takes promoted builds.
@@ -86,6 +87,17 @@ environments:
     # Recommended. A preview deploys for each pull request.
     deploy:
       on: pull-request
+    # Must have for a deployed environment: durable action stores. `stackra check` refuses a preview
+    # that keeps the idempotency and rate-limit stores in memory (the default): memory forgets every
+    # Idempotency-Key on a restart and splits the rate limit per instance. This is the config layer
+    # each service member starts from here (`defaults.service.config`); a member's own `config`
+    # overrides one key. `valkey` is the other durable choice.
+    defaults:
+      service:
+        config:
+          actions.stores:
+            idempotency: postgres
+            rateLimit: postgres
     # Must have to deploy: where the services run. The pinned CLI has no self-hosted destination
     # yet, so this stays out until a later Stackra version adds one (no default: with no
     # destination the environment deploys nothing).
@@ -109,6 +121,13 @@ environments:
   #     # Recommended: a monthly cost cap in US dollars (no default: without one the plan warns).
   #     limits:
   #       monthly: <US dollars>
+  #     # Must have to deploy, as in preview: the durable action stores.
+  #     defaults:
+  #       service:
+  #         config:
+  #           actions.stores:
+  #             idempotency: postgres
+  #             rateLimit: postgres
   #     # Must have to deploy, as in preview.
   #     destinations:
   #       services: <a destination of a later Stackra version>
@@ -127,6 +146,13 @@ environments:
   #       approval: github-environment
   #     limits:
   #       monthly: <US dollars>
+  #     # Must have to deploy, as in staging: the durable action stores.
+  #     defaults:
+  #       service:
+  #         config:
+  #           actions.stores:
+  #             idempotency: postgres
+  #             rateLimit: postgres
   #     destinations:
   #       services: <a destination of a later Stackra version>
 

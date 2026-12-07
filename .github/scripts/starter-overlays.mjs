@@ -519,7 +519,7 @@ const PULUMI_PIN =
 
 /**
  * mise.toml for a minimal app: the root's pins without Pulumi, which only deploys infrastructure. Safe at the pinned
- * CLI (0.33.0): `stackra doctor`, and the quick doctor `stackra dev` runs first, ask for the pulumi CLI only when the
+ * CLI (0.34.0): `stackra doctor`, and the quick doctor `stackra dev` runs first, ask for the pulumi CLI only when the
  * root runway names `providers.aws` (doctorNeeds' `infra` need), and the minimal runway names no AWS account; its
  * `mise tools` check fails on any pin mise has not installed, so a pin the app never uses stopped `pnpm dev` and
  * `pnpm run doctor` on a machine without Pulumi. No other check reads it (`tool-pins` reads only `npm:` pins).

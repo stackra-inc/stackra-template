@@ -50,10 +50,12 @@ catalogs:
     "@stackra/access-log": 0.34.0
     "@stackra/achievements": 0.34.0
     "@stackra/actions": 0.34.0
+    "@stackra/agents": 0.34.0
     "@stackra/ai": 0.34.0
     "@stackra/analytics": 0.34.0
     "@stackra/app": 0.34.0
     "@stackra/assets": 0.34.0
+    "@stackra/branding": 0.34.0
     "@stackra/builder": 0.34.0
     "@stackra/cache": 0.34.0
     "@stackra/calendar": 0.34.0
@@ -86,6 +88,8 @@ catalogs:
     "@stackra/iam": 0.34.0
     "@stackra/icons": 0.34.0
     "@stackra/identity": 0.34.0
+    "@stackra/infra-cloudflare": 0.34.0
+    "@stackra/infra-observability": 0.34.0
     "@stackra/integrations": 0.34.0
     "@stackra/ledger": 0.34.0
     "@stackra/licensing": 0.34.0
@@ -93,6 +97,7 @@ catalogs:
     "@stackra/logger": 0.34.0
     "@stackra/loyalty-kit": 0.34.0
     "@stackra/market-packs": 0.34.0
+    "@stackra/mcp": 0.34.0
     "@stackra/media": 0.34.0
     "@stackra/model": 0.34.0
     "@stackra/money": 0.34.0
@@ -110,8 +115,10 @@ catalogs:
     "@stackra/queue": 0.34.0
     "@stackra/realtime": 0.34.0
     "@stackra/registry": 0.34.0
+    "@stackra/reports": 0.34.0
     "@stackra/rules": 0.34.0
     "@stackra/runway": 0.34.0
+    "@stackra/sandbox": 0.34.0
     "@stackra/scheduler": 0.34.0
     "@stackra/scope": 0.34.0
     "@stackra/search": 0.34.0

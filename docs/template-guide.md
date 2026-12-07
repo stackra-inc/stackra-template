@@ -216,10 +216,10 @@ folder.
   `.agents/` holds the rules, skills and sub-agents it points to.
 - **Stackra MCP** ([`.mcp.yaml`](../.mcp.yaml)): a local server that answers from this project's
   generated facts (kinds, manifests, routes, wiring). It is also the one path to the service
-  runtime's local tools (`encore_*`, a prefix the pinned CLI sets, with the app id from
-  `runway.yaml`), so `.mcp.yaml` has no separate server for them. The other servers in the file are
-  docs and tool servers for the stack (HeroUI, Uniwind, Expo, Cloudflare, AWS, PostHog, Playwright,
-  Context7, Sentry) and a read-only Linear.
+  runtime's local tools (`encore_*`, a prefix the pinned CLI sets; the runtime runs with no hosted
+  app link, so `runway.yaml` holds no app id), so `.mcp.yaml` has no separate server for them. The
+  other servers in the file are docs and tool servers for the stack (HeroUI, Uniwind, Expo,
+  Cloudflare, AWS, PostHog, Playwright, Context7, Sentry) and a read-only Linear.
 - **Quality tooling**: oxlint and oxfmt, Vitest, knip, cspell (enforced in the hook and the gate),
   lefthook, commitlint, changesets and gitleaks, all pinned through pnpm catalogs and `mise.toml`;
   Renovate (`renovate.json5`) proposes the updates.
@@ -322,11 +322,11 @@ The test that places it:
 
 A package has no runway: publishing is `publishConfig` (with `exports` pointing at `dist`) plus a
 changeset. A member file may override a root default, never the reverse. Secret values live only in
-figentra/secrets, encrypted with SOPS and Cloud KMS
-([Stackra ADR 0525](https://docs.stackra.figentra.com/adr/0525-secrets-sops-and-cloud-kms-replace-infisical));
-files name them. Wrong place, for each row: a port number is runway, not config; a TTL is config,
-not runway; the list of targets is `stackra.config.ts`; a group's cpu is the root runway, never a
-member's; a column is the model, never a hand-written migration.
+the self-hosted Figentra vault, which CI reads over GitHub OIDC
+([Stackra ADR 0525](https://docs.stackra.figentra.com/adr/0525-secrets-sops-and-cloud-kms-replace-infisical),
+amendment 2026-12-05); files name them. Wrong place, for each row: a port number is runway, not
+config; a TTL is config, not runway; the list of targets is `stackra.config.ts`; a group's cpu is
+the root runway, never a member's; a column is the model, never a hand-written migration.
 
 ### Package registry
 
@@ -537,7 +537,7 @@ The example domain, a reserved one: `acme.example`.
 
 | Value                                                     | Where                                                                                                               | Put                                                                           |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| the root package `name`                                   | `package.json`, `runway.yaml` (`project`, `providers.encore.app`, GitHub), `stackra.lock.yaml`                      | your project name and hosting app id                                          |
+| the root package `name`                                   | `package.json`, `runway.yaml` (`project`, GitHub), `stackra.lock.yaml`                                              | your project name                                                             |
 | the product key                                           | `runway.yaml` (`product.key`); the examples' package names follow it, so regenerate or delete them after the change | your product key                                                              |
 | the organisation                                          | `runway.yaml` (GitHub, Sentry), `.github/ISSUE_TEMPLATE/config.yml` (security advisory URL)                         | your GitHub and Sentry organisations                                          |
 | the platform team handle                                  | `.github/CODEOWNERS`, `runway.yaml` (production reviewers), `CONTRIBUTING.md` (conduct reports)                     | your GitHub team                                                              |
@@ -562,8 +562,8 @@ fails closed: a registry error fails the job, and an unpublished `@stackra/cli` 
 while the probe step sets `STACKRA_PRE_RELEASE: "true"`.
 
 Secret values never go in a file: a config's options schema marks a field `@Secret("NAME")` (or its
-`env` map names an environment variable), `runway.yaml` names the secret, and the value lives in
-figentra/secrets (SOPS and Cloud KMS, Stackra ADR 0525).
+`env` map names an environment variable), `runway.yaml` names the secret, and the value lives in the
+self-hosted Figentra vault (CI reads it over GitHub OIDC; Stackra ADR 0525, amendment 2026-12-05).
 
 ## Docs
 

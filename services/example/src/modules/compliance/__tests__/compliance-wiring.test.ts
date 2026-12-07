@@ -49,7 +49,7 @@ describe("the generated compliance wiring", () => {
   });
 
   /**
-   * The pipeline awaits the trail inside the call's unit of work, and `@stackra/access-log` 0.33.0 throws on every
+   * The pipeline awaits the trail inside the call's unit of work, and `@stackra/access-log` 0.34.0 throws on every
    * Postgres append (a core fix), so binding it would roll back every note write. The binding comes with the
    * catalog bump to the access-log release that carries the fix; that change flips this case.
    */

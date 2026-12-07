@@ -519,7 +519,7 @@ const PULUMI_PIN =
 
 /**
  * mise.toml for a minimal app: the root's pins without Pulumi, which only deploys infrastructure. Safe at the pinned
- * CLI (0.33.0): `stackra doctor`, and the quick doctor `stackra dev` runs first, ask for the pulumi CLI only when the
+ * CLI (0.34.0): `stackra doctor`, and the quick doctor `stackra dev` runs first, ask for the pulumi CLI only when the
  * root runway names `providers.aws` (doctorNeeds' `infra` need), and the minimal runway names no AWS account; its
  * `mise tools` check fails on any pin mise has not installed, so a pin the app never uses stopped `pnpm dev` and
  * `pnpm run doctor` on a machine without Pulumi. No other check reads it (`tool-pins` reads only `npm:` pins).
@@ -741,7 +741,7 @@ function lefthook(source) {
 function ciWorkflow(source) {
   const text = edit(".github/workflows/ci.yml", source, [
     [
-      /The one\n# {11}credential is the Stackra registry read token \(\.github\/actions\/registry-auth, SOPS through\n# {11}Workload Identity, so the gate job has id-token: write\)\. /,
+      /The one\n# {11}credential is the Stackra registry read token \(\.github\/actions\/registry-auth, from the\n# {11}vault over GitHub OIDC, so the gate job has id-token: write\)\. /,
       "It reads no\n#           credential: @stackra/* installs anonymously from the Stackra registry. ",
     ],
     // Where Figentra runs its own tests is Figentra's business; the switch itself stays.
@@ -758,7 +758,11 @@ function ciWorkflow(source) {
       /^ {6}# The Stackra registry read token in ~\/\.npmrc.*\n {6}# \.github\/actions\/registry-auth\.\n/m,
       "",
     ],
-    [/^ {6}- name: Registry auth\n {8}uses: \.\/\.github\/actions\/registry-auth\n\n/m, ""],
+    // The step and its `with:` block (the vault identities it passes on).
+    [
+      /^ {6}- name: Registry auth\n {8}uses: \.\/\.github\/actions\/registry-auth\n(?: {8}with:\n(?: {10}.*\n)+)?\n/m,
+      "",
+    ],
     // The ruleset file is on demand (ON_DEMAND); whatever branch rule the app sets up names the job.
     [
       /The main ruleset \(\.github\/rulesets\/main\.json\)\n# {10}requires the `Quality Gate` job by name, so keep that name unchanged\./,

@@ -38,7 +38,7 @@ const SHIPPED = new Map([
   ["lefthook", { version: "2.2.1", files: ["schema.json"] }],
   [
     "@stackra/runway",
-    { version: "0.33.0", files: ["schema/root.json", "schema/service.json", "schema/app.json"] },
+    { version: "0.34.0", files: ["schema/root.json", "schema/service.json", "schema/app.json"] },
   ],
 ]);
 

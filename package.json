@@ -59,7 +59,7 @@
   },
   "packageManager": "pnpm@12.16.1",
   "stackra": {
-    "encore": "1.58.10",
+    "engine": "1.58.10",
     "layout": {
       "allow": {
         "stackra.starter.yaml": "the @stackra/starter manifest the release packs; the template only",

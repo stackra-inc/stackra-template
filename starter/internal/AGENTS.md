@@ -20,7 +20,9 @@ required idempotency key on create and its isolation tests, the golden path to c
 `compliance`, the legal hold, subject hold and subject salt drivers its privacy wiring needs. The
 tool presets are the core `@stackra/*-config` packages, from `catalog:stackra`. The product key is
 in `runway.yaml` (`product.key: acme`). Nothing generated is committed: `.stackra/` is gitignored
-and `stackra gen` writes it.
+and `stackra gen` writes it. The project's guides are in `docs/`:
+[docs/programming-model.md](docs/programming-model.md) (how a feature is written, one file kind per
+folder) and [docs/testing.md](docs/testing.md) (the test helpers and where each comes from).
 
 ## Architecture
 
@@ -28,6 +30,7 @@ and `stackra gen` writes it.
 | ---------------------------------- | ---------------------------------------------------------------------------- |
 | `services/example`                 | the example service, with the `notes` module                                 |
 | `assets/`                          | brand and lang sources (ADR 0441)                                            |
+| `docs/`                            | the project's guides: the programming model and the test helpers             |
 | `runway.yaml`, `stackra.lock.yaml` | product key, infrastructure and topology; pinned external producer manifests |
 | `.agents/`                         | the coding agents' rules and skills (the rules index below names each rule)  |
 

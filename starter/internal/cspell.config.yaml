@@ -180,6 +180,7 @@ words:
   - pnpmfile
   - posthog
   - precaching
+  - pressable
   - procinfo
   - protobufjs
   - provenanced

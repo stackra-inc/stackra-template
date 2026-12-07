@@ -7,6 +7,7 @@
 #          security policies, changesets, the GitHub templates and ruleset, the lock of external manifests: the
 #          script's ON_DEMAND list). `internal` (opt in) is the same app with Figentra's setup kept: code owners, the
 #          deploy workflow, the policies, the GitHub templates and ruleset, the agent setup and the full MCP list,
+#          the two project guides of docs/ (programming model and testing, STA-3476; not the template guide),
 #          but no licence, changesets or package release, and of the brand images only the Stackra banner and its
 #          notice (owner, 2026-12-04, amending STA-2877). `full` is this whole template, the Figentra product shape
 #          with that setup (surfaces in runway.yaml, no app member, ADR 0515 decision 6). No profile has an `apps/`
@@ -150,6 +151,11 @@ profiles:
       - ".github/**"
       - ".opencode/**"
       - ".vscode/**"
+      # The two project guides its AGENTS.md and CONTRIBUTING.md link to (INTERNAL_GUIDES, STA-3476): the
+      # programming model and the test helpers. Not docs/template-guide.md, the guide to this template, which only
+      # `full` writes.
+      - "docs/programming-model.md"
+      - "docs/testing.md"
       # The one service with its notes module; no app member, so no `apps/` folder.
       - "services/**"
       - "services/**/.*"

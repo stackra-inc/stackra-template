@@ -11,7 +11,8 @@ Governing contract: Stackra ADR 0007 (documentation standard), ADR 0120 (change 
 # Contributing
 
 The working rules live in [`AGENTS.md`](AGENTS.md), with the rules and skills in `.agents/`; the
-framework's guides are in the [Stackra docs](https://docs.stackra.figentra.com). The short version:
+project's guides are in [`docs/`](docs/programming-model.md) and the framework's in the
+[Stackra docs](https://docs.stackra.figentra.com). The short version:
 
 1. `mise install`, then `pnpm install` (dependencies, git hooks and the MCP config).
 2. Branch from `main`; one change per branch, linked to its issue.

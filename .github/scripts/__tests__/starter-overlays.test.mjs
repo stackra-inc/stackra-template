@@ -50,6 +50,7 @@ import { STARTER_OVERLAYS } from "../starter-overlays.mjs";
 const {
   BRAND_MARKS,
   FURNITURE,
+  INTERNAL_GUIDES,
   INTERNAL_LEFT_OUT,
   LATER_AGENT_PATHS,
   ON_DEMAND,
@@ -2060,9 +2061,28 @@ test("the internal profile has no licence, template brand images, changesets or 
     assert.ok(!internal.has(path), `internal never writes ${path}`);
   }
   assert.deepEqual(
-    [...internal.keys()].filter((path) => /^(\.changeset|docs)\//.test(path)),
+    [...internal.keys()].filter((path) => path.startsWith(".changeset/")),
     [],
   );
+  // Of `docs/`, exactly the two project guides its AGENTS.md and CONTRIBUTING.md link to (STA-3476), each as the
+  // template has it; the template guide stays out (asserted above).
+  assert.deepEqual(
+    [...internal.keys()].filter((path) => path.startsWith("docs/")).toSorted(),
+    INTERNAL_GUIDES.toSorted(),
+  );
+  for (const path of INTERNAL_GUIDES)
+    assert.equal(internal.get(path), path, `${path} ships as it is`);
+  const internalAgents = read(internal.get("AGENTS.md"));
+  const internalContributing = read(internal.get("CONTRIBUTING.md"));
+  for (const path of INTERNAL_GUIDES)
+    assert.ok(internalAgents.includes(`(${path})`), `the internal AGENTS.md links ${path}`);
+  assert.ok(
+    internalContributing.includes("(docs/programming-model.md)"),
+    "the internal CONTRIBUTING.md links the programming model guide",
+  );
+  // A guide an internal app ships names no file the app does not get.
+  for (const path of INTERNAL_GUIDES)
+    assert.doesNotMatch(read(path), /template-guide/, `${path} names no template-only guide`);
   // The owner amended STA-2877 on 2026-12-04: of `.github/assets/`, an internal app ships exactly the unmodified
   // Stackra banner and its notice (BRAND_MARKS), which its README's Built with Stackra block shows; never the MIT
   // LICENSE or the root NOTICE.

@@ -22,7 +22,7 @@ ADRs 0090 (discovery by root module), 0091 and 0124 (the generated Encore app), 
 and ordered migrations), 0144 (Explorers and the conformance test), 0146 decision 5 (secrets to Encore `secret()`), 0157
 (inspect and diff), 0158 (committed manifest and OpenAPI, CI-published client), 0169 (topology packing), 0234
 (asset collector), 0237 (generated gateway), 0249–0251 (desktop bridge, capability and offline maps); the skill
-`backend-gen-and-encore-target`; and the fenced Encore reference in .agents/reference/encore (ADR 0258) when an emitter
+`backend-gen-and-runtime-target`; and the fenced Encore reference in .agents/reference/encore (ADR 0258) when an emitter
 must produce Encore code.
 
 ## Owns

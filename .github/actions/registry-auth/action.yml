@@ -1,36 +1,88 @@
 # Stackra file contract:
-# Purpose: give the job a read token for the Stackra registry (npm.stackra.figentra.com) in the
-#          user-level ~/.npmrc, so pnpm, npm and `stackra build` can read @figentra/* (internal) and
-#          @stackra-pro/*. pnpm 12 ignores tokens in the repository's .npmrc, so the project-level
-#          `_authToken=${STACKRA_REGISTRY_TOKEN}` line alone is not enough.
-# Boundary: one read-only token, masked, never echoed. It comes only from figentra/secrets' `ci/build/registry` scope
-#           (SOPS, Cloud KMS), decrypted in the job by core's pinned secrets-decrypt action over Workload Identity; every
-#           figentra repository may read that scope (figentra/infra REGISTRY_READERS). No repository secret is read.
-#           Without it the step warns and the @figentra reads answer 401. The job needs `id-token: write`.
+# Purpose: set up the job's user-level ~/.npmrc for the Stackra registry (npm.stackra.figentra.com): always the
+#          scope-to-registry lines, and, when a read token exists, its auth line, so pnpm, npm and `stackra build` can
+#          read @stackra/* (public, no token), @figentra/* (internal) and @stackra-pro/* (licensed). pnpm 12 ignores
+#          tokens in the repository's .npmrc, so a token needs the user-level file.
+# Boundary: the token is OPTIONAL. Public @stackra reads need none, so an app without one (a public user's, or a
+#           template run whose vault has no registry token yet) continues with a notice. The step fails only when a
+#           @stackra-pro package is in the dependency tree (a package.json or the pnpm lockfile names one) and no
+#           token exists: a licensed install cannot work anonymously. A token comes only from the `ci/build/registry`
+#           scope (vault project ci-build, folder /ci/registry) of the self-hosted Figentra vault
+#           (https://vault.figentra.com), read by core's pinned secrets-decrypt action, which logs in as the job itself
+#           over GitHub OIDC, and only when the caller passes an identity (a composite action cannot read `vars`); a
+#           job's own STACKRA_REGISTRY_TOKEN or STACKRA_LICENCE_TOKEN variable also counts. No repository secret is read.
+#           The token is masked and never echoed. A vault read that finds nothing leaves one error annotation from
+#           secrets-decrypt; the step is continue-on-error, so it does not fail the job. The job needs `id-token: write`
+#           for the vault read.
 # Runtime: GitHub Actions (composite)
-# Governing contract: Stackra ADR 0453 (the registry); ADR 0525 (SOPS and Cloud KMS); ADR 0019.
+# Governing contract: Stackra ADR 0453 (the registry; decision 10 the Pro line); ADR 0525 (amendment 2026-12-05: the
+#                     vault over GitHub OIDC replaces SOPS and Cloud KMS in CI); ADR 0019.
 name: Registry auth
-description: Write a masked Stackra registry read token to the user-level ~/.npmrc.
+description: Write the Stackra scope-to-registry lines, and a masked registry read token when one exists, to the user-level ~/.npmrc.
+inputs:
+  identity-id:
+    description: >-
+      The vault machine identity the job logs in as: pass the `vars.INFISICAL_IDENTITY_ID` variable (the GitHub
+      environment's variable when the job has one, else the repository's). Passed through to secrets-decrypt.
+    required: false
+    default: ""
+  pr-identity-id:
+    description: >-
+      The identity for a pull request's OIDC subject (ci-build only): pass the `vars.INFISICAL_PR_IDENTITY_ID`
+      variable in workflows that run on pull requests. Passed through to secrets-decrypt, which ignores it for
+      other subjects.
+    required: false
+    default: ""
+  branch-identity-id:
+    description: >-
+      The identity for a branch other than main without an environment (a dispatch on a branch, a merge-queue group;
+      ci-build only): pass the `vars.INFISICAL_BRANCH_IDENTITY_ID` variable in workflows that can run there. Passed
+      through to secrets-decrypt, which ignores it for other subjects.
+    required: false
+    default: ""
 runs:
   using: composite
   steps:
-    # Pinned to a commit of core, as core's own workflows pin it (stackra#570); sops comes through mise.
-    - name: Registry token (sops)
-      # A failed decrypt leaves the token unset; the next step then warns.
+    # Always: the scope-to-registry lines. Needs no token; public @stackra reads work with only these.
+    - name: Registry scopes (user .npmrc)
+      shell: bash
+      run: |
+        umask 077
+        {
+          echo '@stackra:registry=https://npm.stackra.figentra.com/'
+          echo '@stackra-pro:registry=https://npm.stackra.figentra.com/'
+          echo '@figentra:registry=https://npm.stackra.figentra.com/'
+        } >> "$HOME/.npmrc"
+
+    # Only when the caller passed a vault identity: without one there is nothing to log in as, so the read is skipped.
+    # Pinned to a commit of core, as core's own workflows pin it (stackra#570).
+    - name: Registry token (vault)
+      if: ${{ inputs.identity-id != '' || inputs.pr-identity-id != '' || inputs.branch-identity-id != '' }}
+      # A missing token, or a failed read, leaves the variable unset; the next step then continues without it.
       continue-on-error: true
-      uses: figentra/stackra/.github/actions/secrets-decrypt@c8563c852108bb4759827e132b7e5b82b6ae33f4 # @stackra/runway@0.15.0
+      uses: stackra-inc/stackra/.github/actions/secrets-decrypt@f8543bf139d549c42780493f7d1fdbfcd8948d21 # vault OIDC, STA-3376
       with:
+        identity-id: ${{ inputs.identity-id }}
+        branch-identity-id: ${{ inputs.branch-identity-id }}
+        pr-identity-id: ${{ inputs.pr-identity-id }}
         scope: ci/build/registry
         names: STACKRA_REGISTRY_TOKEN
 
     - name: Registry token (user .npmrc)
       shell: bash
       run: |
-        token="${STACKRA_REGISTRY_TOKEN:-}"
-        if [ -z "$token" ]; then
-          echo "::warning title=Registry::no read token (figentra/secrets ci/build/registry STACKRA_REGISTRY_TOKEN); @figentra reads will be refused"
+        token="${STACKRA_REGISTRY_TOKEN:-${STACKRA_LICENCE_TOKEN:-}}"
+        if [ -n "$token" ]; then
+          echo "::add-mask::$token"
+          umask 077
+          printf '//npm.stackra.figentra.com/:_authToken=%s\n' "$token" >> "$HOME/.npmrc"
           exit 0
         fi
-        echo "::add-mask::$token"
-        umask 077
-        printf '//npm.stackra.figentra.com/:_authToken=%s\n' "$token" >> "$HOME/.npmrc"
+        # No token: fine for public @stackra reads. A @stackra-pro package in the tree cannot install without one.
+        pro="$(grep -rlE "[\"']@stackra-pro/" --include=package.json --include=pnpm-lock.yaml \
+          --exclude-dir=node_modules --exclude-dir=.git . 2>/dev/null | head -n 3 || true)"
+        if [ -n "$pro" ]; then
+          echo "::error title=Registry::a @stackra-pro package is in the dependency tree ($(echo "$pro" | tr '\n' ' ')) and no registry token is configured; add the licence token (vault ci/build/registry STACKRA_REGISTRY_TOKEN, or STACKRA_LICENCE_TOKEN)"
+          exit 1
+        fi
+        echo "::notice title=Registry::no registry token configured; continuing anonymously (public @stackra packages need none; @figentra and @stackra-pro reads would be refused)"

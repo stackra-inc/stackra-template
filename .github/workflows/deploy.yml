@@ -14,10 +14,11 @@
 #          dev and preview build and deploy with --surfaces-only (no EAS build, no store submit).
 #          The template repository itself deploys nothing: the probe skips every job there, and a
 #          product copied from it deploys once its GitHub environments and variables exist.
-# Boundary: secrets by name only, from figentra/secrets through core's pinned secrets-decrypt action
-#           (Workload Identity, ADR 0525): `ci/build/registry` (install and brand pull) and
-#           CLOUDFLARE_API_TOKEN from `ci/deploy` (dev, staging) or `ci/production` (production);
-#           figentra/infra grants each (repository, environment, deploy.yml) its scopes. The bot App
+# Boundary: secrets by name only, from the self-hosted vault through core's pinned secrets-decrypt
+#           action (GitHub OIDC login, ADR 0525 amendment 2026-12-05): `ci/build/registry` (install
+#           and brand pull) and CLOUDFLARE_API_TOKEN from `ci/deploy` (dev, staging) or
+#           `ci/production` (production); each GitHub environment's vault identity (its
+#           INFISICAL_IDENTITY_ID variable, core's identities.json) reads only its projects. The bot App
 #           (STACKRA_BOT_APP_ID, STACKRA_BOT_PRIVATE_KEY) gives a short-lived read token for
 #           figentra/brand. Repository variables, the OS facts the deploy reads: STACKRA_ASSETS_BUCKET,
 #           STACKRA_ASSETS_ORIGIN, STACKRA_EDGE_KV_NAMESPACE, STACKRA_SERVED_SHELLS,
@@ -120,7 +121,7 @@ jobs:
       contains(fromJSON('["dev","staging"]'), inputs.environment)))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    # The GitHub environment is part of the job's Workload Identity principal (the decrypt grant)
+    # The GitHub environment is part of the job's OIDC subject (which vault identity it logs in as)
     # and its deployment record.
     environment: ${{ matrix.env }}
     strategy:
@@ -131,7 +132,7 @@ jobs:
           '["dev","staging"]') }}
     permissions:
       contents: read
-      id-token: write # Workload Identity for secrets-decrypt
+      id-token: write # the vault's GitHub OIDC login (secrets-decrypt)
     env: &deploy-env
       STACKRA_ASSETS_BUCKET: ${{ vars.STACKRA_ASSETS_BUCKET }}
       STACKRA_ASSETS_ORIGIN: ${{ vars.STACKRA_ASSETS_ORIGIN }}
@@ -168,7 +169,7 @@ jobs:
           ref: ${{ inputs.sha }}
           persist-credentials: false
 
-      # wrangler and eas-cli at the versions mise.toml pins; mise also serves sops to secrets-decrypt.
+      # wrangler and eas-cli at the versions mise.toml pins; mise also serves node to secrets-decrypt.
       - name: Toolchain (mise, wrangler, eas-cli)
         uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7 # v5.2.0
         with:
@@ -180,6 +181,8 @@ jobs:
       # .github/actions/registry-auth.
       - name: Registry auth
         uses: ./.github/actions/registry-auth
+        with:
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
 
       # A short-lived read token for figentra/brand from the Stackra bot app, scoped to that one repository.
       - name: Brand read token (GitHub App)
@@ -225,11 +228,12 @@ jobs:
       - name: Build the product
         run: pnpm exec stackra build --product --scope @figentra --env "$DEPLOY_ENV" ${SURFACES_ONLY:-}
 
-      # The Cloudflare token for wrangler, decrypted from this environment's scope only, never from a
+      # The Cloudflare token for wrangler, read from this environment's scope only, never from a
       # repository secret (ADR 0525).
-      - name: Cloudflare token (sops)
-        uses: figentra/stackra/.github/actions/secrets-decrypt@c8563c852108bb4759827e132b7e5b82b6ae33f4 # @stackra/runway@0.15.0
+      - name: Cloudflare token (vault)
+        uses: stackra-inc/stackra/.github/actions/secrets-decrypt@f8543bf139d549c42780493f7d1fdbfcd8948d21 # vault OIDC, STA-3376
         with:
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
           scope: ${{ env.DEPLOY_SCOPE }}
           names: CLOUDFLARE_API_TOKEN
 
@@ -304,7 +308,7 @@ jobs:
     environment: production
     permissions:
       contents: read
-      id-token: write # Workload Identity for secrets-decrypt
+      id-token: write # the vault's GitHub OIDC login (secrets-decrypt)
     # A one-entry matrix so the job shares the deploy job's env and steps (YAML aliases).
     strategy:
       matrix:

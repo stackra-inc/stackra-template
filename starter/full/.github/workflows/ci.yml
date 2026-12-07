@@ -3,8 +3,8 @@
 #          (merge_group) and every push to main. The main ruleset (.github/rulesets/main.json)
 #          requires the `Quality Gate` job by name, so keep that name unchanged.
 # Boundary: checks only; nothing here deploys or writes to the repository (contents: read). The one
-#           credential is the Stackra registry read token (.github/actions/registry-auth, SOPS through
-#           Workload Identity, so the gate job has id-token: write). Tools come from mise.toml. The
+#           credential is the Stackra registry read token (.github/actions/registry-auth, from the
+#           vault over GitHub OIDC, so the gate job has id-token: write). Tools come from mise.toml. The
 #           registry probe fails closed: when the catalog's `@stackra/cli` is on the registry the job
 #           installs and runs lint, typecheck, build, gen, validate, Squawk, the unit tests and the
 #           integration tests on a real Postgres (Testcontainers on the runner's Docker); a probe error
@@ -80,7 +80,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      id-token: write # Workload Identity for the registry read token (secrets-decrypt)
+      id-token: write # the vault's GitHub OIDC login for the registry read token (secrets-decrypt)
 
     steps:
       # Stackra ADR 0019: every action is pinned to a full commit SHA, the version in the trailing
@@ -104,6 +104,10 @@ jobs:
       # .github/actions/registry-auth.
       - name: Registry auth
         uses: ./.github/actions/registry-auth
+        with:
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+          branch-identity-id: ${{ vars.INFISICAL_BRANCH_IDENTITY_ID }}
+          pr-identity-id: ${{ vars.INFISICAL_PR_IDENTITY_ID }}
 
       # Whether the framework is installable: the install-based steps below run only when the
       # `@stackra/cli` version the catalog pins resolves from the registry the .npmrc maps. It fails

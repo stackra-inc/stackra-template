@@ -30,7 +30,8 @@
  *          internal app also has no template brand images, root NOTICE, licence, changesets or package release
  *          (INTERNAL_LEFT_OUT; it does ship the Stackra banner and its notice, BRAND_MARKS, for its README), so its
  *          package.json is `UNLICENSED` and its CONTRIBUTING.md, pull request template and .gitattributes drop what
- *          names them. Every profile's spelling list (cspell.config.yaml) is written from the root one by
+ *          names them. Of `docs/` it ships the two project guides (INTERNAL_GUIDES: the programming model and the
+ *          test helpers, STA-3476), which its AGENTS.md and CONTRIBUTING.md link to; never the template guide. Every profile's spelling list (cspell.config.yaml) is written from the root one by
  *          `spellingOverlays`, after the other overlays: the app's own header, the root settings, the Stackra
  *          vocabulary and the app's name whole, and of the other words only those the profile's own checked files
  *          use.
@@ -180,6 +181,14 @@ const INTERNAL_LEFT_OUT = [
   ".github/workflows/release.yml",
   ".github/scripts/publish-service-contracts.sh",
 ];
+
+/**
+ * The project guides an internal app ships from `docs/` (STA-3476): the programming model and the test helpers, which
+ * its AGENTS.md and CONTRIBUTING.md link to. They describe the app's own code, so they hold in a product repository
+ * as they are. `docs/template-guide.md` stays out: it is the guide to this template (its profiles, its drift check,
+ * its catalog bump), which only `full` writes. The test holds the profile's `include` to name exactly these.
+ */
+const INTERNAL_GUIDES = ["docs/programming-model.md", "docs/testing.md"];
 
 /**
  * Figentra's furniture: the paths a minimal app never gets. Only `internal` and `full` write them. `.claude/settings.json`
@@ -1422,7 +1431,9 @@ const INTERNAL_INTRO = [
   "the legal hold, subject hold and subject salt drivers its privacy wiring needs. The tool presets",
   "are the core `@stackra/*-config` packages, from `catalog:stackra`. The product key is in `runway.yaml`",
   "(`product.key: acme`). Nothing generated is committed: `.stackra/` is gitignored and `stackra gen`",
-  "writes it.",
+  "writes it. The project's guides are in `docs/`: [docs/programming-model.md](docs/programming-model.md)",
+  "(how a feature is written, one file kind per folder) and [docs/testing.md](docs/testing.md) (the test",
+  "helpers and where each comes from).",
   "",
 ].join("\n");
 
@@ -1431,6 +1442,8 @@ const INTERNAL_TABLE = table([
   ["Path", "What it holds"],
   ["`services/example`", "the example service, with the `notes` module"],
   ["`assets/`", "brand and lang sources (ADR 0441)"],
+  // The two project guides INTERNAL_GUIDES ships (STA-3476); the template guide stays the template's own.
+  ["`docs/`", "the project's guides: the programming model and the test helpers"],
   [
     "`runway.yaml`, `stackra.lock.yaml`",
     "product key, infrastructure and topology; pinned external producer manifests",
@@ -1655,8 +1668,9 @@ function workflowsReadme(source, profile) {
 }
 
 /**
- * CONTRIBUTING.md for an internal app: the root's, without the link to the template guide (no `docs/`) and without
- * the changeset step (no `.changeset/`, INTERNAL_LEFT_OUT), the later steps numbered again.
+ * CONTRIBUTING.md for an internal app: the root's, with its `docs/` link pointing at the programming model guide (an
+ * internal app ships INTERNAL_GUIDES, not the template guide) and without the changeset step (no `.changeset/`,
+ * INTERNAL_LEFT_OUT), the later steps numbered again.
  * @param source - the root CONTRIBUTING.md.
  * @returns the internal app's CONTRIBUTING.md.
  */
@@ -1664,14 +1678,14 @@ function internalContributing(source) {
   const text = edit("CONTRIBUTING.md", source, [
     [
       "the project's guides are in [`docs/`](docs/template-guide.md) and the framework's in the",
-      "the framework's guides are in the",
+      "the project's guides are in [`docs/`](docs/programming-model.md) and the framework's in the",
     ],
     [/^4\. When a published package changes, add a changeset[\s\S]*?\n(?=5\. )/m, ""],
     [/^5\. /m, "4. "],
     [/^6\. /m, "5. "],
     [/^7\. /m, "6. "],
   ]);
-  return refuse("CONTRIBUTING.md", text, ["template-guide", "changeset", "docs/"]);
+  return refuse("CONTRIBUTING.md", text, ["template-guide", "changeset"]);
 }
 
 /** The pull request template of an internal app: no changeset to add (INTERNAL_LEFT_OUT). */
@@ -2251,6 +2265,7 @@ export const STARTER_OVERLAYS = {
   DEV_SERVERS,
   FIGENTRA_TOKENS,
   FURNITURE,
+  INTERNAL_GUIDES,
   INTERNAL_LEFT_OUT,
   LATER_AGENT_PATHS,
   ON_DEMAND,

@@ -2,8 +2,8 @@
  * Stackra file contract:
  * Purpose: tests of .github/scripts/flag-guards.mjs, and the check itself: `declared` matches a flag holding either
  *          boolean and nothing else; `hardCodedFlags` finds a guard test that pins a flag's current value and passes
- *          negative assertions, comparisons, the `(true|false)` shape and opted-out behaviour tests; and no test of
- *          these scripts pins a flag's value.
+ *          negative assertions, comparisons, the `(true|false)` shape, the `declared` helper's own options
+ *          (`{ quoted: false }`) and opted-out behaviour tests; and no test of these scripts pins a flag's value.
  * Boundary: the pure functions on literal inputs, plus a read of the test files beside this one; no test runs, no
  *           install.
  * Runtime: node (`node --test ".github/scripts/__tests__/*.test.mjs"`, the `scripts` check of preview-gate.mjs)
@@ -61,6 +61,9 @@ test("hardCodedFlags passes the shape, negative assertions, comparisons, other c
   const clean = [
     'assert.match(step, /^ {10}STACKRA_PRE_RELEASE: "(true|false)"$/m);',
     'assert.match(step, declared("STACKRA_PRE_RELEASE"));',
+    // The helper's own options are not a pinned flag (an unquoted flag in runway.yaml or a settings file).
+    'assert.match(runway, FLAG_GUARDS.declared("telegram.enabled", { quoted: false }));',
+    'assert.match(runway, declared("enabled", { indent: 2, quoted: false }), "the switch is declared");',
     "assert.doesNotMatch(step, /continue-on-error|published=false/);",
     "expect(text).not.toContain('enabled: true');",
     "assert.match(step, /if: steps\\.guard\\.outputs\\.deploy == 'true'$/m);",

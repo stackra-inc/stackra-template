@@ -31,6 +31,13 @@ const PINNED_VALUE =
   /([A-Za-z_][\w.-]*)["'`\\]*\s*(?<![=!<>])[:=](?!=)\s*\\?["'`]?\\?(true|false)\b/g;
 
 /**
+ * A call of this module's own `declared(...)` helper. Its options are an object literal (`{ quoted: false }`), which
+ * reads like a pinned flag, so the call is taken out of the line before the scan: the helper is the shape this module
+ * asks for and never pins a value.
+ */
+const HELPER_CALL = /\bdeclared\([^)]*\)/g;
+
+/**
  * The pattern a guard test matches a flag with: the flag is declared on its own line and holds a boolean.
  * @param name - the flag's key, such as `STACKRA_PRE_RELEASE`.
  * @param options - `indent`: the exact number of leading spaces (default: any); `quoted`: the value is written in
@@ -61,7 +68,8 @@ function hardCodedFlags(text) {
   lines.forEach((line, index) => {
     if (!MATCH_ASSERTION.test(line) || NEGATIVE_ASSERTION.test(line)) return;
     if (line.includes(OPT_OUT) || (lines[index - 1] ?? "").includes(OPT_OUT)) return;
-    for (const match of line.matchAll(PINNED_VALUE)) {
+    // The helper's options (`{ quoted: false }`) are not a flag: drop its calls, then scan what is left.
+    for (const match of line.replace(HELPER_CALL, "").matchAll(PINNED_VALUE)) {
       findings.push({ line: index + 1, name: match[1], value: match[2] });
     }
   });

@@ -46,6 +46,24 @@ Axe runs in every end-to-end journey: `expect(await axe(page)).toHaveNoViolation
 test checks its rendered tree with `axe(view)` from `@stackra/testing/native`: every pressable has
 an accessible name, every image a label and every heading a name.
 
+## Test a flag's shape, not its value
+
+A guard test that reads a config file (a workflow, `runway.yaml`, a settings file) checks that a
+flag is declared and holds a boolean, never which value it holds today. Pinning `false` makes the
+pull request that switches the flag on fail, though nothing is wrong. Match the flag with
+`FLAG_GUARDS.declared(name)` from `.github/scripts/flag-guards.mjs`, which accepts `true` and
+`false` alike, or write the shape yourself as `(true|false)`:
+
+```js
+// a guard: the step declares the switch, whichever way it is set
+assert.match(step, FLAG_GUARDS.declared("STACKRA_PRE_RELEASE", { indent: 10 }));
+```
+
+Test what each value does in a separate behaviour test that sets the value itself. A behaviour test
+that must name one value in a pattern marks the line with `flag-value-test:` and a reason. The
+`scripts` check of the Quality Gate runs `flag-guards.test.mjs`, which fails on any test under
+`.github/scripts/__tests__` that pins a flag's value without that mark.
+
 ## One shape for faking a client
 
 A test fakes a generated client with `fakeClient((fake) => fake.on(X)…)`, where `X` is the action or

@@ -182,6 +182,7 @@ words:
   - varchar
   - vite
   - Vulns
+  - workerd
   - worklets
   - worktrees
   - ZDOTDIR

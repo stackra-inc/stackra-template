@@ -164,6 +164,7 @@ words:
   - upstash
   - valkey
   - vite
+  - workerd
   - worklets
   - zizmor
   # Domain terms: security, operations, data protection, accessibility and engineering words.

@@ -85,6 +85,7 @@ profiles:
       - ".github/scripts/test-tiers.mjs"
       - ".github/scripts/__tests__/registry-probe.test.mjs"
       - ".github/scripts/__tests__/test-tiers.test.mjs"
+      - ".github/scripts/__tests__/gitignore.test.mjs"
       # The agent guard the hook in .claude/settings.json runs (the one `.agents/` file) and its test; not the test's
       # corpus of this repository's commands, which is TEMPLATE_TOOLING.
       - ".agents/hooks/guard.mjs"

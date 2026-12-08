@@ -15,8 +15,11 @@
 .DS_Store
 Thumbs.db
 *.swp
-# Installed dependencies and the pnpm store, if a tool points it here.
-node_modules/
+# Installed dependencies and the pnpm store, if a tool points it here. `node_modules` has no trailing slash: a
+# slash matches directories only, and in a git worktree node_modules is often a symlink to the main checkout's,
+# which a slash pattern lets through into `git status` and into remote build uploads (pnpm then fails with
+# ERR_PNPM_PACKAGE_MANAGER_SYMLINK_FAILED). .github/scripts/__tests__/gitignore.test.mjs keeps it that way.
+node_modules
 .pnpm-store/
 .cache/
 # Build output and caches of tsdown, Vite, Turborepo and TypeScript.

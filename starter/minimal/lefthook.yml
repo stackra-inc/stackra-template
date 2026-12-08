@@ -15,6 +15,13 @@
 # Governing contract: Stackra ADR 0027 (one toolchain for editor, hooks and CI), ADR 0013
 #                     (conventional commits), ADR 0019 (supply-chain hardening)
 
+# The command the hook scripts in .git/hooks run to start lefthook. lefthook's own scripts would otherwise try a
+# long chain of guesses, starting with any `lefthook` on PATH and ending with unrelated tools such as `mint`, so
+# a worktree without node_modules could run a stranger's binary. The script runs only this repository's lefthook
+# (the workspace install, else the version mise.toml pins) and otherwise stops the hook with a message that
+# says how to get it. Hooks run from the top of the worktree, so the relative path holds.
+lefthook: sh .github/scripts/lefthook.sh
+
 # Runs on `git commit`, before the message editor opens. A failing job stops the commit.
 pre-commit:
   # The four jobs read the same staged files and change nothing, so they run at the same time.

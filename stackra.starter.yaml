@@ -85,6 +85,9 @@ profiles:
       - ".github/scripts/test-tiers.mjs"
       - ".github/scripts/__tests__/registry-probe.test.mjs"
       - ".github/scripts/__tests__/test-tiers.test.mjs"
+      # The script the git hooks start lefthook with (lefthook.yml's `lefthook:` key) and its test.
+      - ".github/scripts/lefthook.sh"
+      - ".github/scripts/__tests__/lefthook-resolve.test.mjs"
       # The agent guard the hook in .claude/settings.json runs (the one `.agents/` file) and its test; not the test's
       # corpus of this repository's commands, which is TEMPLATE_TOOLING.
       - ".agents/hooks/guard.mjs"

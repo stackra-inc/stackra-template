@@ -152,6 +152,11 @@ It runs on macOS, Linux and Windows through WSL 2 (native Windows is not support
 
 `pnpm verify` is the full check: CI and the gate run the same command.
 
+The git hooks always run this repository's own lefthook: the workspace install, or, in a worktree
+with no workspace install, the version `mise.toml` pins (`.github/scripts/lefthook.sh`, named by the
+`lefthook:` key of `lefthook.yml`). They never fall back to a `lefthook` (or a similar tool) found
+on `PATH`. When neither is there, the hook stops and says to run `pnpm install` or `mise install`.
+
 Every change is a branch and a pull request; nothing lands on `main` directly.
 
 Every branch and pull request carries a Linear `STA-` key.

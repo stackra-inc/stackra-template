@@ -59,6 +59,11 @@ pnpm dev                     # the API on this machine
 In a fresh clone of this repository, run `pnpm install` instead of the lefthook line: it installs
 the dependencies, the git hooks and `.mcp.json`.
 
+The hooks always run this app's own lefthook: the workspace install, or, in a git worktree with no
+workspace install, the version `mise.toml` pins (`.github/scripts/lefthook.sh`, named by the
+`lefthook:` key of `lefthook.yml`). They never run a `lefthook` (or a similar tool) found on `PATH`.
+When neither is there, the hook stops and says to run `pnpm install` or `mise install`.
+
 This app has no web console yet: Stackra will serve the console from a published shell in a later
 version. Until then `pnpm dev` serves the API: every service behind <http://localhost:4000>
 (`runway.yaml`, `environments.dev.infra.gateway`), and it signs you in on this machine with a local

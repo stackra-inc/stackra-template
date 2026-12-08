@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://static.stackra.figentra.com/schemas/stackra-lock.json
+# yaml-language-server: $schema=https://static.figentra.com/schemas/stackra-lock.json
 # Stackra file contract:
 # Purpose: the pinned revision of every external producer manifest this workspace builds clients
 #          from, once per workspace. `stackra gen` reads a producer's committed

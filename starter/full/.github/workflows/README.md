@@ -37,7 +37,9 @@ Governing contract: Stackra ADR 0019 (least privilege, pinned actions), ADR 0027
   and reads only its projects (core's `.github/actions/secrets-decrypt/identities.json`).
 - Turborepo remote cache (Stackra STA-1393): release.yml reads `ci/build/turbo` (`TURBO_API`,
   `TURBO_TOKEN`, `TURBO_TEAM`, `TURBO_REMOTE_CACHE_SIGNATURE_KEY`). Without the read the step fails
-  softly and turbo uses its local cache only.
+  softly and turbo uses its local cache only. `TURBO_API` is `https://turbo.figentra.com`, the shared address for every
+  Figentra product (STA-3828); the cache team stays `stackra`, and `turbo.stackra.figentra.com` stays an alias of the
+  same Worker, so an older `TURBO_API` keeps working.
 - Registry read token (optional): pnpm 12 ignores the token line in the repository `.npmrc`, so
   every job that installs runs `.github/actions/registry-auth` first, with the identities above. It
   always writes the scope-to-registry lines to `~/.npmrc`. When the vault has

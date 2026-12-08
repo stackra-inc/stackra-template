@@ -20,7 +20,7 @@ Governing contract: Stackra ADR 0515 (the starter and its profiles); ADR 0441 (t
 <p align="center">
   <a href="https://github.com/stackra-inc/stackra-template/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/stackra-inc/stackra-template/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
   <a href="LICENSE"><img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-647282" /></a>
-  <a href="pnpm-workspace.yaml"><img alt="Stackra CLI 0.34.0" src="https://img.shields.io/badge/Stackra%20CLI-0.34.0-1A2026" /></a>
+  <a href="pnpm-workspace.yaml"><img alt="Stackra CLI 0.36.1" src="https://img.shields.io/badge/Stackra%20CLI-0.36.1-1A2026" /></a>
   <a href="mise.toml"><img alt="Node 24" src="https://img.shields.io/badge/Node-24-647282" /></a>
   <a href="mise.toml"><img alt="pnpm 12" src="https://img.shields.io/badge/pnpm-12-647282" /></a>
   <a href="pnpm-workspace.yaml"><img alt="TypeScript 7" src="https://img.shields.io/badge/TypeScript-7-647282" /></a>
@@ -59,7 +59,7 @@ Create an app with the Stackra CLI. The `@stackra` packages are published to the
 
 ```sh
 npm config set @stackra:registry https://npm.stackra.figentra.com/
-npx @stackra/cli@0.34.0 create my-app   # asks the name, scope and edition; writes, installs, tests
+npx @stackra/cli@0.36.1 create my-app   # asks the name, scope and edition; writes, installs, tests
 ```
 
 `create` runs `stackra doctor` before it writes anything and names what the machine lacks (it runs

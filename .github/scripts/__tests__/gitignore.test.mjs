@@ -4,7 +4,7 @@
  *          one, a member's, a starter overlay's) must write the rule as `node_modules`, never `node_modules/`: a
  *          trailing slash matches directories only, so the symlink a git worktree often has in place of its own
  *          install slips past it, shows in `git status`, and is copied into remote build uploads, where pnpm stops
- *          with ERR_PNPM_PACKAGE_MANAGER_SYMLINK_FAILED (STA-3687). The second test proves it on a real repository:
+ *          with ERR_PNPM_PACKAGE_MANAGER_SYMLINK_FAILED. The second test proves it on a real repository:
  *          a symlinked `node_modules` at the root and in a member is left out of the untracked-file listing that
  *          remote build uploads read (`git ls-files --others --exclude-standard`), and the slash form is shown to
  *          let the same symlink through, so the test fails if git's matching ever changes under it.
@@ -12,7 +12,7 @@
  *           system temporary folder, removed afterwards. Ships with every starter profile, so an app made by
  *           `stackra create` keeps the check.
  * Runtime: node (`node --test ".github/scripts/__tests__/*.test.mjs"`, the `scripts` check of preview-gate.mjs)
- * Governing contract: Stackra ADR 0294 decision 10 (generated and installed output is never tracked); STA-3687
+ * Governing contract: Stackra ADR 0294 decision 10 (generated and installed output is never tracked)
  */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -53,7 +53,7 @@ test("no tracked .gitignore ignores node_modules as a directory only", () => {
   assert.deepEqual(
     offenders.map(({ path, number, line }) => `${path}:${number}: ${line.trim()}`),
     [],
-    "write `node_modules` without the trailing slash, so a symlinked install is ignored too (STA-3687)",
+    "write `node_modules` without the trailing slash, so a symlinked install is ignored too",
   );
 });
 
@@ -111,6 +111,6 @@ test("the trailing-slash form is the one that leaks (control)", () => {
   const listed = untrackedWith("node_modules/\n");
   assert.ok(
     listed.includes("node_modules"),
-    "git no longer lists a symlink under a `node_modules/` rule: revisit STA-3687",
+    "git no longer lists a symlink under a `node_modules/` rule: revisit this check and the root .gitignore",
   );
 });

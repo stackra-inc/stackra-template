@@ -1529,23 +1529,6 @@ test("no file a profile writes names this repository's own tooling or the starte
  * checked to be still needed.
  */
 const ENGINE_NAME_ALLOWED = [
-  ...[
-    "/services/*/encore.app",
-    "**/stackra-encore/*",
-    ".encore/",
-    "encore.gen/",
-    "encore.gen.go",
-    "encore.gen.cue",
-  ].map((literal) => [
-    ".gitignore",
-    literal,
-    "required: the pinned CLI and the engine write these names",
-  ]),
-  ...[".oxfmtrc.jsonc", ".oxlintrc.jsonc"].map((path) => [
-    path,
-    "**/stackra-encore/**",
-    "required: the pinned CLI names the generated service files' folder",
-  ]),
   ...["**/.encore", "**/encore.gen"].map((literal) => [
     ".vscode/settings.json",
     literal,
@@ -1562,11 +1545,6 @@ const ENGINE_NAME_ALLOWED = [
     '"aqua:encoredev/encore"',
     "required: the pinned CLI needs the engine's CLI under this name",
   ],
-  ...["encore.gen.go", "encore.gen.cue", "/.encore", "/encore.gen"].map((literal) => [
-    "services/example/.gitignore",
-    literal,
-    "required: the engine writes these names in the service",
-  ]),
   ["services/example/package.json", '"encore.dev"', "required: the engine's runtime dependency"],
   [
     "services/example/src/modules/compliance/__tests__/compliance-wiring.test.ts",

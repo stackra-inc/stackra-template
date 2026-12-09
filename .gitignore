@@ -40,21 +40,10 @@ maestro-report/
 # The root shims gen writes for the tools that read only the member root; each re-exports or copies
 # its `.stackra/` file, and tsconfig.build.json is a package's declaration build.
 /services/*/vitest.config.ts
-# The service runtime's app file gen writes at a service's root, which makes the member the
-# runtime's app root (ADR 0091). The pinned CLI needs this name; a later Stackra version drops it.
-/services/*/encore.app
-# The generated service files gen writes beside it, outside .stackra since the runtime skips dot
-# folders (ADR 0091). The pinned CLI names this folder. A later Stackra version drops the line.
-**/stackra-encore/*
-# What the service runtime generates in a service under `stackra dev`: its build cache and generated
-# client code, at any depth. Each service also commits a .gitignore holding these lines, since the
-# runtime appends any of them its app root's .gitignore lacks (and writes one when there is none),
-# which would leave git status dirty after `pnpm run dev`. The pinned CLI names these files. A later
-# Stackra version drops the lines.
-.encore/
-encore.gen/
-encore.gen.go
-encore.gen.cue
+# No service runtime file is ignored here: since Stackra 0.37 (ADR 0091, amendment of 2026-12-09)
+# gen writes the runtime's files only into an engine root outside this repository, and the runtime
+# runs there, so a service folder never holds one. One that shows up is a leftover that
+# `stackra gen --check` and `stackra validate --repository` report, not something to hide.
 /packages/*/*/vitest.config.ts
 /packages/*/*/tsdown.config.ts
 /packages/*/*/tsconfig.build.json

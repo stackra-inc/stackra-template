@@ -170,6 +170,12 @@ environments:
         config:
           queue:
             driver: memory
+          # Integration events ride the generated Pub/Sub topics, which the local service runtime
+          # serves in process with no container, so the listeners of this service and of the others
+          # hear them. The `memory` broker would take each event and deliver it to no inbox, and
+          # `stackra gen` warns of it (`outbox_broker_in_memory`).
+          queue.broker:
+            driver: topic
           cache:
             driver: memory
           events:

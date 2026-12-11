@@ -168,6 +168,11 @@ catalogs:
     "@electric-sql/pglite": 0.5.15
     "@electric-sql/pglite-pgvector": 0.0.16
     "@mikro-orm/pglite": 7.2.5
+    # `pglite-server`, the Postgres wire protocol over PGlite that `stackra dev` starts for a service on the Workers
+    # target when no DATABASE_URL is set; `stackra create --target workers` names it in each service. Every release
+    # peers one exact PGlite: 0.2.18 is the one for PGlite 0.5.15 and pglite-pgvector 0.0.16 above, so bump the three
+    # together.
+    "@electric-sql/pglite-socket": 0.2.18
   # HeroUI's design-system stylesheet (web and desktop).
   ui:
     "@heroui/styles": 3.2.6
@@ -255,8 +260,12 @@ catalogs:
     lefthook: 2.2.1
     "@cyclonedx/cyclonedx-npm": 6.0.1
   # The EAS CLI mise.toml pins for the mobile app's builds; repo-checks/tool-pins wants each mise npm pin in a catalog.
+  # wrangler is the local Workers runtime (`wrangler dev`) that `stackra dev` starts from a service's own bins on the
+  # Workers target, and the deploy CLI for it; `stackra create --target workers` names it in each service. The same
+  # version as Stackra core's `deploy` catalog.
   deploy:
     eas-cli: 25.3.0
+    wrangler: 4.148.0
 
 # @react-router/dev 7.18.5 declares `typescript: ^5.1.0 || ^6.0.0` as a peer, while the workspace
 # compiles with TypeScript 7 (catalog `build`). The plugin only reads tsconfig paths and runs typegen,
@@ -325,6 +334,9 @@ allowBuilds:
   # Downloads the Sentry CLI that uploads native and JavaScript source maps (pulled in by
   # @sentry/react-native).
   "@sentry/cli": true
+  # Cloudflare's Workers runtime, pulled in by wrangler on the Workers target: its postinstall fetches the
+  # platform binary `wrangler dev` runs, so a skipped build leaves `stackra dev` unable to start a service.
+  workerd: true
   # Blocked after review: validate and build pass without their build steps.
   # Native XML validator, an optional peer of @cyclonedx/cyclonedx-library; the SBOM is JSON. Not installed
   # (ignoredOptionalDependencies above); its build stays blocked should it come back.

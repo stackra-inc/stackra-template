@@ -89,6 +89,9 @@ profiles:
       # corpus of this repository's commands, which is TEMPLATE_TOOLING.
       - ".agents/hooks/guard.mjs"
       - ".github/scripts/__tests__/agent-guard.test.mjs"
+      # The script the git hooks start lefthook with (lefthook.yml's `lefthook:` key) and its test.
+      - ".github/scripts/lefthook.sh"
+      - ".github/scripts/__tests__/lefthook-resolve.test.mjs"
       # The Stackra banner the README's "Built with Stackra" block shows, unmodified, and the notice that allows it
       # (BRAND_MARKS in the script); not the template's social preview, lockups or horizontal mark.
       - ".github/assets/NOTICE"

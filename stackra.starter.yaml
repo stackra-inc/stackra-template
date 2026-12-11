@@ -79,10 +79,12 @@ profiles:
       - "renovate.json5"
       - "turbo.jsonc"
       # GitHub: the Quality Gate's scripts (the registry probe, the pre-release gate and the test-tier check it
-      # runs, with their tests).
+      # runs, with their tests, and the flag-guard helpers the probe's test uses and their check).
+      - ".github/scripts/flag-guards.mjs"
       - ".github/scripts/preview-gate.mjs"
       - ".github/scripts/registry-probe.mjs"
       - ".github/scripts/test-tiers.mjs"
+      - ".github/scripts/__tests__/flag-guards.test.mjs"
       - ".github/scripts/__tests__/registry-probe.test.mjs"
       - ".github/scripts/__tests__/test-tiers.test.mjs"
       # The agent guard the hook in .claude/settings.json runs (the one `.agents/` file) and its test; not the test's
